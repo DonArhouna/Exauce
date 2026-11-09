@@ -36,6 +36,7 @@ class Settings(BaseSettings):
 
     rate_limit_public_per_min: int = 60
     rate_limit_contact_per_10min: int = 5
+    rate_limit_forgot_per_10min: int = 5
     rate_limit_admin_per_min: int = 120
 
     session_idle_minutes: int = 60

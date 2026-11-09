@@ -22,6 +22,7 @@ from app.core.config import get_settings
 from app.core.csrf import CSRF_COOKIE, SESSION_COOKIE
 from app.core.db import get_session
 from app.core.errors import ApiError
+from app.core.ratelimit import client_key, password_forgot_limiter
 from app.core.security import (
     backup_codes,
     hash_password,
@@ -308,10 +309,31 @@ async def me(
 @router.post("/password-forgot", status_code=202)
 async def password_forgot(
     payload: AdminForgotRequest,
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, str]:
-    """Toujours 202 (anti-énumération) ; le mail part seulement si le compte existe."""
+    """Toujours 202 (anti-énumération) ; le mail part seulement si le compte existe.
+
+    Rate limit par IP puis par e-mail (doc 08 §5, note §7) : la réponse 429 est
+    identique quelle que soit l'existence du compte — aucun lookup ni écriture
+    avant le compteur.
+    """
     email = payload.email.lower()
+    limiter = password_forgot_limiter()
+    # IP d'abord : une IP qui dépasse son quota n'épuise pas le compteur
+    # e-mail de la victime (une requête refusée ne consomme pas sur la clé
+    # qui refuse).
+    retry = limiter.retry_after(f"ip:{client_key(request)}")
+    if retry is None:
+        retry = limiter.retry_after(f"email:{email}")
+    if retry is not None:
+        seconds = max(1, int(retry) + 1)
+        raise ApiError(
+            429,
+            "RATE_LIMITED",
+            f"Trop de demandes, réessayez dans {seconds} secondes.",
+            headers={"Retry-After": str(seconds)},
+        )
     user = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if user is not None and user.is_active and user.password_hash is not None:
         await create_invitation(db, user, purpose="reset")
