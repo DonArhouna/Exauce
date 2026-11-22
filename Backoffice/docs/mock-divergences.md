@@ -259,7 +259,7 @@ ce qui suit est repris dans la PR de contrat unique.
 |---|---|---|
 | 1 | `GET /admin/leads/export.csv` n'a **aucun paramètre** | `include_message` (booléen, défaut `false`) |
 | 2 | Aucune réponse `MFA_REQUIRED` déclarée | `403` + `Problem` `code=MFA_REQUIRED`, `errors[].code ∈ {MFA_ENROLLMENT_REQUIRED, MFA_VERIFICATION_REQUIRED}` ; vérification = reconnexion (pas de nouvelle route) |
-| 3 | Colonnes du CSV non documentées | 8 colonnes par défaut : référence, date, statut, nom, e-mail, téléphone, sujet, langue ; `message` en 9e colonne **uniquement** si `include_message=true` ; **ni société ni secteur** |
+| 3 | Colonnes du CSV non documentées | **en-têtes fixes, non traduits** : `Référence, Créée le, Statut, Nom, E-mail, Téléphone, Sujet, Langue` ; `Message` en 9e colonne **uniquement** si `include_message=true` ; **ni société ni secteur** ; dates au format **ISO 8601 UTC** (`2099-02-01T00:00:01+00:00`) |
 | 4 | `Content-Type` | `text/csv; charset=utf-8` (BOM UTF-8) |
 | 5 | Comptage des anonymisées | en-tête de réponse `X-Anonymized-Excluded` (ajouté aux en-têtes exposés CORS) |
 | 6 | `contact.lead_alert_recipients` | documenter la clé (groupe `contact`) ; elle est semée hors doc 15 par le Backend (`{"value": []}`) |
