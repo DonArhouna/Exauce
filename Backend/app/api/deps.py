@@ -28,6 +28,28 @@ class AuthContext:
     permissions: list[Permission]
 
 
+def require(module: str, action: str):
+    """Dépendance de garde RBAC : `x-permission` du contrat, sinon 403 FORBIDDEN.
+
+    Les permissions portées par une langue (p.ex. `pages:view` sur `fr`)
+    valent pour les endpoints d'administration sans restriction de langue.
+    """
+
+    async def _check(
+        ctx: Annotated[AuthContext, Depends(get_auth_context)],
+    ) -> AuthContext:
+        for permission in ctx.permissions:
+            if permission.module == module and permission.action == action:
+                return ctx
+        raise ApiError(
+            403,
+            "FORBIDDEN",
+            f"Permission requise : {module}:{action}.",
+        )
+
+    return _check
+
+
 async def load_rbac(db: AsyncSession, user_id: uuid.UUID) -> tuple[list[str], list[Permission]]:
     """Codes de rôle + permissions effectives d'un compte (ordre stable)."""
     role_codes = sorted(

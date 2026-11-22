@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.api.health import db_probe
@@ -22,7 +22,11 @@ from app.core.config import get_settings
 from app.core.security import hash_password
 from app.main import create_app
 from app.models.auth import LoginAttempt, Role, User, UserRole
+from app.models.content import Publication
 from app.models.i18n import Language
+from app.models.leads import AuditLog
+from app.models.media import Media
+from app.models.site import SiteSetting
 
 #: Mot de passe de test (20 caractères — plancher contrat : 14).
 AUTH_PASSWORD = "Password-de-test-14!"
@@ -35,6 +39,8 @@ AUTH_USERS: dict[str, tuple[str, str | None]] = {
     "auth-editor@exauceac.com": ("editor", AUTH_PASSWORD),
     "auth-lockout@exauceac.com": ("editor", AUTH_PASSWORD),
     "auth-admin@exauceac.com": ("admin", AUTH_PASSWORD),
+    "auth-manager@exauceac.com": ("admin", AUTH_PASSWORD),
+    "auth-root@exauceac.com": ("super_admin", AUTH_PASSWORD),
     "auth-mfa@exauceac.com": ("editor", AUTH_PASSWORD),
     "auth-founder@exauceac.com": ("super_admin", None),
     "auth-activate@exauceac.com": ("editor", None),
@@ -42,11 +48,36 @@ AUTH_USERS: dict[str, tuple[str, str | None]] = {
 }
 MFA_EMAIL = "auth-mfa@exauceac.com"
 
+#: Comptes pré-enrôlés TOTP (mêmes codes de test) — les rôles à MFA
+#: obligatoire (`admin`, `super_admin`) ne peuvent pas se connecter sans.
+MFA_ENROLLED = frozenset({"auth-mfa@exauceac.com", "auth-manager@exauceac.com", "auth-root@exauceac.com"})
+
 #: E-mail « inconnu » des tests d'anti-énumération (jamais créé en base).
 AUTH_UNKNOWN_EMAIL = "auth-unknown@exauceac.com"
 
-#: E-mails dont les tentatives de connexion sont purgées entre deux runs.
-PURGE_EMAILS = (*AUTH_USERS, AUTH_UNKNOWN_EMAIL)
+API_PREFIX = "/api/v1"
+
+
+def login_admin(client: TestClient, email: str, password: str = AUTH_PASSWORD) -> str:
+    """Connexion d'un compte de test ; retourne le jeton CSRF (cookies posés)."""
+    payload = {"email": email, "password": password}
+    response = client.post(f"{API_PREFIX}/admin/auth/login", json=payload)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    if body["status"] == "mfa_required":
+        import pyotp
+
+        code = pyotp.TOTP(TOTP_SECRET).now()
+        response = client.post(
+            f"{API_PREFIX}/admin/auth/login", json={**payload, "totp_code": code}
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+    assert body["status"] == "authenticated", body
+    csrf = body["csrf_token"]
+    assert client.cookies.get("csrf_token") == csrf
+    return csrf
+
 
 #: Rôles semés (doc 06 §6.2) — recréés si la base n'a pas encore été seedée.
 SEEDED_ROLES: dict[str, str] = {
@@ -100,6 +131,43 @@ async def _probe_down() -> str:
     return "down"
 
 
+async def _purge_test_accounts(session: AsyncSession) -> None:
+    """Supprime les comptes de test `auth-*@exauceac.com` et leurs traces.
+
+    Le journal d'audit est append-only (trigger + FK `ON DELETE RESTRICT`) :
+    la purge des fixtures désactive brièvement le trigger le temps d'effacer
+    les seules lignes dont l'acteur est un compte de test. En production, on
+    ne supprime jamais un compte audité (désactivation seulement).
+    """
+    test_users = select(User.id).where(User.email.like("auth-%@exauceac.com"))
+    await session.execute(text("ALTER TABLE audit_log DISABLE TRIGGER trg_audit_log_append_only"))
+    try:
+        await session.execute(delete(AuditLog).where(AuditLog.actor_id.in_(test_users)))
+    finally:
+        await session.execute(
+            text("ALTER TABLE audit_log ENABLE TRIGGER trg_audit_log_append_only")
+        )
+    # FK `ON DELETE RESTRICT` nullables : on détache les comptes de test avant
+    # de les supprimer (paramètres modifiés, publications signées, médias).
+    await session.execute(
+        update(SiteSetting)
+        .where(SiteSetting.updated_by.in_(test_users))
+        .values(updated_by=None)
+    )
+    await session.execute(
+        update(Publication)
+        .where(Publication.author_id.in_(test_users))
+        .values(author_id=None)
+    )
+    await session.execute(
+        update(Media).where(Media.uploaded_by.in_(test_users)).values(uploaded_by=None)
+    )
+    await session.execute(delete(User).where(User.email.like("auth-%@exauceac.com")))
+    await session.execute(
+        delete(LoginAttempt).where(LoginAttempt.email.like("auth-%@exauceac.com"))
+    )
+
+
 @pytest.fixture()
 async def auth_env() -> AsyncIterator[dict[str, Any]]:
     """Comptes de test + session SQL dédiée ; purge complète à la sortie."""
@@ -119,8 +187,7 @@ async def auth_env() -> AsyncIterator[dict[str, Any]]:
         role_ids = dict((await session.execute(select(Role.code, Role.id))).all())
 
         # Purge des comptes de test résiduels (crash précédent), puis création.
-        await session.execute(delete(User).where(User.email.in_(AUTH_USERS)))
-        await session.execute(delete(LoginAttempt).where(LoginAttempt.email.in_(PURGE_EMAILS)))
+        await _purge_test_accounts(session)
         users: dict[str, Any] = {}
         for email, (role, password) in AUTH_USERS.items():
             user = User(
@@ -128,8 +195,8 @@ async def auth_env() -> AsyncIterator[dict[str, Any]]:
                 display_name=f"Compte {email.split('@')[0]}",
                 password_hash=hash_password(password) if password else None,
                 is_active=True,
-                mfa_active=email == MFA_EMAIL,
-                mfa_secret=TOTP_SECRET if email == MFA_EMAIL else None,
+                mfa_active=email in MFA_ENROLLED,
+                mfa_secret=TOTP_SECRET if email in MFA_ENROLLED else None,
                 must_reset_password=password is None,
                 default_lang="fr",
             )
@@ -140,8 +207,8 @@ async def auth_env() -> AsyncIterator[dict[str, Any]]:
         await session.commit()
         yield {"session": session, "users": users}
     finally:
-        await session.execute(delete(User).where(User.email.in_(AUTH_USERS)))
-        await session.execute(delete(LoginAttempt).where(LoginAttempt.email.in_(PURGE_EMAILS)))
+        await session.rollback()
+        await _purge_test_accounts(session)
         await session.commit()
         await session.close()
         await connection.close()

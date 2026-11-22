@@ -20,7 +20,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
-from app.api import admin_auth, health, public_contact, public_content, public_sitemap
+from app.api import (
+    admin_audit,
+    admin_auth,
+    admin_dashboard,
+    admin_notifications,
+    admin_roles,
+    admin_search,
+    admin_settings,
+    admin_users,
+    health,
+    public_contact,
+    public_content,
+    public_sitemap,
+)
 from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfMiddleware
 from app.core.db import dispose_engine
@@ -124,6 +137,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router, prefix=cfg.api_prefix)
     app.include_router(admin_auth.router, prefix=cfg.api_prefix)
+    app.include_router(admin_settings.router, prefix=cfg.api_prefix)
+    app.include_router(admin_users.router, prefix=cfg.api_prefix)
+    app.include_router(admin_roles.router, prefix=cfg.api_prefix)
+    app.include_router(admin_audit.router, prefix=cfg.api_prefix)
+    app.include_router(admin_notifications.router, prefix=cfg.api_prefix)
+    app.include_router(admin_search.router, prefix=cfg.api_prefix)
+    app.include_router(admin_dashboard.router, prefix=cfg.api_prefix)
     app.include_router(public_contact.router, prefix=cfg.api_prefix)
     app.include_router(public_content.router, prefix=cfg.api_prefix)
     app.include_router(public_sitemap.router, prefix=cfg.api_prefix)
