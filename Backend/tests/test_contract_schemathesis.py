@@ -67,6 +67,8 @@ schema.config.generation.update(max_examples=5, modes=[GenerationMode.POSITIVE])
 @schema.hook("map_query")
 def _stable_query(context: Any, query: dict[str, Any]) -> dict[str, Any]:
     """Fige `lang` et `cursor` sur des valeurs couvertes par le contrat."""
+    if not query:
+        return query
     if "lang" in query:
         query["lang"] = "fr"
     if "cursor" in query:
