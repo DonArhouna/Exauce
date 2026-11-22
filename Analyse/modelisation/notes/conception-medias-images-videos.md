@@ -15,6 +15,19 @@ MP4 (H.264) + WebM sans transcodage, affiche obligatoire, lecture par requêtes
 plage (Range) côté Nginx ; suppression physique d'un fichier uniquement quand
 plus aucune référence. Reste ouvert : §10.
 
+**Décisions du propriétaire (2026-11-20) — variantes d'images :**
+
+- v1 = **original nettoyé** (EXIF/GPS supprimés) **+ WebP en 400, 800 et
+  1 600 px de large**, générés à l'upload ; **1 200 px retiré** du jeu v1 ;
+  **AVIF reporté en v2**.
+- Chaque variante porte **`width` et `height`** (colonnes `NN`) : le `srcset`
+  se construit sans CLS.
+- **Logos de partenaires : PNG + WebP** en v1 ; **SVG reporté** tant qu'aucun
+  nettoyage serveur fiable n'existe (le Frontend simule des SVG — écart
+  assumé, à signaler).
+- Le worker de publication **copie les variantes publiées** vers Nginx ; le
+  HTML prérendu émet `srcset`, `width` et `height` (§7).
+
 ## 1. Principes
 
 1. **Jamais d'URL libre pour une image.** Toute image est référencée par
@@ -28,12 +41,18 @@ plus aucune référence. Reste ouvert : §10.
    en volume Docker persistant (§5.7). La base ne stocke que des **chemins
    relatifs** ; les noms de fichiers sont **générés** (SHA-256), jamais ceux
    fournis par l'utilisateur.
-3. **Zéro migration lourde ensuite.** Les nouveaux emplacements média sont des
+3. **Aucun binaire en base (règle 2026-11-20).** On ne stocke **jamais** un
+   fichier dans PostgreSQL : ni `bytea`, ni `BLOB`, ni base64. Seuls le chemin
+   relatif (`storage_key`) et les métadonnées (SHA-256, dimensions, durée,
+   MIME) sont en base. Le test `Backend/tests/test_schema_no_blobs.py` échoue
+   si une colonne `LargeBinary`/`BYTEA` apparaît. Les leads v1 n'ont aucune
+   pièce jointe.
+4. **Zéro migration lourde ensuite.** Les nouveaux emplacements média sont des
    *données* (`section_types.config_schema`, lignes `section_types`), pas du
    DDL. Ajouter un visuel à une section existante = mise à jour d'un schéma
    JSON en base ; ajouter un type de section = une ligne de seed. La migration
    0002 ne touche que les colonnes/listes des tables médias elles-mêmes.
-4. **Le serveur est l'autorité** : validation des types, des tailles, de
+5. **Le serveur est l'autorité** : validation des types, des tailles, de
    l'antivirus, de la liste blanche vidéo et du texte alternatif à la
    publication. Le Backoffice affiche, il ne décide pas.
 
@@ -60,11 +79,15 @@ voir §10 l'écart du §7 à corriger dans le doc).
 
 ### 2.2 `media_variants` — extension
 
-- `format` ck étendu : `webp, jpg, avif` (EF-803 citait WebP seul ; l'AVIF est
-  ajouté par cette note, à confirmer avec le propriétaire — §10-Q7).
-- `height SMALLINT NN` **ajouté** (srcset sans CLS).
-- Jeux de largeurs proposés : **400 / 800 / 1200 / 1600 px** (une valeur
-  d'image d'origine plus petite n'est pas agrandie). Original conservé tel quel.
+- `format` ck étendu : `webp, jpg, avif` — l'AVIF est **reporté en v2**
+  (décision 2026-11-20) : la contrainte l'accepte déjà pour éviter une seconde
+  migration, mais **seul WebP est encodé en v1**.
+- Chaque variante porte **`width` et `height`** (`SMALLINT NN`) : le `srcset`
+  se construit sans CLS.
+- Jeu de largeurs **v1 : 400 / 800 / 1 600 px** de large (décision
+  2026-11-20 ; **1 200 px retiré**). Une image d'origine plus petite n'est pas
+  agrandie ; l'original nettoyé est conservé tel quel.
+- **Logos de partenaires** : **PNG + WebP** en v1 ; SVG refusé (§6).
 
 ### 2.3 `media_subtitles` — nouvelle table (VTT)
 
@@ -211,8 +234,9 @@ chemin relatif `Images/…`.
 5. **Dédup SHA-256** : index unique partiel `(checksum) WHERE status='active'`.
    Un fichier déjà présent renvoie le média existant (`deduplicated: true` en
    réponse, §8) — voir §10-Q5 (partage de l'`alt`).
-6. **Variantes** : WebP + AVIF (§2.2) générés à l'upload ; échec de conversion
-   ⇒ log + retry, jamais de rejet du fichier d'origine (SC-803).
+6. **Variantes** : WebP **400 / 800 / 1 600 px** (§2.2) généré à l'upload ;
+   AVIF en v2 ; échec de conversion ⇒ log + retry, jamais de rejet du fichier
+   d'origine (SC-803).
 7. **Stockage — décisions 2026-11-02 (§5.7)** :
    - **Racine** : variable d'environnement `MEDIA_ROOT`, montée en **volume
      Docker persistant** (docker-compose) ; dossier **hors dépôt** — jamais
@@ -262,7 +286,7 @@ chemin relatif `Images/…`.
 - Le HTML émis porte **`width`/`height`** (origine ou variante) pour zéro CLS,
   **`loading="lazy"`** sauf image LCP de première section
   (`loading="eager" fetchpriority="high"`), et **`srcset`/`sizes`** + `<picture>`
-  AVIF → WebP → original.
+  **WebP → original** en v1 (AVIF ajouté en v2).
 - Vidéo hébergée (option B) : lecteur natif
   `<video controls preload="metadata" poster="/media/Images/…">` avec
   `<source>` MP4 + WebM ; Nginx sert le fichier avec `Accept-Ranges: bytes`
@@ -357,8 +381,8 @@ chemin relatif `Images/…`.
 | **Q3** | **Tailles maximales ?** | À trancher : **vidéo — 500 Mo proposés (§4.3), non tranchés seul** (alternatives 250 Mo / 1 Go) ; image 10 Mo et 8000×8000 px ; VTT 100 Ko. |
 | **Q4** | **Qui téléverse / remplace / supprime ?** | Matrice page 10 : `editor` par défaut. Confirmer ou restreindre (ex. suppression réservée `admin`). |
 | **Q5** | **Dédup : alt partagé ?** | Un même fichier remonte la ligne existante : l'`alt` devient commun aux deux usages. Acceptable, ou dédup au seul niveau fichier (plus complexe) ? |
-| **Q6** | **SVG ?** | Refus total en phase 1 (recommandé). Un besoin réel de logos SVG ? |
-| **Q7** | **AVIF ?** | Ajouté aux variantes (encodage plus lent, CPU à l'upload). Confirmer, ou WebP seul comme l'EF-803. |
+| **Q6** | ~~SVG ?~~ **Actée le 2026-11-20 : refusé en v1, y compris pour les logos de partenaires (PNG + WebP)** | Le Frontend simule des SVG : écart assumé jusqu'à un nettoyage serveur fiable. |
+| **Q7** | ~~AVIF ?~~ **Actée le 2026-11-20 : reporté en v2 ; WebP seul en v1** | La contrainte `format` accepte déjà `avif` : aucune migration à ajouter au moment de l'activation. |
 | **Q8** | **Combien de vidéos, et pour quelle durée ?** | Hypothèses de chiffrage §4.1/§4.2 (10 / 50 / 100 vidéos ; 0,5 à 2,3 Go pièce) : donner le nombre visé et la durée moyenne pour caler le disque, la sauvegarde et la bande passante. |
 
 ## 11. Écarts documentaires connus (correction du doc, pas du schéma)
@@ -367,6 +391,7 @@ chemin relatif `Images/…`.
   `team_members.media_id` y sont en `ON DELETE SET NULL`, alors que §3/§4
   imposent **RESTRICT**. Le schéma (migration 0001) applique RESTRICT, comme
   décidé ; **le §7 doit être corrigé**.
-- **EF-803** ne citait que WebP ; l'AVIF vient de cette note (Q7).
+- **EF-803** ne citait que WebP ; l'AVIF, **reporté en v2**, vient de cette
+  note (Q7).
 - Décision **ENF-701** (rollover d'audit levant l'append-only) : tracée,
   arbitrage Sprint 4 — hors périmètre de cette note.
