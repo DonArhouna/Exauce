@@ -342,6 +342,14 @@ SETTINGS_TRANSLATABLE: dict[str, bool] = {
     "identity": False,
 }
 
+# --- Reglages crees hors doc 15 (tranche 2, sans migration) -----------------
+# `contact.lead_alert_recipients` : liste d'e-mails des destinataires de
+# l'alerte « nouvelle demande ». Vide par defaut = resolution automatique
+# (comptes actifs `crm`, repli `admin`). Valeur enveloppee `{"value": []}`.
+SETTINGS_DEFAULTS: dict[tuple[str, str], Any] = {
+    ("contact", "lead_alert_recipients"): [],
+}
+
 # Notation doc 15 `team_members.founder.*` vs code doc 06 `fondateur`.
 TEAM_MEMBER_ALIASES: dict[str, str] = {"founder": "fondateur"}
 
@@ -546,12 +554,30 @@ def _build_settings(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "group_key": row["group"],
                 "setting_key": row["setting_key"],
                 "is_translatable": translatable,
-                "value": {},
+                "value": (
+                    {"value": SETTINGS_DEFAULTS[key]}
+                    if key in SETTINGS_DEFAULTS
+                    else {}
+                ),
                 "translations": (
                     {lang: _translation(None, "published") for lang in LANGS}
                     if translatable
                     else {}
                 ),
+            }
+        )
+    # Reglages ajoutes par le code (absents du doc 15) : valeurs par defaut.
+    for key, default in SETTINGS_DEFAULTS.items():
+        if key in seen:
+            continue
+        seen.add(key)
+        settings.append(
+            {
+                "group_key": key[0],
+                "setting_key": key[1],
+                "is_translatable": False,
+                "value": {"value": default},
+                "translations": {},
             }
         )
     return settings
@@ -814,6 +840,9 @@ def _apply_editorial(rows: list[dict[str, Any]], payload: SeedPayload) -> None:
     for row in rows:
         kind = row["kind"]
         if kind == "setting":
+            if (row["group"], row["setting_key"]) in SETTINGS_DEFAULTS:
+                # Valeur par defaut posee par le code (tranche 2), pas par le doc 15.
+                continue
             if row["group"] == "legal":
                 # Ecart doc 15 vs doc 16 §3.4 : `site_settings.legal.*` est
                 # hors registre (doc 06 §6.2/16 §9). `banner_text` est un champ

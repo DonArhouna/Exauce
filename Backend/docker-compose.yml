@@ -42,6 +42,8 @@ services:
       EXAUCE_CORS_ORIGINS: http://localhost:5173,http://localhost:5174
       EXAUCE_PUBLIC_BASE_URL: http://localhost:5173
       EXAUCE_API_PUBLIC_BASE_URL: http://localhost:8000
+      EXAUCE_ADMIN_BASE_URL: http://localhost:5173
+      EXAUCE_OUTBOX_DISPATCH_ENABLED: "true"
       EXAUCE_MAILHOG_HOST: mailhog
       EXAUCE_MAILHOG_PORT: 1025
       EXAUCE_CONTRACT_PATH: /app/contract/openapi.yaml

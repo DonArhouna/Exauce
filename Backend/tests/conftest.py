@@ -9,6 +9,7 @@ comme les tests de seed.
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
@@ -24,7 +25,7 @@ from app.main import create_app
 from app.models.auth import LoginAttempt, Role, User, UserRole
 from app.models.content import Publication
 from app.models.i18n import Language
-from app.models.leads import AuditLog
+from app.models.leads import AuditLog, LeadNote
 from app.models.media import Media
 from app.models.site import SiteSetting
 
@@ -42,6 +43,7 @@ AUTH_USERS: dict[str, tuple[str, str | None]] = {
     "auth-manager@exauceac.com": ("admin", AUTH_PASSWORD),
     "auth-root@exauceac.com": ("super_admin", AUTH_PASSWORD),
     "auth-mfa@exauceac.com": ("editor", AUTH_PASSWORD),
+    "auth-crm@exauceac.com": ("crm", AUTH_PASSWORD),
     "auth-founder@exauceac.com": ("super_admin", None),
     "auth-activate@exauceac.com": ("editor", None),
     "auth-reset@exauceac.com": ("editor", AUTH_PASSWORD),
@@ -56,6 +58,16 @@ MFA_ENROLLED = frozenset({"auth-mfa@exauceac.com", "auth-manager@exauceac.com", 
 AUTH_UNKNOWN_EMAIL = "auth-unknown@exauceac.com"
 
 API_PREFIX = "/api/v1"
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Désactive le dispatcher d'outbox pendant les tests (aucun SMTP requis).
+
+    L'environnement doit être posé avant la première construction de
+    `Settings` ; le cache est donc vidé après la variable.
+    """
+    os.environ.setdefault("EXAUCE_OUTBOX_DISPATCH_ENABLED", "false")
+    get_settings.cache_clear()
 
 
 def login_admin(client: TestClient, email: str, password: str = AUTH_PASSWORD) -> str:
@@ -162,6 +174,9 @@ async def _purge_test_accounts(session: AsyncSession) -> None:
     await session.execute(
         update(Media).where(Media.uploaded_by.in_(test_users)).values(uploaded_by=None)
     )
+    # `lead_notes.author_id` est RESTRICT : supprimer les notes de test avant
+    # les comptes (les leads et leurs notes en cascade partent avec le lead).
+    await session.execute(delete(LeadNote).where(LeadNote.author_id.in_(test_users)))
     await session.execute(delete(User).where(User.email.like("auth-%@exauceac.com")))
     await session.execute(
         delete(LoginAttempt).where(LoginAttempt.email.like("auth-%@exauceac.com"))

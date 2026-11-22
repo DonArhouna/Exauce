@@ -272,8 +272,17 @@ async def test_db_parity_counts(seeded: AsyncSession) -> None:
     assert await _count(seeded, Redirect, Redirect.status_code == 301) == 4
     assert await _count(seeded, Language) == 2
     assert await _count(seeded, Language, Language.is_default.is_(True)) == 1
-    assert await _count(seeded, SiteSetting) == 10
+    assert await _count(seeded, SiteSetting) == 11
     assert await _count(seeded, SiteSetting, SiteSetting.group_key == "legal") == 0
+    recipients = (
+        await seeded.execute(
+            select(SiteSetting).where(
+                SiteSetting.group_key == "contact",
+                SiteSetting.setting_key == "lead_alert_recipients",
+            )
+        )
+    ).scalar_one()
+    assert recipients.value == {"value": []}
 
     # Permissions (doc 10 §2 + décisions 2026-11-07) : 95 / 204 (doc 06 §6.2).
     assert await _count(seeded, Permission) == 95

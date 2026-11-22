@@ -25,7 +25,7 @@ from app.core.config import get_settings
 from app.core.ratelimit import SlidingWindowLimiter, reset_contact_limiter
 from app.models.i18n import Language
 from app.models.idempotency import IdempotencyKey
-from app.models.leads import Lead, OutboxEmail
+from app.models.leads import Lead, Notification, OutboxEmail
 from app.services.contact import (
     MIN_ELAPSED_MS,
     TEMPLATE_KEY,
@@ -205,9 +205,21 @@ async def session() -> AsyncIterator[AsyncSession]:
 
 
 async def _purge(session: AsyncSession) -> None:
-    """Efface les traces de test (leads, clés, outbox de contact)."""
+    """Efface les traces de test (leads, notifications, clés, outbox de contact)."""
     await session.execute(delete(OutboxEmail).where(OutboxEmail.template_key == TEMPLATE_KEY))
     await session.execute(delete(IdempotencyKey).where(IdempotencyKey.scope == "contact"))
+    lead_ids = [
+        str(lead_id)
+        for lead_id in (
+            await session.execute(
+                select(Lead.id).where(Lead.email.like(f"{TEST_EMAIL_PREFIX}%"))
+            )
+        ).scalars()
+    ]
+    if lead_ids:
+        await session.execute(
+            delete(Notification).where(Notification.payload["lead_id"].astext.in_(lead_ids))
+        )
     await session.execute(delete(Lead).where(Lead.email.like(f"{TEST_EMAIL_PREFIX}%")))
 
 

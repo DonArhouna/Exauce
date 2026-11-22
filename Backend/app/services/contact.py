@@ -9,8 +9,8 @@
 3. **idempotence** : même `Idempotency-Key` + même payload → rejoue la réponse
    (`X-Idempotent-Replayed: true`) ; payload différent ou requête en vol →
    409 `IDEMPOTENT_REPLAY_CONFLICT` ;
-4. sinon : `leads` (statut `new`) + `outbox_emails` (notification au cabinet,
-   EF-306) dans la même transaction.
+4. sinon : `leads` (statut `new`) + notifications in-app + `outbox_emails`
+   (alerte cabinet, EF-306) dans la même transaction.
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from app.core.ratelimit import contact_limiter
 from app.models.i18n import Language
 from app.models.idempotency import IdempotencyKey
 from app.models.leads import Lead, OutboxEmail
+from app.services.leads import notify_lead_new
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ logger = logging.getLogger(__name__)
 SCOPE = "contact"
 
 #: Clé de template de l'e-mail de notification au cabinet (doc 07 §5).
-TEMPLATE_KEY = "contact_cabinet"
+TEMPLATE_KEY = "lead_alert"
 
 #: La première réponse d'une clé est rejouée 24 h (doc 08 §5).
 IDEMPOTENCY_TTL = timedelta(hours=24)
@@ -208,17 +209,14 @@ async def submit_contact(
     await session.flush()
 
     body = {"id": str(lead.id), "status": "new"}
+    # Notification in-app : tout compte actif portant `leads:view`.
+    await notify_lead_new(session, lead)
+    # Outbox : l'e-mail d'alerte ne contient aucune donnée personnelle ; les
+    # destinataires sont résolus à l'envoi (réglage `contact`), pas ici.
     session.add(
         OutboxEmail(
             template_key=TEMPLATE_KEY,
-            payload={
-                "lead_id": body["id"],
-                "name": payload.name,
-                "email": str(payload.email),
-                "phone": payload.phone,
-                "subject": payload.subject,
-                "message": payload.message,
-            },
+            payload={"lead_id": body["id"]},
             lang=lang,
             status="pending",
         )

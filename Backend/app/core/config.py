@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     public_base_url: str = "http://localhost:5173"
     api_public_base_url: str = "http://localhost:8000"
+    admin_base_url: str = "http://localhost:5173"
     cookie_domain: str = ""
     cors_origins: str = "http://localhost:5173,http://localhost:5174"
 
@@ -43,6 +44,10 @@ class Settings(BaseSettings):
     mailhog_host: str = "localhost"
     mailhog_port: int = 1025
     mail_from: str = "no-reply@exauceac.com"
+
+    #: Dispatcher d'outbox (tranche 2) : désactivable en test/CI.
+    outbox_dispatch_enabled: bool = True
+    outbox_dispatch_interval_seconds: int = 30
 
     media_root: str = "./media"
 

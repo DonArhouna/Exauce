@@ -7,6 +7,8 @@ silence. Le schema OpenAPI servi par `/docs` est calqué sur le contrat.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -24,6 +26,7 @@ from app.api import (
     admin_audit,
     admin_auth,
     admin_dashboard,
+    admin_leads,
     admin_notifications,
     admin_roles,
     admin_search,
@@ -36,7 +39,7 @@ from app.api import (
 )
 from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfMiddleware
-from app.core.db import dispose_engine
+from app.core.db import dispose_engine, get_session_factory
 from app.core.errors import (
     ApiError,
     api_error_handler,
@@ -46,6 +49,7 @@ from app.core.errors import (
 )
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.services.outbox import dispatch_once
 
 logger = logging.getLogger(__name__)
 
@@ -89,14 +93,40 @@ def _apply_contract(app: FastAPI, contract: dict[str, Any] | None) -> None:
     app._openapi_routes_version = app.router._get_routes_version()  # noqa: SLF001
 
 
+async def _outbox_loop(settings: Settings) -> None:
+    """Dispatcher d'outbox in-process : reprise des e-mails en attente."""
+    factory = get_session_factory()
+    while True:
+        try:
+            async with factory() as session:
+                counts = await dispatch_once(session)
+                if any(counts.values()):
+                    logger.info("outbox dispersé", extra=counts)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 — un tick ne doit jamais tuer la boucle
+            logger.exception("dispatcher outbox : erreur non gérée")
+        await asyncio.sleep(settings.outbox_dispatch_interval_seconds)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Démarrage / arrêt propres (aucune migration auto : Alembic est explicite)."""
     configure_logging()
     logger.info("démarrage", extra={"version": __version__, "app": app.title})
-    yield
-    await dispose_engine()
-    logger.info("arrêt")
+    settings = get_settings()
+    task: asyncio.Task[None] | None = None
+    if settings.outbox_dispatch_enabled:
+        task = asyncio.create_task(_outbox_loop(settings))
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await dispose_engine()
+        logger.info("arrêt")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -122,7 +152,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
-        expose_headers=["X-Request-Id", "ETag", "Retry-After", "Server-Timing"],
+        expose_headers=[
+            "X-Request-Id",
+            "ETag",
+            "Retry-After",
+            "Server-Timing",
+            "X-Anonymized-Excluded",
+        ],
     )
     # CSRF (ADR-009) : sous le correlation id, au-dessus du CORS.
     app.add_middleware(CsrfMiddleware)
@@ -141,6 +177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin_users.router, prefix=cfg.api_prefix)
     app.include_router(admin_roles.router, prefix=cfg.api_prefix)
     app.include_router(admin_audit.router, prefix=cfg.api_prefix)
+    app.include_router(admin_leads.router, prefix=cfg.api_prefix)
     app.include_router(admin_notifications.router, prefix=cfg.api_prefix)
     app.include_router(admin_search.router, prefix=cfg.api_prefix)
     app.include_router(admin_dashboard.router, prefix=cfg.api_prefix)
