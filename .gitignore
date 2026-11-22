@@ -24,6 +24,8 @@ coverage/
 # Logs et fichiers temporaires
 *.log
 tmp/
+# Artefact PowerShell (`> $null` mal échappé)
+$null
 
 # OS / éditeurs
 .DS_Store
