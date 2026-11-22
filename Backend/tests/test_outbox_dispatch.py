@@ -18,9 +18,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.models.leads import OutboxEmail
+from app.core.ratelimit import reset_contact_limiter
+from app.models.idempotency import IdempotencyKey
+from app.models.leads import Lead, Notification, OutboxEmail
 from app.models.site import SiteSetting
 from app.services import outbox as dispatcher
+from app.services.contact import ContactRequest, submit_contact
 from app.services.leads import alert_recipients
 from app.services.outbox import (
     ABANDON_ALERT_TEMPLATE,
@@ -78,6 +81,56 @@ async def _enqueue(
     session.add(row)
     await session.commit()
     return row
+
+
+async def test_lead_alert_body_never_contains_prospect_data(
+    outbox_env: dict[str, Any],
+) -> None:  # noqa: ANN001
+    """Bout en bout : les données du prospect restent hors de l'e-mail d'alerte.
+
+    La soumission réelle passe par `POST /contact` (service) : le payload de
+    l'outbox ne porte que `lead_id`, et le gabarit ne rend que le lien
+    `ADMIN_BASE_URL`. Nom, e-mail, téléphone, sujet et message sont donc absents
+    du sujet comme du corps.
+    """
+    session: AsyncSession = outbox_env["session"]
+    sent: list[dict[str, Any]] = outbox_env["sent"]
+    reset_contact_limiter()
+    key = str(uuid.uuid4())
+    pii = {
+        "name": "Nom-PII-9988",
+        "email": "prospect-pii-9988@example.com",
+        "phone": "+33 6 99 88 77 66",
+        "subject": "Objet-PII-9988",
+        "message": "Message-PII-9988 à ne jamais transmettre.",
+    }
+    payload = ContactRequest(**pii, elapsed_ms=3000)
+    result = await submit_contact(
+        session, payload=payload, idempotency_key=key, client_key="pii-test"
+    )
+    lead_id = uuid.UUID(result.body["id"])
+
+    try:
+        counts = await dispatch_once(session)
+        assert counts["sent"] == 1
+        assert len(sent) == 1
+        message = sent[0]
+        for value in pii.values():
+            assert value not in message["subject"]
+            assert value not in message["body"]
+        assert get_settings().admin_base_url in message["body"]
+    finally:
+        await session.execute(
+            delete(Notification).where(Notification.payload["lead_id"].astext == str(lead_id))
+        )
+        await session.execute(
+            delete(OutboxEmail).where(
+                OutboxEmail.payload["lead_id"].astext == str(lead_id)
+            )
+        )
+        await session.execute(delete(Lead).where(Lead.id == lead_id))
+        await session.execute(delete(IdempotencyKey).where(IdempotencyKey.key == key))
+        await session.commit()
 
 
 async def _revive(session: AsyncSession, row: OutboxEmail) -> None:

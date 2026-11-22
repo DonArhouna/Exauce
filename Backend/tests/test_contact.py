@@ -259,7 +259,7 @@ async def test_contact_creates_lead_and_outbox(client: TestClient, session: Asyn
     rows = list(outbox)
     assert len(rows) == 1
     assert rows[0].status == "pending"
-    assert rows[0].payload["lead_id"] == body["id"]
+    assert rows[0].payload == {"lead_id": body["id"]}
     assert rows[0].lang == lead.lang
 
 

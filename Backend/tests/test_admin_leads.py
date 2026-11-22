@@ -481,6 +481,8 @@ async def test_export_csv_default_columns(client: TestClient, leads_env: dict[st
         "Langue",
     ]
     by_id = {row[0]: row for row in rows[1:]}
+    # Date ISO 8601 UTC, stable et non traduite.
+    assert by_id[str(plain.id)][1] == "2099-02-01T00:00:01+00:00"
     assert by_id[str(formula.id)][3] == "'=SUM(A1)"
     assert by_id[str(plain.id)][3] == "Alice Export"
     assert "message secret" not in response.text
