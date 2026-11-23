@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator, Iterator
+from contextlib import AsyncExitStack
 from typing import Any
 
 import pytest
@@ -183,6 +184,26 @@ async def _purge_test_accounts(session: AsyncSession) -> None:
     )
 
 
+async def _close_auth_env(
+    engine: Any, connection: Any, session: Any
+) -> None:
+    """Purge puis libère session, connexion et moteur — **quoi qu'il arrive**.
+
+    La purge des comptes de test peut lever (journal d'audit append-only, FK
+    `RESTRICT`). Sans `AsyncExitStack`, la connexion asyncpg resterait
+    rattachée à la boucle du test, puis serait ramassée par le GC après sa
+    fermeture (`send` sur un socket mort, « connexion non checked-in »). Les
+    erreurs de purge restent visibles : elles ne sont pas avalées.
+    """
+    async with AsyncExitStack() as stack:
+        stack.push_async_callback(engine.dispose)
+        stack.push_async_callback(connection.close)
+        stack.push_async_callback(session.close)
+        await session.rollback()
+        await _purge_test_accounts(session)
+        await session.commit()
+
+
 @pytest.fixture()
 async def auth_env() -> AsyncIterator[dict[str, Any]]:
     """Comptes de test + session SQL dédiée ; purge complète à la sortie."""
@@ -222,9 +243,4 @@ async def auth_env() -> AsyncIterator[dict[str, Any]]:
         await session.commit()
         yield {"session": session, "users": users}
     finally:
-        await session.rollback()
-        await _purge_test_accounts(session)
-        await session.commit()
-        await session.close()
-        await connection.close()
-        await engine.dispose()
+        await _close_auth_env(engine, connection, session)

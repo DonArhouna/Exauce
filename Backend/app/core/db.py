@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -14,6 +15,8 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import get_settings
 from app.models.base import Base  # noqa: F401  (Base ré-exportée pour les migrations)
+
+logger = logging.getLogger(__name__)
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
@@ -50,12 +53,25 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 
 async def dispose_engine() -> None:
-    """Ferme le pool — appelée à l'arrêt de l'application."""
+    """Ferme le pool et **oublie** le moteur, même si la fermeture échoue.
+
+    Le moteur est global et rattaché à la boucle qui l'a créé. Une application
+    de test crée la sienne puis s'arrête : un moteur conservé après une
+    fermeture en échec (boucle déjà close, socket ramassé par le GC) serait
+    réutilisé par l'application suivante et lèverait des erreurs asyncpg
+    « attached to a different loop ». On remet donc les globales à `None`
+    **avant** de fermer, et un échec est journalisé sans interrompre l'arrêt.
+    """
     global _engine, _session_factory
-    if _engine is not None:
-        await _engine.dispose()
-        _engine = None
-        _session_factory = None
+    engine = _engine
+    _engine = None
+    _session_factory = None
+    if engine is None:
+        return
+    try:
+        await engine.dispose()
+    except Exception:  # noqa: BLE001 — l'arrêt ne doit jamais échouer
+        logger.warning("fermeture du moteur impossible : état réinitialisé", exc_info=True)
 
 
 def as_dict(obj: Any) -> dict[str, Any]:  # pragma: no cover - utilitaire
