@@ -3,8 +3,8 @@
 # - backend : ruff (format + lint), mypy, validation du contrat, migration
 #   Alembic + seed + pytest complet contre PostgreSQL et MailHog éphémères ;
 # - front/backoffice : npm ci, eslint, vitest, build TypeScript/Vite ;
-# - sécurité : pip-audit (bloquant) et npm audit (signalé, non bloquant :
-#   les correctifs des 16 vulns actuels demandent des montées majeures) ;
+# - sécurité : pip-audit (bloquant), npm audit --omit=dev sur le code livré
+#   (bloquant) et npm audit complet sur l'outillage de dev (signalé) ;
 # - docker : build de l'image Backend (contexte = racine du repo).
 
 name: CI
@@ -162,22 +162,32 @@ jobs:
         with:
           node-version: "24"
 
-      # Non bloquant : les 16 vulns actuelles (2 critical, 2 high) se corrigent
-      # par des montées majeures (vitest 5, vite 8, zod 4) — décision à trancher.
-      # Le job reste visible dans l'onglet Actions.
-      - name: npm audit (signalé, non bloquant)
+      # Code livré uniquement (dependencies) : bloquant (Q-107).
+      # Rouge aujourd'hui : zod < 4.6.6 (high) — montée 3 → 4 à faire,
+      # un paquet par commit avec ses tests.
+      - name: npm audit code livre Frontend (bloquant)
+        working-directory: Frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+
+      - name: npm audit code livre Backoffice (bloquant)
+        working-directory: Backoffice
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+
+      # Outillage de développement (vitest, vite…) : signalé, non bloquant —
+      # correctifs en versions majeures, un paquet par commit (Q-107).
+      - name: npm audit complet Frontend (signale, non bloquant)
         working-directory: Frontend
         continue-on-error: true
-        run: |
-          npm ci --no-audit --no-fund
-          npm audit --audit-level=high
+        run: npm audit --audit-level=high
 
-      - name: npm audit backoffice (signalé, non bloquant)
+      - name: npm audit complet Backoffice (signale, non bloquant)
         working-directory: Backoffice
         continue-on-error: true
-        run: |
-          npm ci --no-audit --no-fund
-          npm audit --audit-level=high
+        run: npm audit --audit-level=high
 
   docker:
     name: Build image Backend
