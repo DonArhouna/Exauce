@@ -80,10 +80,7 @@ async def _load_role_codes(session: AsyncSession, user_id: uuid.UUID) -> list[st
 
 async def _check_role_codes(session: AsyncSession, role_codes: list[str]) -> None:
     """422 si un code de rôle n'existe pas (registre semé)."""
-    known = {
-        code
-        for (code,) in (await session.execute(select(Role.code))).all()
-    }
+    known = {code for (code,) in (await session.execute(select(Role.code))).all()}
     unknown = sorted(set(role_codes) - known)
     if unknown:
         raise ApiError(
@@ -91,8 +88,7 @@ async def _check_role_codes(session: AsyncSession, role_codes: list[str]) -> Non
             "VALIDATION_ERROR",
             f"Rôle(s) inconnu(s) : {', '.join(unknown)}.",
             errors=[
-                {"field": "role_codes", "code": "UNKNOWN_ROLE", "message": code}
-                for code in unknown
+                {"field": "role_codes", "code": "UNKNOWN_ROLE", "message": code} for code in unknown
             ],
         )
 
@@ -108,22 +104,16 @@ async def _check_lang(session: AsyncSession, lang: str) -> None:
         raise ApiError(422, "UNKNOWN_LANG", f"Langue inconnue ou inactive : {lang}.")
 
 
-async def _replace_roles(
-    session: AsyncSession, user: User, role_codes: list[str]
-) -> None:
+async def _replace_roles(session: AsyncSession, user: User, role_codes: list[str]) -> None:
     """Remplace les rôles d'un compte (registre vérifié en amont)."""
     ids = {
         row.id
-        for row in (
-            await session.execute(select(Role).where(Role.code.in_(role_codes)))
-        ).scalars()
+        for row in (await session.execute(select(Role).where(Role.code.in_(role_codes)))).scalars()
     }
     existing = {
         row[0]
         for row in (
-            await session.execute(
-                select(UserRole.role_id).where(UserRole.user_id == user.id)
-            )
+            await session.execute(select(UserRole.role_id).where(UserRole.user_id == user.id))
         ).all()
     }
     if existing - ids:
@@ -138,9 +128,7 @@ async def _replace_roles(
 
 
 async def _load_user(session: AsyncSession, user_id: uuid.UUID) -> User | None:
-    return (
-        await session.execute(select(User).where(User.id == user_id))
-    ).scalar_one_or_none()
+    return (await session.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
 
 
 # ------------------------------------------------------------------- routes ---
@@ -152,9 +140,7 @@ async def list_users(
     db: Annotated[AsyncSession, Depends(get_session)],
 ) -> list[dict[str, Any]]:
     """Comptes du back-office (ordre e-mail)."""
-    users = (
-        await db.execute(select(User).order_by(User.email))
-    ).scalars().all()
+    users = (await db.execute(select(User).order_by(User.email))).scalars().all()
     return [user_payload(user, await _load_role_codes(db, user.id)) for user in users]
 
 
@@ -167,9 +153,7 @@ async def create_user(
 ) -> dict[str, Any]:
     """Crée un compte ; sans mot de passe, émet l'invitation (201)."""
     email = payload.email.lower()
-    duplicate = (
-        await db.execute(select(User).where(User.email == email))
-    ).scalar_one_or_none()
+    duplicate = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if duplicate is not None:
         raise ApiError(409, "CONFLICT", "Un compte existe déjà avec cet e-mail.")
     await _check_role_codes(db, payload.role_codes)
@@ -276,9 +260,7 @@ async def deactivate_user(
     if user is None:
         raise ApiError(404, "CONTENT_NOT_FOUND", "Compte introuvable.")
     if user.id == ctx.user.id:
-        raise ApiError(
-            409, "CONFLICT", "Impossible de désactiver votre propre compte."
-        )
+        raise ApiError(409, "CONFLICT", "Impossible de désactiver votre propre compte.")
 
     user.is_active = False
     await db.execute(

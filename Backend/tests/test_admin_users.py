@@ -25,9 +25,7 @@ USERS = f"{API_PREFIX}/admin/users"
 
 
 async def _user_id(session: AsyncSession, email: str) -> uuid.UUID:
-    return (
-        await session.execute(select(User.id).where(User.email == email))
-    ).scalar_one()
+    return (await session.execute(select(User.id).where(User.email == email))).scalar_one()
 
 
 # ------------------------------------------------------------------ gardes ---
@@ -132,9 +130,7 @@ async def test_create_user_by_invitation(client: TestClient, auth_env) -> None: 
     assert login.json()["code"] == "UNAUTHENTICATED"
 
 
-async def test_create_user_conflict_and_validations(
-    client: TestClient, auth_env
-) -> None:  # noqa: ANN001
+async def test_create_user_conflict_and_validations(client: TestClient, auth_env) -> None:  # noqa: ANN001
     login_admin(client, ADMIN)
     headers = {"X-CSRF-Token": client.cookies["csrf_token"]}
 
@@ -188,9 +184,7 @@ async def test_patch_user_profile_and_roles(client: TestClient, auth_env) -> Non
     assert body["display_name"] == "Rédacteur renommé"
     assert body["roles"] == ["reviewer"]
 
-    bad_lang = client.patch(
-        f"{USERS}/{editor_id}", json={"default_lang": "xx"}, headers=headers
-    )
+    bad_lang = client.patch(f"{USERS}/{editor_id}", json={"default_lang": "xx"}, headers=headers)
     assert bad_lang.status_code == 422
     assert bad_lang.json()["code"] == "UNKNOWN_LANG"
 
@@ -211,9 +205,7 @@ async def test_patch_user_404(client: TestClient, auth_env) -> None:  # noqa: AN
 async def test_deactivate_self_is_conflict(client: TestClient, auth_env) -> None:  # noqa: ANN001
     csrf = login_admin(client, ADMIN)
     admin_id = await _user_id(auth_env["session"], ADMIN)
-    response = client.post(
-        f"{USERS}/{admin_id}/deactivate", headers={"X-CSRF-Token": csrf}
-    )
+    response = client.post(f"{USERS}/{admin_id}/deactivate", headers={"X-CSRF-Token": csrf})
     assert response.status_code == 409
     assert response.json()["code"] == "CONFLICT"
 

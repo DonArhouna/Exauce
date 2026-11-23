@@ -64,12 +64,14 @@ async def list_permissions(
 ) -> list[dict[str, Any]]:
     """Registre fermé des permissions (module × action × langue)."""
     permissions = (
-        await db.execute(
-            select(Permission).order_by(
-                Permission.module, Permission.action, Permission.lang
+        (
+            await db.execute(
+                select(Permission).order_by(Permission.module, Permission.action, Permission.lang)
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [permission_payload(permission) for permission in permissions]
 
 

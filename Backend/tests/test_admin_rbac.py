@@ -46,12 +46,10 @@ async def test_list_roles(client: TestClient, auth_env) -> None:  # noqa: ANN001
     admin_permissions = roles["admin"]["permissions"]
     assert admin_permissions, "le rôle admin doit porter des permissions"
     assert all(
-        {"id", "module", "action", "lang"} == set(permission)
-        for permission in admin_permissions
+        {"id", "module", "action", "lang"} == set(permission) for permission in admin_permissions
     )
     assert {"module": "users", "action": "edit", "lang": None} in (
-        {"module": p["module"], "action": p["action"], "lang": p["lang"]}
-        for p in admin_permissions
+        {"module": p["module"], "action": p["action"], "lang": p["lang"]} for p in admin_permissions
     )
     assert roles["super_admin"]["permissions"]
     assert len(roles["super_admin"]["permissions"]) > len(admin_permissions)

@@ -217,16 +217,12 @@ def build_csv(rows: list[Lead], *, include_message: bool) -> str:
     return "\ufeff" + buffer.getvalue()
 
 
-async def export_leads(
-    session: AsyncSession, *, include_message: bool
-) -> tuple[list[Lead], int]:
+async def export_leads(session: AsyncSession, *, include_message: bool) -> tuple[list[Lead], int]:
     """Leads exportables (anonymisés exclus) + nombre d'anonymisés écartés."""
     rows = list(
         (
             await session.execute(
-                select(Lead)
-                .where(Lead.status != ANONYMIZED)
-                .order_by(Lead.created_at, Lead.id)
+                select(Lead).where(Lead.status != ANONYMIZED).order_by(Lead.created_at, Lead.id)
             )
         ).scalars()
     )
@@ -241,9 +237,7 @@ async def export_leads(
 # ------------------------------------------------------------- notifications ---
 
 
-async def _users_with_permission(
-    session: AsyncSession, module: str, action: str
-) -> list[User]:
+async def _users_with_permission(session: AsyncSession, module: str, action: str) -> list[User]:
     rows = (
         await session.execute(
             select(User)

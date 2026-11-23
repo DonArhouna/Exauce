@@ -59,9 +59,7 @@ async def _deliver(session: AsyncSession, row: OutboxEmail) -> tuple[bool, str |
             "Une nouvelle demande de contact a été déposée.\n\n"
             f"Ouvrir le Backoffice : {settings.admin_base_url}/demandes\n"
         )
-        sent = await send_mail(
-            to=recipients, subject="Nouvelle demande de contact", body=body
-        )
+        sent = await send_mail(to=recipients, subject="Nouvelle demande de contact", body=body)
         return sent, None if sent else "échec du transport SMTP", False
 
     if row.template_key == ABANDON_ALERT_TEMPLATE:

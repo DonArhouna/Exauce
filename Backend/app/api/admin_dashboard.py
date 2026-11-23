@@ -79,9 +79,7 @@ async def dashboard(
 
     if _has(ctx, "leads", "view"):
         new_count = (
-            await db.execute(
-                select(func.count()).select_from(Lead).where(Lead.status == "new")
-            )
+            await db.execute(select(func.count()).select_from(Lead).where(Lead.status == "new"))
         ).scalar_one()
         recent_leads = (
             await db.execute(

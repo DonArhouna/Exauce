@@ -44,9 +44,11 @@ async def test_settings_require_permission(client: TestClient, auth_env) -> None
     assert client.get(SETTINGS).status_code == 403
     assert client.get(f"{SETTINGS}/identity").status_code == 403
 
-    put = client.put(f"{SETTINGS}/cookies", json={"accept_label": "OK"}, headers={
-        "X-CSRF-Token": client.cookies["csrf_token"]
-    })
+    put = client.put(
+        f"{SETTINGS}/cookies",
+        json={"accept_label": "OK"},
+        headers={"X-CSRF-Token": client.cookies["csrf_token"]},
+    )
     assert put.status_code == 403
 
 
@@ -63,9 +65,7 @@ async def test_settings_list_groups(client: TestClient, auth_env) -> None:  # no
     assert set(groups) == {"contact", "cookies", "identity", "ui_copy"}
     assert groups["contact"]["lead_alert_recipients"] == []
     assert groups["identity"]["legal_name"] == "EXAUCE Audit & Conseils SAS"
-    assert {"accept_label", "refuse_label", "custom_label", "custom_text"} <= set(
-        groups["cookies"]
-    )
+    assert {"accept_label", "refuse_label", "custom_label", "custom_text"} <= set(groups["cookies"])
 
 
 async def test_settings_get_group_and_404(client: TestClient, auth_env) -> None:  # noqa: ANN001

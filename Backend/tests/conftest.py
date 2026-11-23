@@ -54,7 +54,9 @@ MFA_EMAIL = "auth-mfa@exauceac.com"
 
 #: Comptes pré-enrôlés TOTP (mêmes codes de test) — les rôles à MFA
 #: obligatoire (`admin`, `super_admin`) ne peuvent pas se connecter sans.
-MFA_ENROLLED = frozenset({"auth-mfa@exauceac.com", "auth-manager@exauceac.com", "auth-root@exauceac.com"})
+MFA_ENROLLED = frozenset(
+    {"auth-mfa@exauceac.com", "auth-manager@exauceac.com", "auth-root@exauceac.com"}
+)
 
 #: E-mail « inconnu » des tests d'anti-énumération (jamais créé en base).
 AUTH_UNKNOWN_EMAIL = "auth-unknown@exauceac.com"
@@ -164,14 +166,10 @@ async def _purge_test_accounts(session: AsyncSession) -> None:
     # FK `ON DELETE RESTRICT` nullables : on détache les comptes de test avant
     # de les supprimer (paramètres modifiés, publications signées, médias).
     await session.execute(
-        update(SiteSetting)
-        .where(SiteSetting.updated_by.in_(test_users))
-        .values(updated_by=None)
+        update(SiteSetting).where(SiteSetting.updated_by.in_(test_users)).values(updated_by=None)
     )
     await session.execute(
-        update(Publication)
-        .where(Publication.author_id.in_(test_users))
-        .values(author_id=None)
+        update(Publication).where(Publication.author_id.in_(test_users)).values(author_id=None)
     )
     await session.execute(
         update(Media).where(Media.uploaded_by.in_(test_users)).values(uploaded_by=None)
@@ -185,9 +183,7 @@ async def _purge_test_accounts(session: AsyncSession) -> None:
     )
 
 
-async def _close_auth_env(
-    engine: Any, connection: Any, session: Any
-) -> None:
+async def _close_auth_env(engine: Any, connection: Any, session: Any) -> None:
     """Purge puis libère session, connexion et moteur — **quoi qu'il arrive**.
 
     La purge des comptes de test peut lever (journal d'audit append-only, FK

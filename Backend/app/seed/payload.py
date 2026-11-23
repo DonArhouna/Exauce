@@ -554,11 +554,7 @@ def _build_settings(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "group_key": row["group"],
                 "setting_key": row["setting_key"],
                 "is_translatable": translatable,
-                "value": (
-                    {"value": SETTINGS_DEFAULTS[key]}
-                    if key in SETTINGS_DEFAULTS
-                    else {}
-                ),
+                "value": ({"value": SETTINGS_DEFAULTS[key]} if key in SETTINGS_DEFAULTS else {}),
                 "translations": (
                     {lang: _translation(None, "published") for lang in LANGS}
                     if translatable

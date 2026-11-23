@@ -49,9 +49,7 @@ async def list_audit(
 ) -> dict[str, Any]:
     """Entrées d'audit paginées : `{items, total}`."""
     if not 1 <= limit <= MAX_LIMIT:
-        raise ApiError(
-            422, "VALIDATION_ERROR", f"limit doit être compris entre 1 et {MAX_LIMIT}."
-        )
+        raise ApiError(422, "VALIDATION_ERROR", f"limit doit être compris entre 1 et {MAX_LIMIT}.")
     if offset < 0:
         raise ApiError(422, "VALIDATION_ERROR", "offset doit être positif ou nul.")
 

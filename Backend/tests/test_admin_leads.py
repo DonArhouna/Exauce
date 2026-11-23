@@ -150,9 +150,7 @@ async def test_leads_require_session(client: TestClient) -> None:
     assert client.get(f"{LEADS}/{uuid.uuid4()}").status_code == 401
 
 
-async def test_leads_require_permission(
-    client: TestClient, leads_env: dict[str, Any]
-) -> None:  # noqa: ANN001
+async def test_leads_require_permission(client: TestClient, leads_env: dict[str, Any]) -> None:  # noqa: ANN001
     csrf = login_admin(client, EDITOR)  # editor : aucun droit leads
     headers = {"X-CSRF-Token": csrf}
     assert client.get(LEADS).status_code == 403
@@ -177,15 +175,11 @@ async def test_leads_require_permission(
 # -------------------------------------------------------------------- lecture ---
 
 
-async def test_list_filters_and_pagination(
-    client: TestClient, leads_env: dict[str, Any]
-) -> None:  # noqa: ANN001
+async def test_list_filters_and_pagination(client: TestClient, leads_env: dict[str, Any]) -> None:  # noqa: ANN001
     session: AsyncSession = leads_env["session"]
     base = datetime(2099, 1, 1, tzinfo=UTC)
     first = await _create(session, suffix="list-a", created_at=base)
-    second = await _create(
-        session, suffix="list-b", created_at=base + timedelta(seconds=1)
-    )
+    second = await _create(session, suffix="list-b", created_at=base + timedelta(seconds=1))
     third = await _create(
         session, suffix="list-c", status="done", created_at=base + timedelta(seconds=2)
     )
@@ -249,9 +243,7 @@ async def test_detail_and_404(client: TestClient, leads_env: dict[str, Any]) -> 
 # -------------------------------------------------------------------- statut ---
 
 
-async def test_status_transitions_and_audit(
-    client: TestClient, leads_env: dict[str, Any]
-) -> None:  # noqa: ANN001
+async def test_status_transitions_and_audit(client: TestClient, leads_env: dict[str, Any]) -> None:  # noqa: ANN001
     session: AsyncSession = leads_env["session"]
     lead = await _create(session, suffix="status")
     csrf = login_admin(client, ADMIN)
@@ -267,15 +259,11 @@ async def test_status_transitions_and_audit(
     assert first.json()["notes"][-1]["note"] == "Premier contact"
     assert first.json()["notes"][-1]["author_name"] == "Compte auth-manager"
 
-    second = client.patch(
-        f"{LEADS}/{lead.id}/status", json={"status": "done"}, headers=headers
-    )
+    second = client.patch(f"{LEADS}/{lead.id}/status", json={"status": "done"}, headers=headers)
     assert second.status_code == 200, second.text
     assert second.json()["status"] == "done"
 
-    blocked = client.patch(
-        f"{LEADS}/{lead.id}/status", json={"status": "new"}, headers=headers
-    )
+    blocked = client.patch(f"{LEADS}/{lead.id}/status", json={"status": "new"}, headers=headers)
     assert blocked.status_code == 409
     assert blocked.json()["code"] == "INVALID_TRANSITION"
 
@@ -378,9 +366,7 @@ async def test_anonymize_requires_dedicated_permission(
         await session.rollback()
         refreshed = (
             await session.execute(
-                select(Lead)
-                .where(Lead.id == lead.id)
-                .execution_options(populate_existing=True)
+                select(Lead).where(Lead.id == lead.id).execution_options(populate_existing=True)
             )
         ).scalar_one()
         assert refreshed.status == "in_progress"
@@ -394,9 +380,7 @@ async def test_anonymize_requires_dedicated_permission(
 # --------------------------------------------------------------------- notes ---
 
 
-async def test_add_note_and_validations(
-    client: TestClient, leads_env: dict[str, Any]
-) -> None:  # noqa: ANN001
+async def test_add_note_and_validations(client: TestClient, leads_env: dict[str, Any]) -> None:  # noqa: ANN001
     session: AsyncSession = leads_env["session"]
     lead = await _create(session, suffix="note")
     csrf = login_admin(client, ADMIN)
@@ -419,13 +403,9 @@ async def test_add_note_and_validations(
     assert audit is not None
     assert audit.after_data == {"internal": True}
 
-    empty = client.post(
-        f"{LEADS}/{lead.id}/notes", json={"note": ""}, headers=headers
-    )
+    empty = client.post(f"{LEADS}/{lead.id}/notes", json={"note": ""}, headers=headers)
     assert empty.status_code == 422
-    missing = client.post(
-        f"{LEADS}/{uuid.uuid4()}/notes", json={"note": "x"}, headers=headers
-    )
+    missing = client.post(f"{LEADS}/{uuid.uuid4()}/notes", json={"note": "x"}, headers=headers)
     assert missing.status_code == 404
 
 
@@ -506,16 +486,12 @@ async def test_export_include_message_requires_mfa(
     client: TestClient, leads_env: dict[str, Any]
 ) -> None:  # noqa: ANN001
     session: AsyncSession = leads_env["session"]
-    lead = await _create(
-        session, suffix="export-message", message="contenu confidentiel"
-    )
+    lead = await _create(session, suffix="export-message", message="contenu confidentiel")
     login_admin(client, ADMIN)
 
     async def _set_mfa(*, secret: str | None, active: bool) -> None:
         await session.execute(
-            update(User)
-            .where(User.email == ADMIN)
-            .values(mfa_secret=secret, mfa_active=active)
+            update(User).where(User.email == ADMIN).values(mfa_secret=secret, mfa_active=active)
         )
         await session.commit()
 
@@ -589,9 +565,7 @@ async def test_notifications_lead_new(client: TestClient, leads_env: dict[str, A
     editor_rows = list(
         (
             await session.execute(
-                select(Notification).where(
-                    Notification.user_id == leads_env["users"][EDITOR]
-                )
+                select(Notification).where(Notification.user_id == leads_env["users"][EDITOR])
             )
         ).scalars()
     )
@@ -601,9 +575,7 @@ async def test_notifications_lead_new(client: TestClient, leads_env: dict[str, A
     headers = {"X-CSRF-Token": csrf}
     listing = client.get(NOTIFICATIONS)
     assert listing.status_code == 200
-    item = next(
-        entry for entry in listing.json()["items"] if entry["lead_id"] == str(lead.id)
-    )
+    item = next(entry for entry in listing.json()["items"] if entry["lead_id"] == str(lead.id))
     assert item["kind"] == "lead_new"
     assert item["title"] == NOTIFICATION_TITLE
     assert item["read_at"] is None
@@ -611,10 +583,6 @@ async def test_notifications_lead_new(client: TestClient, leads_env: dict[str, A
     read = client.post(f"{NOTIFICATIONS}/{item['id']}/read", headers=headers)
     assert read.status_code == 204
 
-    root_notification = next(
-        row for row in rows if row.user_id == leads_env["users"][ROOT]
-    )
-    cross_user = client.post(
-        f"{NOTIFICATIONS}/{root_notification.id}/read", headers=headers
-    )
+    root_notification = next(row for row in rows if row.user_id == leads_env["users"][ROOT])
+    cross_user = client.post(f"{NOTIFICATIONS}/{root_notification.id}/read", headers=headers)
     assert cross_user.status_code == 404

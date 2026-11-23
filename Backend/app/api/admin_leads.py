@@ -65,7 +65,9 @@ async def export_csv(
     """Export CSV (anonymisés exclus) ; message libre sous MFA + audit."""
     if include_message and not ctx.user.mfa_active:
         reason = (
-            "MFA_ENROLLMENT_REQUIRED" if ctx.user.mfa_secret is None else "MFA_VERIFICATION_REQUIRED"
+            "MFA_ENROLLMENT_REQUIRED"
+            if ctx.user.mfa_secret is None
+            else "MFA_VERIFICATION_REQUIRED"
         )
         raise ApiError(
             403,
@@ -117,9 +119,7 @@ async def list_leads(
     offset: int = Query(default=0, ge=0),
 ) -> dict[str, Any]:
     """Liste paginée et filtrable (`{items, total}`)."""
-    rows, total = await service.list_leads(
-        db, status=status, limit=limit, offset=offset
-    )
+    rows, total = await service.list_leads(db, status=status, limit=limit, offset=offset)
     notes = await service.notes_for(db, [lead.id for lead in rows])
     return {
         "items": [service.lead_payload(lead, notes[lead.id]) for lead in rows],

@@ -73,9 +73,7 @@ async def test_audit_lists_written_entries(client: TestClient, auth_env) -> None
         at_list = [row["at"] for row in body["items"]]
         assert at_list == sorted(at_list, reverse=True)
     finally:
-        client.put(
-            f"{API_PREFIX}/admin/settings/identity", json=original, headers=headers
-        )
+        client.put(f"{API_PREFIX}/admin/settings/identity", json=original, headers=headers)
 
 
 async def test_audit_pagination_bounds(client: TestClient, auth_env) -> None:  # noqa: ANN001
@@ -96,16 +94,12 @@ async def test_notifications_require_permission(client: TestClient, auth_env) ->
     assert client.get(NOTIFICATIONS).status_code == 403
 
 
-async def test_notifications_empty_and_per_user(
-    client: TestClient, auth_env
-) -> None:  # noqa: ANN001
+async def test_notifications_empty_and_per_user(client: TestClient, auth_env) -> None:  # noqa: ANN001
     csrf = login_admin(client, ADMIN)
     session: AsyncSession = auth_env["session"]
     from app.models.auth import User
 
-    admin_id = (
-        await session.execute(select(User.id).where(User.email == ADMIN))
-    ).scalar_one()
+    admin_id = (await session.execute(select(User.id).where(User.email == ADMIN))).scalar_one()
 
     empty = client.get(NOTIFICATIONS)
     assert empty.status_code == 200
@@ -117,13 +111,9 @@ async def test_notifications_empty_and_per_user(
             user_id=admin_id, kind="lead_new", payload={"title": "Nouveau lead", "lead_id": None}
         )
     )
-    editor_id = (
-        await session.execute(select(User.id).where(User.email == EDITOR))
-    ).scalar_one()
+    editor_id = (await session.execute(select(User.id).where(User.email == EDITOR))).scalar_one()
     session.add(
-        Notification(
-            user_id=editor_id, kind="lead_new", payload={"title": "Pour l'éditeur"}
-        )
+        Notification(user_id=editor_id, kind="lead_new", payload={"title": "Pour l'éditeur"})
     )
     await session.commit()
 
@@ -140,12 +130,18 @@ async def test_notifications_empty_and_per_user(
 
     # Marque-lecture : 204, idempotent, l'inconnu est 404.
     notification_id = body["items"][0]["id"]
-    assert client.post(
-        f"{NOTIFICATIONS}/{notification_id}/read", headers={"X-CSRF-Token": csrf}
-    ).status_code == 204
-    assert client.post(
-        f"{NOTIFICATIONS}/{notification_id}/read", headers={"X-CSRF-Token": csrf}
-    ).status_code == 204
+    assert (
+        client.post(
+            f"{NOTIFICATIONS}/{notification_id}/read", headers={"X-CSRF-Token": csrf}
+        ).status_code
+        == 204
+    )
+    assert (
+        client.post(
+            f"{NOTIFICATIONS}/{notification_id}/read", headers={"X-CSRF-Token": csrf}
+        ).status_code
+        == 204
+    )
     assert (
         client.post(
             f"{NOTIFICATIONS}/{uuid.uuid4()}/read", headers={"X-CSRF-Token": csrf}

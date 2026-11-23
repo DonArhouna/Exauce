@@ -47,9 +47,7 @@ async def list_notifications(
 ) -> dict[str, Any]:
     """Notifications de l'utilisateur courant : `{items, unread_count}`."""
     if not 1 <= limit <= MAX_LIMIT:
-        raise ApiError(
-            422, "VALIDATION_ERROR", f"limit doit être compris entre 1 et {MAX_LIMIT}."
-        )
+        raise ApiError(422, "VALIDATION_ERROR", f"limit doit être compris entre 1 et {MAX_LIMIT}.")
 
     scope = Notification.user_id == ctx.user.id
     unread_count = (

@@ -56,9 +56,7 @@ async def outbox_env(
     sent: list[dict[str, Any]] = []
     state = {"ok": True}
 
-    async def fake_send_mail(
-        *, to: str | list[str], subject: str, body: str
-    ) -> bool:
+    async def fake_send_mail(*, to: str | list[str], subject: str, body: str) -> bool:
         sent.append({"to": to, "subject": subject, "body": body})
         return bool(state["ok"])
 
@@ -124,9 +122,7 @@ async def test_lead_alert_body_never_contains_prospect_data(
             delete(Notification).where(Notification.payload["lead_id"].astext == str(lead_id))
         )
         await session.execute(
-            delete(OutboxEmail).where(
-                OutboxEmail.payload["lead_id"].astext == str(lead_id)
-            )
+            delete(OutboxEmail).where(OutboxEmail.payload["lead_id"].astext == str(lead_id))
         )
         await session.execute(delete(Lead).where(Lead.id == lead_id))
         await session.execute(delete(IdempotencyKey).where(IdempotencyKey.key == key))
@@ -229,9 +225,7 @@ async def test_dispatch_abandons_after_five_attempts_and_alerts(outbox_env: dict
     alerts = list(
         (
             await session.execute(
-                select(OutboxEmail).where(
-                    OutboxEmail.template_key == ABANDON_ALERT_TEMPLATE
-                )
+                select(OutboxEmail).where(OutboxEmail.template_key == ABANDON_ALERT_TEMPLATE)
             )
         ).scalars()
     )

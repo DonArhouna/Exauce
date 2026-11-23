@@ -211,9 +211,7 @@ async def _purge(session: AsyncSession) -> None:
     lead_ids = [
         str(lead_id)
         for lead_id in (
-            await session.execute(
-                select(Lead.id).where(Lead.email.like(f"{TEST_EMAIL_PREFIX}%"))
-            )
+            await session.execute(select(Lead.id).where(Lead.email.like(f"{TEST_EMAIL_PREFIX}%")))
         ).scalars()
     ]
     if lead_ids:
