@@ -280,6 +280,20 @@ Endpoints : `GET /admin/leads`, `GET /admin/leads/{id}`, `PATCH .../status`,
 Notifications `lead_new` créées à la soumission ; dispatcher d'outbox in-process
 (désactivable par `EXAUCE_OUTBOX_DISPATCH_ENABLED`).
 
+### 15.5 Contrat public — langue inconnue et `/partners` (2026-11-23)
+
+- `422` (`Problem`) déclaré sur les **12 endpoints publics qui acceptent
+  `lang`** (`services-tree`, `familles/{slug}`, `domains/{slug}`, `sectors`,
+  `intervention-types`, `offices`, `team`, `publications`,
+  `publications/{slug}`, `pages/{key}`, `partners`, `search`), **sans énumérer
+  les langues** : `UNKNOWN_LANG` reste la réponse d'une langue inconnue ou
+  inactive.
+- `/partners` : `404` `CONTENT_NOT_FOUND` déclaré (endpoint non câblé côté
+  Backend en v1) ; le `200` décrit la cible.
+- `tests/test_contract_schemathesis.py` accepte `422` dans le contrôle positif
+  parce qu'il est désormais documenté : la génération n'est pas restreinte et
+  aucune langue n'est énumérée.
+
 
 
 

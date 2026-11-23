@@ -5,13 +5,14 @@ Les cas sont générés depuis le contrat **servi** (`/openapi.json`, identique 
 validée contre les schémas déclarés (`ServicesTree`, `Family`, `Sector`,
 `PublicationSummary`, `PageDetail`, `PublicSettings`, `SearchHit`…).
 
-Deux écarts de contrat connus sont neutralisés pour que le test reste utile
-tant que la PR de contrat unique n'est pas fusionnée :
+Seul écart de contrat encore neutralisé : `cursor` est forcé sur la première
+page, car le contrat ne déclare pas le 422 `VALIDATION_ERROR` d'un curseur
+invalide. `lang` n'est volontairement pas contraint par une liste de langues.
 
-- `lang` est forcé sur `fr` : le contrat ne déclare pas le 422 `UNKNOWN_LANG`
-  d'une langue inconnue ou inactive ;
-- `cursor` est forcé sur la première page : le contrat ne déclare pas le 422
-  `VALIDATION_ERROR` d'un curseur invalide.
+Le contrat déclare désormais `422` (`Problem`) sur tous les endpoints publics
+qui acceptent `lang` (langue inconnue ou inactive). Le générateur positif peut
+donc produire un code inconnu : `422` est une réponse **documentée** attendue,
+ajoutée aux statuts acceptés du contrôle positif.
 
 Sans PostgreSQL, le module entier saute (skip), comme les autres tests d'intégration.
 """
@@ -62,6 +63,20 @@ schema = from_asgi("/openapi.json", create_app())
 # pas encore leurs 422).
 schema = schema.include(tag_regex="^(public-content|public-search)$")
 schema.config.generation.update(max_examples=5, modes=[GenerationMode.POSITIVE])
+# `422` est documenté (langue inconnue ou inactive) et le contrat n'énumère pas
+# les langues : le générateur positif en produit une invalide. On accepte donc
+# explicitement ce statut documenté, sans restreindre la génération.
+schema.config.checks.positive_data_acceptance.expected_statuses = [
+    "2xx",
+    "3xx",
+    "401",
+    "403",
+    "404",
+    "409",
+    "422",
+    "429",
+    "5xx",
+]
 
 
 @schema.hook("map_query")

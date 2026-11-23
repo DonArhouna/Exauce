@@ -108,6 +108,7 @@ paths:
               schema: {$ref: '#/components/schemas/ServicesTree'}
         '304': {description: 'Non modifié (ETag)'}
         '404': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /familles/{slug}:
     get:
@@ -127,6 +128,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Family'}
         '404': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /domains/{slug}:
     get:
@@ -146,6 +148,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/DomainDetail'}
         '404': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /sectors:
     get:
@@ -162,6 +165,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/Sector'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /intervention-types:
     get:
@@ -178,6 +182,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/InterventionType'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /offices:
     get:
@@ -194,6 +199,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/Office'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /team:
     get:
@@ -210,6 +216,7 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/TeamMember'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /publications:
     get:
@@ -239,6 +246,7 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/PublicationSummary'}
                   next_cursor: {type: string, nullable: true}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /publications/{slug}:
     get:
@@ -258,6 +266,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PublicationDetail'}
         '404': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /pages/{key}:
     get:
@@ -277,6 +286,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PageDetail'}
         '404': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /partners:
     get:
@@ -287,6 +297,8 @@ paths:
         Alimente le bloc « partenaires » de l'accueil. Seuls les partenaires
         actifs sont renvoyés, triés par `position`. Réponse mono-langue avec
         repli explicite (`is_fallback`) comme les autres contenus publics.
+        **État v1** : endpoint non câblé côté Backend — répond `404`
+        `CONTENT_NOT_FOUND` ; le `200` décrit la cible.
       parameters:
         - $ref: '#/components/parameters/lang'
       responses:
@@ -295,6 +307,8 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PartnerList'}
+        '404': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /settings/public:
     get:
@@ -345,6 +359,7 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/SearchHit'}
                   message: {type: string}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /contact:
     post:
