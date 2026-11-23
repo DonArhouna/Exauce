@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.api.health import db_probe
 from app.core.config import get_settings
+from app.core.ratelimit import reset_password_forgot_limiter
 from app.core.security import hash_password
 from app.main import create_app
 from app.models.auth import LoginAttempt, Role, User, UserRole
@@ -202,6 +203,14 @@ async def _close_auth_env(
         await session.rollback()
         await _purge_test_accounts(session)
         await session.commit()
+
+
+@pytest.fixture(autouse=True)
+def _reset_password_forgot_limiter() -> Iterator[None]:
+    """Isole chaque test du compteur `password-forgot` (mémoire partagée)."""
+    reset_password_forgot_limiter()
+    yield
+    reset_password_forgot_limiter()
 
 
 @pytest.fixture()

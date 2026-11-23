@@ -7,13 +7,13 @@ dans `app.services.contact`.
 
 from __future__ import annotations
 
-import ipaddress
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
+from app.core.ratelimit import client_key
 from app.services.contact import ContactRequest, submit_contact
 
 router = APIRouter(tags=["public-contact"])
@@ -25,21 +25,6 @@ IdempotencyKeyHeader = Annotated[
     str,
     Header(alias="Idempotency-Key", pattern=_UUID_PATTERN),
 ]
-
-#: Compartiment unique pour les clients sans IP exploitable (TestClient).
-ANONYMOUS_BUCKET = "unidentified"
-
-
-def client_key(request: Request) -> str:
-    """Clé de rate limit : l'IP si elle est valide INET, sinon un compartiment unique."""
-    host = request.client.host if request.client else None
-    if host:
-        try:
-            ipaddress.ip_address(host)
-        except ValueError:
-            return ANONYMOUS_BUCKET
-        return host
-    return ANONYMOUS_BUCKET
 
 
 @router.post("/contact", status_code=202, summary="Soumission du formulaire (EF-301..303)")

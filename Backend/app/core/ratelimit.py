@@ -2,18 +2,37 @@
 
 Borne assumée : le compteur est **par processus**. Deux workers uvicorn ne
 partagent pas la fenêtre ; un comptage global exigerait Redis (hors v1).
-Le même compteur sert ensuite à `password-forgot` avec une autre fenêtre.
+La même classe sert à `password-forgot` (compartiment séparé, clé IP **et**
+clé e-mail).
 """
 
 from __future__ import annotations
 
+import ipaddress
 import time
 from collections import defaultdict, deque
+
+from fastapi import Request
 
 from app.core.config import get_settings
 
 #: Nombre maximal de clés conservées avant purge des fenêtres expirées.
 MAX_KEYS = 10_000
+
+#: Compartiment unique pour les clients sans IP exploitable (TestClient, proxy).
+ANONYMOUS_BUCKET = "unidentified"
+
+
+def client_key(request: Request) -> str:
+    """Clé de rate limit : l'IP si elle est valide INET, sinon un compartiment unique."""
+    host = request.client.host if request.client else None
+    if host:
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            return ANONYMOUS_BUCKET
+        return host
+    return ANONYMOUS_BUCKET
 
 
 class SlidingWindowLimiter:
@@ -76,3 +95,25 @@ def reset_contact_limiter() -> None:
     """Oublie le compteur contact (tests) ; il sera recréé à la prochaine requête."""
     global _contact_limiter
     _contact_limiter = None
+
+
+_password_forgot_limiter: SlidingWindowLimiter | None = None
+
+#: Fenêtre de `POST /admin/auth/password-forgot` : `rate_limit_forgot_per_10min` / 10 min.
+PASSWORD_FORGOT_WINDOW_SECONDS = 600.0
+
+
+def password_forgot_limiter() -> SlidingWindowLimiter:
+    """Compartiment `password-forgot` (par IP **et** par e-mail, note §7)."""
+    global _password_forgot_limiter
+    if _password_forgot_limiter is None:
+        _password_forgot_limiter = SlidingWindowLimiter(
+            get_settings().rate_limit_forgot_per_10min, PASSWORD_FORGOT_WINDOW_SECONDS
+        )
+    return _password_forgot_limiter
+
+
+def reset_password_forgot_limiter() -> None:
+    """Oublie le compteur password-forgot (tests)."""
+    global _password_forgot_limiter
+    _password_forgot_limiter = None
