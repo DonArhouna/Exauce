@@ -1,0 +1,12 @@
+# Normalisation des fins de ligne : LF dans le dépôt et dans l'arbre de travail.
+* text=auto eol=lf
+
+# Binaires : aucun traitement de fin de ligne.
+*.png binary
+*.jpg binary
+*.webp binary
+*.avif binary
+*.mp4 binary
+*.webm binary
+*.woff2 binary
+*.pdf binary
