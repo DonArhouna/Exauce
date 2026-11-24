@@ -153,9 +153,11 @@ async def run_seed(
             key={"code": section_type["code"]},
             attrs={
                 "label": section_type["label"],
+                "usage": section_type["usage"],
                 "config_schema": section_type["config_schema"],
                 "translation_schema": section_type["translation_schema"],
                 "is_active": section_type["is_active"],
+                "is_editable": section_type["is_editable"],
             },
             entity="section_types",
             stats=stats,

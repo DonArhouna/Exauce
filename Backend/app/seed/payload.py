@@ -478,6 +478,11 @@ def _build_section_types(raw: dict[str, Any]) -> list[dict[str, Any]]:
                 # Libelles i18n back-office (doc 16 §3.4) : le code sert de
                 # valeur de repli au seed.
                 "label": entry["code"],
+                # Page(s) d'usage telles que documentees, pour filtrer
+                # l'editeur ; `is_editable` reste vrai pour tous les codes
+                # semes tant qu'un type n'est pas declare hors perimetre.
+                "usage": entry["usage"],
+                "is_editable": True,
                 "config_schema": config_schema,
                 "translation_schema": {
                     "$schema": _JSON_SCHEMA,

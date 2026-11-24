@@ -57,6 +57,9 @@ def test_payload_parity_table() -> None:
     assert len(payload.pages) == 11
     assert sum(1 for page in payload.pages if page["is_in_nav"]) == 8
     assert len(payload.section_types) == 23
+    # Chaque type porte sa page d'usage (doc 16 §3.4) et reste éditable au seed.
+    assert all(st["usage"] for st in payload.section_types)
+    assert all(st["is_editable"] for st in payload.section_types)
     assert len(payload.sections) == 33
     assert sum(1 for s in payload.sections if s["page_key"] == "home") == 10
     partners_sections = [s for s in payload.sections if s["page_key"] == "partners"]
@@ -247,6 +250,8 @@ async def test_db_parity_counts(seeded: AsyncSession) -> None:
     assert await _count(seeded, Page) == 11
     assert await _count(seeded, Page, Page.is_in_nav.is_(True)) == 8
     assert await _count(seeded, SectionType) == 23
+    assert await _count(seeded, SectionType, SectionType.usage != "") == 23
+    assert await _count(seeded, SectionType, SectionType.is_editable.is_(True)) == 23
     assert await _count(seeded, PageSection) == 33
     assert (
         await _count(

@@ -109,9 +109,15 @@ class SectionType(Base):
 
     code: Mapped[str] = mapped_column(String(40), primary_key=True)
     label: Mapped[str] = mapped_column(String(80), nullable=False)
+    # Page(s) d'usage documentées (doc 16 §3.4), libellé libre non traduit.
+    usage: Mapped[str] = mapped_column(String(120), nullable=False, server_default="")
     config_schema: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     translation_schema: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Faux : type affiché en lecture seule dans l'éditeur (repli MVP).
+    is_editable: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
 
 
 class PageSection(UUIDPk, Timestamped, Base):
