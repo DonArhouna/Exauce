@@ -77,6 +77,27 @@ describe('Formulaire de contact', () => {
     expect(options?.idempotencyKey!.length).toBeGreaterThan(0);
   });
 
+  it('affiche le message d’erreur si l’envoi à l’API échoue, sans afficher le succès', async () => {
+    const spy = vi
+      .spyOn(api, 'sendContactMessage')
+      .mockRejectedValueOnce(new Error('réseau indisponible'));
+
+    setup();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/nom complet/i), 'Jean Sene');
+    await user.type(screen.getByLabelText(/adresse e-mail/i), 'jean@exemple.sn');
+    await user.type(screen.getByLabelText(/sujet/i), 'Audit légal');
+    await user.type(
+      screen.getByLabelText(/message/i),
+      'Merci de nous contacter au sujet de nos états financiers annuels.',
+    );
+    await user.click(screen.getByRole('button', { name: /envoyer/i }));
+
+    expect(await screen.findByText(/erreur est survenue/i)).toBeTruthy();
+    expect(screen.queryByText(/a bien été envoyé/i)).toBeNull();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('leurre les robots : si le honeypot est rempli, feint le succès sans appeler l\'API (EF-303)', async () => {
     const spy = vi.spyOn(api, 'sendContactMessage');
 
