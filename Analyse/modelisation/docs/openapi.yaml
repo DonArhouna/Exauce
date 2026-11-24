@@ -2511,13 +2511,55 @@ paths:
       operationId: adminExportLeadsCsv
       tags: [admin-leads]
       summary: Export CSV des leads (droit requis, journalisé dans l'audit - EF-305)
+      description: |
+        Export RFC 4180 en UTF-8 avec BOM, fins de ligne CRLF, toutes les
+        cellules entre guillemets. Les demandes anonymisées sont exclues et
+        comptées dans l'en-tête `X-Anonymized-Excluded`.
+
+        En-têtes fixes, non traduits, dans cet ordre :
+        `Référence, Créée le, Statut, Nom, E-mail, Téléphone, Sujet, Langue`.
+        `Message` est ajouté en 9e colonne uniquement si `include_message=true`.
+        Ni société ni secteur : ces champs ne sont pas collectés.
+
+        Les dates sont en ISO 8601 UTC (`2099-02-01T00:00:01+00:00`).
+      parameters:
+        - name: include_message
+          in: query
+          required: false
+          description: |
+            Ajoute la colonne `Message`. Faux par défaut. Vrai exige une
+            session MFA vérifiée (`403 MFA_REQUIRED` sinon) et laisse une
+            trace d'audit `lead.export` avec `include_message: true`.
+          schema: {type: boolean, default: false}
       x-permission: [leads, export, default]
       responses:
         '200':
-          description: Fichier CSV
-          content:
-            text/csv:
+          description: Fichier CSV (BOM UTF-8, CRLF, cellules entre guillemets)
+          headers:
+            Content-Disposition:
+              description: Pièce jointe nommée `demandes.csv`.
               schema: {type: string}
+            X-Anonymized-Excluded:
+              description: Nombre de demandes anonymisées écartées de l'export.
+              schema: {type: integer}
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                description: |
+                  En-tête `Référence, Créée le, Statut, Nom, E-mail, Téléphone,
+                  Sujet, Langue`, suivi de `Message` si `include_message=true`.
+        '403':
+          description: |
+            `include_message=true` sur un compte sans MFA vérifiée :
+            `code=MFA_REQUIRED`, `errors[0].field=mfa`,
+            `errors[0].code` valant `MFA_ENROLLMENT_REQUIRED` (aucun TOTP
+            enrôlé) ou `MFA_VERIFICATION_REQUIRED` (TOTP enrôlé mais session
+            non vérifiée). La vérification passe par une reconnexion, sans
+            route dédiée.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
 
   /admin/audit:
     get:
@@ -3110,6 +3152,13 @@ components:
         settings:
           type: object
           additionalProperties: true
+          description: |
+            Valeurs par clé, propres au groupe. Groupe `contact` : `email`,
+            `phone_fixed`, `phone_mobile` (coordonnées affichées par le CTA) et
+            `lead_alert_recipients` — liste d'adresses e-mail des destinataires
+            des alertes de leads, semée à `[]` hors doc 15. Une adresse externe
+            est refusée en `422` ; une adresse devenue invalide est ignorée à
+            l'envoi (journalisée) mais reste affichée dans la liste.
 
     MediaItem:
       type: object
@@ -3524,7 +3573,11 @@ components:
         message: {type: string}
         lang: {type: string}
         status: {type: string, enum: [new, in_progress, waiting, done, rejected, anonymized]}
-        assigned_to: {type: string, nullable: true}
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+          description: Compte en charge du suivi, ou null si non assigné.
         created_at: {type: string, format: date-time}
         notes:
           type: array
