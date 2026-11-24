@@ -1599,12 +1599,14 @@ paths:
       tags: [admin-pages]
       summary: Catalogue des types de section et de leurs schémas (EF-501)
       description: |
-        Source unique de vérité des formulaires de section : le client génère
-        les champs depuis `fields` et n'a aucun code par type. Le catalogue est
-        servi depuis la table `section_types` (seed de 21 codes), pas depuis le
-        code applicatif. `editable=false` signale un type hors du périmètre
-        d'édition : l'écran l'affiche en repli lecture seule, et une écriture
-        renvoie `409 SECTION_TYPE_NOT_EDITABLE`.
+        Source unique de vérité des formulaires de section : le catalogue est
+        servi depuis la table `section_types` (seed de 23 codes, doc 16 §3.4),
+        pas depuis le code applicatif. `config_schema` et `translation_schema`
+        sont les JSON Schemas des champs non traduits et traduits ; le client
+        génère les contrôles depuis ces schémas, sans code par type.
+        `editable=false` signale un type hors du périmètre d'édition : l'écran
+        l'affiche en repli lecture seule, et une écriture renvoie
+        `409 SECTION_TYPE_NOT_EDITABLE`.
       x-permission: [pages, view, default]
       responses:
         '200':
@@ -3208,42 +3210,35 @@ components:
 
     SectionType:
       type: object
-      required: [code, editable, fields]
+      required: [code, label, usage, config_schema, translation_schema, editable]
       properties:
-        code: {type: string}
-        label: {$ref: '#/components/schemas/Localized'}
+        code:
+          type: string
+          description: Code stable du type (`hero`, `cta`…), clé primaire de `section_types`.
+        label:
+          type: string
+          description: Libellé back-office du type, non traduit.
         usage:
           type: string
-          description: Pages d'usage prévues par la modélisation éditoriale (doc 16 §3.4).
+          description: Page(s) d'usage prévues par la modélisation éditoriale (doc 16 §3.4).
+        config_schema:
+          type: object
+          additionalProperties: true
+          description: |
+            JSON Schema des champs non traduits (configuration : variante,
+            limite, média…). `additionalProperties: true` tant que les noms
+            exacts ne sont pas documentés.
+        translation_schema:
+          type: object
+          additionalProperties: true
+          description: |
+            JSON Schema des champs traduits, propriétés par langue. Le client
+            génère l'éditeur depuis ce schéma, sans code par type.
         editable:
           type: boolean
           description: |
             Faux = type hors périmètre d'édition (repli lecture seule). Une
             écriture sur un tel type renvoie `409 SECTION_TYPE_NOT_EDITABLE`.
-        media_slots:
-          type: array
-          description: Emplacements média que le type accepte, pour l'éditeur.
-          items: {type: string, enum: [image, gallery, video]}
-        fields:
-          type: array
-          items: {$ref: '#/components/schemas/SectionField'}
-
-    SectionField:
-      type: object
-      required: [key, kind, label, required]
-      description: |
-        Description d'un champ de section : le client génère le contrôle depuis
-        `kind` et n'a aucune liste de champs codée en dur par type.
-      properties:
-        key: {type: string}
-        kind: {type: string, enum: [text, textarea, list, media, video, number, boolean]}
-        label: {$ref: '#/components/schemas/Localized'}
-        required: {type: boolean}
-        max_length: {type: integer, nullable: true}
-        item_fields:
-          type: array
-          description: Champs de chaque élément quand `kind=list`.
-          items: {$ref: '#/components/schemas/SectionField'}
 
     SectionConfig:
       type: object
