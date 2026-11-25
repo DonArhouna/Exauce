@@ -2,6 +2,8 @@
 
 Cette table précise la destination éditoriale de chaque champ exposé. Les clés indiquées sont celles actuellement lues par le Frontend. La colonne « liaison » distingue cette source actuelle de la future lecture des données publiées de l'API : le Frontend ne consomme pas encore les pages du Backoffice.
 
+Pour les champs de liste, la clé répétée est notée avec `*` dans le schéma de section (`x-site-key`) ; les clés exactes et leur ordre sont listés dans la ligne correspondante de cette table.
+
 | Champ Backoffice | Page / bloc / champ | Emplacement public actuel | Liaison aux données Backoffice |
 |---|---|---|---|
 | `Page.title` | Page, FR/EN | `<h1>` du `PageHero` de la page concernée ; les sources actuelles sont listées ci-dessous | À brancher sur `AdminPageDetail.title` ; le Frontend utilise encore ses locales |
@@ -41,6 +43,40 @@ Cette table précise la destination éditoriale de chaque champ exposé. Les cl�
 | `offices_grid.intro` | `contact` / `offices_grid` / `intro`, FR/EN | `ContactPage.tsx` → texte sous le titre des implantations → `contact.officesIntro` | Zone multiligne, validation et aller-retour FR/EN livrés ; Frontend encore statique |
 | `offices_grid.empty_text` | `contact` / `offices_grid` / `empty_text`, FR/EN | `ContactPage.tsx` → texte d’adresse provisoire dans chaque carte Office → `contact.addressesComing` | Texte provisoire à valider, aller-retour FR/EN et aperçu du bureau réel (ordre API) livrés |
 | `offices_grid.map_empty_text` | `contact` / `offices_grid` / `map_empty_text`, FR/EN | `ContactPage.tsx` → texte accessible et visible dans le cadre de carte → `contact.mapComing` | Texte provisoire à valider, aller-retour FR/EN et aperçu carte livrés |
+| `hero.brand_line1` | `home` / `hero` / `brand_line1`, FR/EN | `HeroSection.tsx` → première ligne de marque → `home.heroBrand1` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `hero.brand_line2` | `home` / `hero` / `brand_line2`, FR/EN | `HeroSection.tsx` → seconde ligne de marque → `home.heroBrand2` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `hero.subtitle` | `home` / `hero` / `subtitle`, FR/EN | `HeroSection.tsx` → paragraphe sous l'accroche → `home.heroSub` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `trust_bar.items[].text` | `home` / `trust_bar` / `items[].text` (4), FR/EN | `TrustBar.tsx` → quatre textes dans l'ordre → `home.trust.onecca`, `home.trust.uemoa`, `home.trust.ohada`, `home.trust.sectors` | Ordre 0 à 3 ; le Frontend lit encore la locale |
+| `about_preview.kicker` | `home` / `about_preview` / `kicker`, FR/EN | `AboutPreviewSection.tsx` → sur-titre → `home.aboutKicker` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `about_preview.title` | `home` / `about_preview` / `title`, FR/EN | `AboutPreviewSection.tsx` → titre → `home.aboutTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `about_preview.text` | `home` / `about_preview` / `text`, FR/EN | `AboutPreviewSection.tsx` → paragraphe → `home.aboutText` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `about_preview.cta_label` | `home` / `about_preview` / `cta_label`, FR/EN | `AboutPreviewSection.tsx` → libellé du bouton → `home.aboutCta` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `domains_grid.kicker` | `home` / `domains_grid` / `kicker`, FR/EN | `DomainsSection.tsx` → sur-titre → `home.domainsKicker` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `domains_grid.title` | `home` / `domains_grid` / `title`, FR/EN | `DomainsSection.tsx` → titre → `home.domainsTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `audit_grid.kicker` | `home` / `audit_grid` / `kicker`, FR/EN | `DomainsSection.tsx` → sur-titre du bloc audit → `home.auditKicker` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `audit_grid.title` | `home` / `audit_grid` / `title`, FR/EN | `DomainsSection.tsx` → titre du bloc audit → `home.auditTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `audit_grid.text` | `home` / `audit_grid` / `text`, FR/EN | `DomainsSection.tsx` → texte du bloc audit → `home.auditText` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `interventions_grid.kicker` | `home` / `interventions_grid` / `kicker`, FR/EN | `InterventionsSection.tsx` → sur-titre → `home.interventionsKicker` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `interventions_grid.title` | `home` / `interventions_grid` / `title`, FR/EN | `InterventionsSection.tsx` → titre → `home.interventionsTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `sectors_grid.kicker` | `home` / `sectors_grid` / `kicker`, FR/EN | `SectorsSection.tsx` → sur-titre → `home.sectorsKicker` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `sectors_grid.title` | `home` / `sectors_grid` / `title`, FR/EN | `SectorsSection.tsx` → titre → `home.sectorsTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `stats.kicker` | `home` / `stats` / `kicker`, FR/EN | `StatsSection.tsx` → sur-titre → `home.statsKicker` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `stats.items[].label` | `home` / `stats` / `items[].label` (4), FR/EN | `StatsSection.tsx` → quatre libellés dans l'ordre → `home.statsDomains`, `home.statsAudit`, `home.statsSectors`, `home.statsInterventions` | Ordre 0 à 3 ; le Frontend lit encore la locale |
+| `stats.items[].value` | `home` / `stats` / `items[].value` (4) | `StatsSection.tsx` → compteurs animés → valeurs calculées depuis `Frontend/src/data/content.data.ts` (aucune clé i18n) | **Lecture seule** : valeur calculée, jamais éditable |
+| `publications_grid.kicker` | `home` / `publications_grid` / `kicker`, FR/EN | `PublicationsSection.tsx` → sur-titre → `home.publicationsKicker` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `publications_grid.title` | `home` / `publications_grid` / `title`, FR/EN | `PublicationsSection.tsx` → titre → `home.publicationsTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `publications_grid.cta_label` | `home` / `publications_grid` / `cta_label`, FR/EN | `PublicationsSection.tsx` → libellé du lien « tout voir » → `home.publicationsAll` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `cta.title` | `home` / `cta` / `title`, FR/EN | `ContactCtaSection.tsx` → titre → `home.ctaTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `cta.text` | `home` / `cta` / `text`, FR/EN | `ContactCtaSection.tsx` → paragraphe → `home.ctaText` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `cta.secondary_label` | `home` / `cta` / `secondary_label`, FR/EN | `ContactCtaSection.tsx` → phrase avant les coordonnées → `home.ctaSecondary` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `legal_document.body` | `legal_notice`, `privacy`, `cookies` / `legal_document` / `body`, FR/EN | `LegalPage.tsx` → corps de chaque bloc → `legal.bodyMentions`, `legal.bodyPrivacy`, `legal.bodyCookies` (une clé par page) | La clé varie selon la page porteuse ; texte provisoire à valider par le cabinet |
+| `partners_marquee.title` | `partners` / `partners_marquee` / `title`, FR/EN | `PartnersPage.tsx` → titre du bandeau de logos → `partners.trustedTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `partners_marquee.intro` | `partners` / `partners_marquee` / `intro`, FR/EN | `PartnersPage.tsx` → introduction du bandeau → `partners.trustedIntro` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `partners_grid.title` | `partners` / `partners_grid` / `title`, FR/EN | `PartnersPage.tsx` → titre de la grille → `partners.partnersTitle` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `partners_grid.intro` | `partners` / `partners_grid` / `intro`, FR/EN | `PartnersPage.tsx` → introduction de la grille → `partners.partnersIntro` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `partners_grid.notice` | `partners` / `partners_grid` / `notice`, FR/EN | `PartnersPage.tsx` → mention sous la grille → `partners.notice` | Clé de site confirmée ; le Frontend lit encore la locale |
+| `page_header` — non exposé | `page_header` sur cinq pages internes | Aucun rendu depuis la section : `PageHero` lit `Page.title` et `Page.intro` | `editable=false`, aucun champ ; ne pas dupliquer l'édition du titre de page |
+| `coming_soon` — non exposé | `client_area` | `ComingSoonPage.tsx` lit `nav.clientArea` ; la section n'est pas rendue | `editable=false`, aucun champ |
 | Coordonnées du CTA — non exposées | Cible à décider : `settings.contact.email`, `phone_fixed`, `phone_mobile` ou champs du bloc `cta` | `ContactCtaSection.tsx` → liens `mailto:` et `tel:` alimentés aujourd’hui par `ORGANIZATION.email`, `phoneFixed`, `phoneMobile` ; contrat public : `PublicSettings.email`, `phone_fixed`, `phone_mobile` | En attente d’un schéma contractuel et d’un propriétaire unique ; aucune édition ajoutée dans le bloc `cta` |
 
 ## Valeurs de repli SEO

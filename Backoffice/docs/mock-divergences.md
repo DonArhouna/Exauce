@@ -297,6 +297,17 @@ Notifications `lead_new` créées à la soumission ; dispatcher d'outbox in-proc
   parce qu'il est désormais documenté : la génération n'est pas restreinte et
   aucune langue n'est énumérée.
 
+### 15.6 Catalogue de sections — mock en retard sur le seed (2026-11-25)
+
+Le seed Backend décrit désormais les 23 types avec libellés français, champs
+limités à ce que le site rend et schémas JSON (`x-widget`, `x-site-key`).
+Le mock `src/services/api/mock/sectionTypes.ts` reste sur l'ancien catalogue :
+22 types (pas `page_header`), `partners_marquee` et `partners_grid` en lecture
+seule, `labelKey` au lieu du libellé, schémas sans `x-site-key`. Il sera
+supprimé quand le Backoffice lira `GET /admin/section-types` (tranche
+`slice/pages`). Aucun test ne doit figer l'ancien comportement des partenaires.
+
+
 
 
 
