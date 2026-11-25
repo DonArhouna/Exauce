@@ -253,9 +253,12 @@ ce qui suit est repris dans la PR de contrat unique.
 | 10 | Numérotation | tranche 2 **sans migration** ; une seule tête Alembic (garde `tests/test_alembic_heads.py`) ; la future migration média se rebase sur la dernière révision |
 | 11 | Médias (hors tranche) | **jamais de fichier en base** : `storage_key` relatif + métadonnées seulement ; garde `tests/test_schema_no_blobs.py` ; leads v1 sans pièce jointe |
 
-### 15.2 À porter à la PR unique (contrat)
+### 15.2 Porté au contrat (2026-11-24)
 
-| # | Écart | Correction attendue |
+Porté au contrat puis dans les types régénérés : points 1 à 7. Le point 8
+reste une décision maintenue (ni société ni secteur au contrat).
+
+| # | Écart | Correction portée |
 |---|---|---|
 | 1 | `GET /admin/leads/export.csv` n'a **aucun paramètre** | `include_message` (booléen, défaut `false`) |
 | 2 | Aucune réponse `MFA_REQUIRED` déclarée | `403` + `Problem` `code=MFA_REQUIRED`, `errors[].code ∈ {MFA_ENROLLMENT_REQUIRED, MFA_VERIFICATION_REQUIRED}` ; vérification = reconnexion (pas de nouvelle route) |
