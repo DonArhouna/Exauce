@@ -208,6 +208,8 @@ export interface paths {
          * @description Alimente le bloc « partenaires » de l'accueil. Seuls les partenaires
          *     actifs sont renvoyés, triés par `position`. Réponse mono-langue avec
          *     repli explicite (`is_fallback`) comme les autres contenus publics.
+         *     **État v1** : endpoint non câblé côté Backend — répond `404`
+         *     `CONTENT_NOT_FOUND` ; le `200` décrit la cible.
          */
         get: operations["listPartners"];
         put?: never;
@@ -1149,12 +1151,14 @@ export interface paths {
         };
         /**
          * Catalogue des types de section et de leurs schémas (EF-501)
-         * @description Source unique de vérité des formulaires de section : le client génère
-         *     les champs depuis `fields` et n'a aucun code par type. Le catalogue est
-         *     servi depuis la table `section_types` (seed de 21 codes), pas depuis le
-         *     code applicatif. `editable=false` signale un type hors du périmètre
-         *     d'édition : l'écran l'affiche en repli lecture seule, et une écriture
-         *     renvoie `409 SECTION_TYPE_NOT_EDITABLE`.
+         * @description Source unique de vérité des formulaires de section : le catalogue est
+         *     servi depuis la table `section_types` (seed de 23 codes, doc 16 §3.4),
+         *     pas depuis le code applicatif. `config_schema` et `translation_schema`
+         *     sont les JSON Schemas des champs non traduits et traduits ; le client
+         *     génère les contrôles depuis ces schémas, sans code par type.
+         *     `editable=false` signale un type hors du périmètre d'édition : l'écran
+         *     l'affiche en repli lecture seule, et une écriture renvoie
+         *     `409 SECTION_TYPE_NOT_EDITABLE`.
          */
         get: operations["adminListSectionTypes"];
         put?: never;
@@ -1802,7 +1806,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export CSV des leads (droit requis, journalisé dans l'audit - EF-305) */
+        /**
+         * Export CSV des leads (droit requis, journalisé dans l'audit - EF-305)
+         * @description Export RFC 4180 en UTF-8 avec BOM, fins de ligne CRLF, toutes les
+         *     cellules entre guillemets. Les demandes anonymisées sont exclues et
+         *     comptées dans l'en-tête `X-Anonymized-Excluded`.
+         *
+         *     En-têtes fixes, non traduits, dans cet ordre :
+         *     `Référence, Créée le, Statut, Nom, E-mail, Téléphone, Sujet, Langue`.
+         *     `Message` est ajouté en 9e colonne uniquement si `include_message=true`.
+         *     Ni société ni secteur : ces champs ne sont pas collectés.
+         *
+         *     Les dates sont en ISO 8601 UTC (`2099-02-01T00:00:01+00:00`).
+         */
         get: operations["adminExportLeadsCsv"];
         put?: never;
         post?: never;
@@ -2214,6 +2230,14 @@ export interface components {
         };
         SiteSettingGroup: {
             group_key?: string;
+            /**
+             * @description Valeurs par clé, propres au groupe. Groupe `contact` : `email`,
+             *     `phone_fixed`, `phone_mobile` (coordonnées affichées par le CTA) et
+             *     `lead_alert_recipients` — liste d'adresses e-mail des destinataires
+             *     des alertes de leads, semée à `[]` hors doc 15. Une adresse externe
+             *     est refusée en `422` ; une adresse devenue invalide est ignorée à
+             *     l'envoi (journalisée) mais reste affichée dans la liste.
+             */
             settings?: {
                 [key: string]: unknown;
             };
@@ -2258,32 +2282,32 @@ export interface components {
             items: components["schemas"]["SectionType"][];
         };
         SectionType: {
+            /** @description Code stable du type (`hero`, `cta`…), clé primaire de `section_types`. */
             code: string;
-            label?: components["schemas"]["Localized"];
-            /** @description Pages d'usage prévues par la modélisation éditoriale (doc 16 §3.4). */
-            usage?: string;
+            /** @description Libellé back-office du type, non traduit. */
+            label: string;
+            /** @description Page(s) d'usage prévues par la modélisation éditoriale (doc 16 §3.4). */
+            usage: string;
+            /**
+             * @description JSON Schema des champs non traduits (configuration : variante,
+             *     limite, média…). `additionalProperties: true` tant que les noms
+             *     exacts ne sont pas documentés.
+             */
+            config_schema: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description JSON Schema des champs traduits, propriétés par langue. Le client
+             *     génère l'éditeur depuis ce schéma, sans code par type.
+             */
+            translation_schema: {
+                [key: string]: unknown;
+            };
             /**
              * @description Faux = type hors périmètre d'édition (repli lecture seule). Une
              *     écriture sur un tel type renvoie `409 SECTION_TYPE_NOT_EDITABLE`.
              */
             editable: boolean;
-            /** @description Emplacements média que le type accepte, pour l'éditeur. */
-            media_slots?: ("image" | "gallery" | "video")[];
-            fields: components["schemas"]["SectionField"][];
-        };
-        /**
-         * @description Description d'un champ de section : le client génère le contrôle depuis
-         *     `kind` et n'a aucune liste de champs codée en dur par type.
-         */
-        SectionField: {
-            key: string;
-            /** @enum {string} */
-            kind: "text" | "textarea" | "list" | "media" | "video" | "number" | "boolean";
-            label: components["schemas"]["Localized"];
-            required: boolean;
-            max_length?: number | null;
-            /** @description Champs de chaque élément quand `kind=list`. */
-            item_fields?: components["schemas"]["SectionField"][];
         };
         /**
          * @description Configuration non traduite d'une section : médias, galerie, vidéo.
@@ -2581,6 +2605,10 @@ export interface components {
             lang?: string;
             /** @enum {string} */
             status?: "new" | "in_progress" | "waiting" | "done" | "rejected" | "anonymized";
+            /**
+             * Format: uuid
+             * @description Compte en charge du suivi, ou null si non assigné.
+             */
             assigned_to?: string | null;
             /** Format: date-time */
             created_at?: string;
@@ -2944,6 +2972,7 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     getFamily: {
@@ -2970,6 +2999,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     getDomain: {
@@ -2996,6 +3026,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     listSectors: {
@@ -3019,6 +3050,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sector"][];
                 };
             };
+            422: components["responses"]["Eproblem"];
         };
     };
     listInterventionTypes: {
@@ -3042,6 +3074,7 @@ export interface operations {
                     "application/json": components["schemas"]["InterventionType"][];
                 };
             };
+            422: components["responses"]["Eproblem"];
         };
     };
     listOffices: {
@@ -3065,6 +3098,7 @@ export interface operations {
                     "application/json": components["schemas"]["Office"][];
                 };
             };
+            422: components["responses"]["Eproblem"];
         };
     };
     listTeam: {
@@ -3088,6 +3122,7 @@ export interface operations {
                     "application/json": components["schemas"]["TeamMember"][];
                 };
             };
+            422: components["responses"]["Eproblem"];
         };
     };
     listPublications: {
@@ -3117,6 +3152,7 @@ export interface operations {
                     };
                 };
             };
+            422: components["responses"]["Eproblem"];
         };
     };
     getPublication: {
@@ -3143,6 +3179,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     getPage: {
@@ -3169,6 +3206,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     listPartners: {
@@ -3192,6 +3230,8 @@ export interface operations {
                     "application/json": components["schemas"]["PartnerList"];
                 };
             };
+            404: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     getPublicSettings: {
@@ -3259,6 +3299,7 @@ export interface operations {
                     };
                 };
             };
+            422: components["responses"]["Eproblem"];
         };
     };
     submitContact: {
@@ -5700,20 +5741,47 @@ export interface operations {
     };
     adminExportLeadsCsv: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Ajoute la colonne `Message`. Faux par défaut. Vrai exige une
+                 *     session MFA vérifiée (`403 MFA_REQUIRED` sinon) et laisse une
+                 *     trace d'audit `lead.export` avec `include_message: true`.
+                 */
+                include_message?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Fichier CSV */
+            /** @description Fichier CSV (BOM UTF-8, CRLF, cellules entre guillemets) */
             200: {
+                headers: {
+                    /** @description Pièce jointe nommée `demandes.csv`. */
+                    "Content-Disposition"?: string;
+                    /** @description Nombre de demandes anonymisées écartées de l'export. */
+                    "X-Anonymized-Excluded"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            /**
+             * @description `include_message=true` sur un compte sans MFA vérifiée :
+             *     `code=MFA_REQUIRED`, `errors[0].field=mfa`,
+             *     `errors[0].code` valant `MFA_ENROLLMENT_REQUIRED` (aucun TOTP
+             *     enrôlé) ou `MFA_VERIFICATION_REQUIRED` (TOTP enrôlé mais session
+             *     non vérifiée). La vérification passe par une reconnexion, sans
+             *     route dédiée.
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/csv": string;
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
