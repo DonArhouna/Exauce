@@ -3023,6 +3023,10 @@ components:
         status:
           type: string
           enum: [draft, in_review, approved, published, archived]
+        title: {$ref: '#/components/schemas/LocalizedTexts'}
+        section_count:
+          type: integer
+          description: Nombre de sections de la page, pour l'écran de liste.
 
     PageDetail:
       type: object
