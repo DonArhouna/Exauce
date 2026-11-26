@@ -1,279 +1,666 @@
 {
-  "_source": "Analyse/modelisation/docs/16-modele-editorial.md (sections 3.1 et 3.4)",
+  "_source": "Backoffice/src/services/api/mock/sectionTypes.ts, Backoffice/docs/field-to-site-map.md (cles de site) et Analyse/modelisation/docs/16-modele-editorial.md §3.4",
   "count": 23,
   "types": [
     {
       "code": "hero",
+      "label": "En-tête d'accueil (hero)",
       "usage": "accueil",
-      "translated_raw": "`brand_line1`, `brand_line2`, `subtitle`, `primary_cta`, `secondary_cta`",
-      "translated_fields": [
-        "brand_line1",
-        "brand_line2",
-        "subtitle",
-        "primary_cta",
-        "secondary_cta"
-      ],
-      "editorial_note": "2 lignes de marque, sous-titre, libellés CTA",
-      "config_note": "variante, média de fond"
+      "editable": true,
+      "fields": [
+        {
+          "key": "brand_line1",
+          "title": "Ligne de marque 1",
+          "widget": "text",
+          "max_length": 40,
+          "required": true,
+          "site_key": "home.heroBrand1"
+        },
+        {
+          "key": "brand_line2",
+          "title": "Ligne de marque 2",
+          "widget": "text",
+          "max_length": 40,
+          "required": true,
+          "site_key": "home.heroBrand2"
+        },
+        {
+          "key": "subtitle",
+          "title": "Sous-titre",
+          "widget": "textarea",
+          "max_length": 300,
+          "required": true,
+          "site_key": "home.heroSub"
+        }
+      ]
     },
     {
       "code": "trust_bar",
+      "label": "Barre de confiance (trust_bar)",
       "usage": "accueil",
-      "translated_raw": "`items[].text` (4)",
-      "translated_fields": [
-        "items[].text"
-      ],
-      "editorial_note": "4 textes de référence",
-      "config_note": "4 icônes"
+      "editable": true,
+      "fields": [
+        {
+          "key": "items",
+          "title": "Éléments",
+          "widget": "list",
+          "required": true,
+          "site_key": "home.trust.*",
+          "items": [
+            {
+              "key": "text",
+              "title": "Texte",
+              "widget": "text",
+              "max_length": 60,
+              "required": true,
+              "site_key": "home.trust.*"
+            }
+          ]
+        }
+      ]
     },
     {
       "code": "about_preview",
+      "label": "Aperçu à propos (about_preview)",
       "usage": "accueil",
-      "translated_raw": "`kicker`, `title`, `text`, `cta_label`",
-      "translated_fields": [
-        "kicker",
-        "title",
-        "text",
-        "cta_label"
-      ],
-      "editorial_note": "kicker, titre, texte, libellé CTA",
-      "config_note": "page liée, média"
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.aboutKicker"
+        },
+        {
+          "key": "title",
+          "title": "Titre",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "home.aboutTitle"
+        },
+        {
+          "key": "text",
+          "title": "Texte",
+          "widget": "textarea",
+          "max_length": 400,
+          "site_key": "home.aboutText"
+        },
+        {
+          "key": "cta_label",
+          "title": "Libellé du bouton",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.aboutCta"
+        }
+      ]
     },
     {
       "code": "domains_grid",
+      "label": "Grille des domaines (domains_grid)",
       "usage": "accueil, services",
-      "translated_raw": "`kicker`, `title`",
-      "translated_fields": [
-        "kicker",
-        "title"
-      ],
-      "editorial_note": "kicker, titre",
-      "config_note": "limite, famille"
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.domainsKicker"
+        },
+        {
+          "key": "title",
+          "title": "Titre",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "home.domainsTitle"
+        }
+      ]
     },
     {
       "code": "audit_grid",
+      "label": "Bloc audit (audit_grid)",
       "usage": "accueil, services",
-      "translated_raw": "`kicker`, `title`, `text`",
-      "translated_fields": [
-        "kicker",
-        "title",
-        "text"
-      ],
-      "editorial_note": "kicker, titre, texte",
-      "config_note": "famille"
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.auditKicker"
+        },
+        {
+          "key": "title",
+          "title": "Titre",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "home.auditTitle"
+        },
+        {
+          "key": "text",
+          "title": "Texte",
+          "widget": "textarea",
+          "max_length": 400,
+          "site_key": "home.auditText"
+        }
+      ]
     },
     {
       "code": "interventions_grid",
+      "label": "Grille des interventions (interventions_grid)",
       "usage": "accueil",
-      "translated_raw": "`kicker`, `title`",
-      "translated_fields": [
-        "kicker",
-        "title"
-      ],
-      "editorial_note": "kicker, titre",
-      "config_note": "limite"
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.interventionsKicker"
+        },
+        {
+          "key": "title",
+          "title": "Titre",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "home.interventionsTitle"
+        }
+      ]
     },
     {
       "code": "sectors_grid",
+      "label": "Grille des secteurs (sectors_grid)",
       "usage": "accueil",
-      "translated_raw": "`kicker`, `title`",
-      "translated_fields": [
-        "kicker",
-        "title"
-      ],
-      "editorial_note": "kicker, titre",
-      "config_note": "limite"
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.sectorsKicker"
+        },
+        {
+          "key": "title",
+          "title": "Titre",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "home.sectorsTitle"
+        }
+      ]
     },
     {
       "code": "stats",
+      "label": "Chiffres clés (stats)",
       "usage": "accueil",
-      "translated_raw": "`kicker`, `items[].label` (4)",
-      "translated_fields": [
-        "kicker",
-        "items[].label"
-      ],
-      "editorial_note": "kicker, 4 libellés",
-      "config_note": "sources de valeur (comptage/manuel)"
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.statsKicker"
+        },
+        {
+          "key": "items",
+          "title": "Éléments",
+          "widget": "list",
+          "required": true,
+          "site_key": "home.stats.*",
+          "items": [
+            {
+              "key": "value",
+              "title": "Valeur",
+              "widget": "text",
+              "max_length": 12,
+              "required": true,
+              "read_only": true,
+              "site_key": "content.data"
+            },
+            {
+              "key": "label",
+              "title": "Libellé",
+              "widget": "text",
+              "max_length": 40,
+              "required": true,
+              "site_key": "home.stats.*"
+            }
+          ]
+        }
+      ]
     },
     {
       "code": "publications_grid",
+      "label": "Grille des publications (publications_grid)",
       "usage": "accueil",
-      "translated_raw": "`kicker`, `title`, `cta_label`, `empty_text`",
-      "translated_fields": [
-        "kicker",
-        "title",
-        "cta_label",
-        "empty_text"
-      ],
-      "editorial_note": "kicker, titre, libellé « tout voir », texte vide",
-      "config_note": "limite"
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.publicationsKicker"
+        },
+        {
+          "key": "title",
+          "title": "Titre",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "home.publicationsTitle"
+        },
+        {
+          "key": "cta_label",
+          "title": "Libellé du bouton",
+          "widget": "text",
+          "max_length": 40,
+          "site_key": "home.publicationsAll"
+        }
+      ]
     },
     {
       "code": "cta",
+      "label": "Appel à l'action (cta)",
       "usage": "transverse",
-      "translated_raw": "`title`, `text`, `secondary_label`",
-      "translated_fields": [
-        "title",
-        "text",
-        "secondary_label"
-      ],
-      "editorial_note": "titre, texte, libellé secondaire",
-      "config_note": "cible, variante"
+      "editable": true,
+      "fields": [
+        {
+          "key": "title",
+          "title": "Titre",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "home.ctaTitle"
+        },
+        {
+          "key": "text",
+          "title": "Texte",
+          "widget": "textarea",
+          "max_length": 300,
+          "site_key": "home.ctaText"
+        },
+        {
+          "key": "secondary_label",
+          "title": "Libellé secondaire",
+          "widget": "text",
+          "max_length": 60,
+          "site_key": "home.ctaSecondary"
+        }
+      ]
     },
     {
       "code": "page_header",
+      "label": "En-tête de page (page_header)",
       "usage": "pages internes",
-      "translated_raw": "`kicker`, `title`, `intro`",
-      "translated_fields": [
-        "kicker",
-        "title",
-        "intro"
-      ],
-      "editorial_note": "",
-      "config_note": ""
+      "editable": false,
+      "fields": []
     },
     {
       "code": "modes",
+      "label": "Modes d'accompagnement (modes)",
       "usage": "services",
-      "translated_raw": "`title`, `items[].title`, `items[].text`",
-      "translated_fields": [
-        "title",
-        "items[].title",
-        "items[].text"
-      ],
-      "editorial_note": "",
-      "config_note": ""
+      "editable": true,
+      "fields": [
+        {
+          "key": "title",
+          "title": "Titre du bandeau des modes",
+          "widget": "text",
+          "required": true,
+          "site_key": "services.modesTitle"
+        },
+        {
+          "key": "items",
+          "title": "Modes d'accompagnement",
+          "widget": "list",
+          "required": true,
+          "site_key": "services.mode*",
+          "items": [
+            {
+              "key": "title",
+              "title": "Nom du mode",
+              "widget": "text",
+              "required": true,
+              "site_key": "services.mode*Title"
+            },
+            {
+              "key": "text",
+              "title": "Description du mode",
+              "widget": "textarea",
+              "required": true,
+              "site_key": "services.mode*Text"
+            }
+          ]
+        }
+      ]
     },
     {
       "code": "values_grid",
+      "label": "Grille des valeurs (values_grid)",
       "usage": "à propos",
-      "translated_raw": "`title`, `empty_text`, `items[].title`, `items[].text`",
-      "translated_fields": [
-        "title",
-        "empty_text",
-        "items[].title",
-        "items[].text"
-      ],
-      "editorial_note": "titre, items",
-      "config_note": "nombre de colonnes"
+      "editable": true,
+      "fields": [
+        {
+          "key": "title",
+          "title": "Titre des valeurs",
+          "widget": "text",
+          "max_length": 100,
+          "required": true,
+          "site_key": "about.valuesTitle"
+        },
+        {
+          "key": "empty_text",
+          "title": "Texte provisoire des valeurs (à valider par le cabinet)",
+          "widget": "textarea",
+          "max_length": 400,
+          "required": true,
+          "site_key": "about.valuesComing"
+        }
+      ]
     },
     {
       "code": "steps",
+      "label": "Étapes (steps)",
       "usage": "à propos",
-      "translated_raw": "`kicker`, `items[].title`, `items[].text`",
-      "translated_fields": [
-        "kicker",
-        "items[].title",
-        "items[].text"
-      ],
-      "editorial_note": "titre, items",
-      "config_note": "variante"
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre — Notre manière de travailler",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "about.howWeWorkKicker"
+        },
+        {
+          "key": "items",
+          "title": "Étapes de travail",
+          "widget": "list",
+          "required": true,
+          "site_key": "about.howWork*",
+          "items": [
+            {
+              "key": "title",
+              "title": "Titre de l'étape",
+              "widget": "text",
+              "max_length": 120,
+              "required": true,
+              "site_key": "about.howWork*Title"
+            },
+            {
+              "key": "text",
+              "title": "Description de l'étape",
+              "widget": "textarea",
+              "max_length": 1200,
+              "required": true,
+              "site_key": "about.howWork*Text"
+            }
+          ]
+        }
+      ]
     },
     {
       "code": "what_we_do",
+      "label": "Ce que nous faisons (what_we_do)",
       "usage": "à propos",
-      "translated_raw": "`kicker`, `text`",
-      "translated_fields": [
-        "kicker",
-        "text"
-      ],
-      "editorial_note": "",
-      "config_note": ""
+      "editable": true,
+      "fields": [
+        {
+          "key": "kicker",
+          "title": "Sur-titre — Ce que nous faisons",
+          "widget": "text",
+          "max_length": 60,
+          "required": true,
+          "site_key": "about.whatWeDoKicker"
+        },
+        {
+          "key": "text",
+          "title": "Texte — Ce que nous faisons",
+          "widget": "textarea",
+          "max_length": 800,
+          "required": true,
+          "site_key": "about.whatWeDoText"
+        }
+      ]
     },
     {
       "code": "founder_card",
+      "label": "Carte du fondateur (founder_card)",
       "usage": "accueil, à propos",
-      "translated_raw": "`kicker`, `empty_text`",
-      "translated_fields": [
-        "kicker",
-        "empty_text"
-      ],
-      "editorial_note": "titre, texte de repli",
-      "config_note": "membre lié"
+      "editable": true,
+      "fields": [
+        {
+          "key": "name",
+          "title": "Nom du fondateur",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "home.founder"
+        },
+        {
+          "key": "role",
+          "title": "Fonction du fondateur",
+          "widget": "text",
+          "max_length": 140,
+          "required": true,
+          "site_key": "home.founderRole"
+        },
+        {
+          "key": "photo_alt",
+          "title": "Texte alternatif du portrait",
+          "widget": "text",
+          "max_length": 120,
+          "required": true,
+          "site_key": "home.founderPhotoPlaceholder"
+        },
+        {
+          "key": "empty_text",
+          "title": "Texte de remplacement de la biographie",
+          "widget": "textarea",
+          "max_length": 240,
+          "required": true,
+          "site_key": "about.founderBioComing"
+        }
+      ]
     },
     {
       "code": "interventions_compare",
+      "label": "Comparatif des interventions (interventions_compare)",
       "usage": "interventions",
-      "translated_raw": "`title`, `head_label`, `caption`, `rows[].label`, `rows[].recurring`, `rows[].oneoff`",
-      "translated_fields": [
-        "title",
-        "head_label",
-        "caption",
-        "rows[].label",
-        "rows[].recurring",
-        "rows[].oneoff"
-      ],
-      "editorial_note": "",
-      "config_note": ""
+      "editable": true,
+      "fields": [
+        {
+          "key": "title",
+          "title": "Titre du comparatif",
+          "widget": "text",
+          "max_length": 140,
+          "required": true,
+          "site_key": "interventions.compareTitle"
+        },
+        {
+          "key": "head_label",
+          "title": "En-tête de la première colonne",
+          "widget": "text",
+          "max_length": 80,
+          "required": true,
+          "site_key": "interventions.compareHead"
+        },
+        {
+          "key": "caption",
+          "title": "Légende du comparatif",
+          "widget": "textarea",
+          "max_length": 400,
+          "required": true,
+          "site_key": "interventions.compareCaption"
+        },
+        {
+          "key": "rows",
+          "title": "Lignes du comparatif",
+          "widget": "list",
+          "required": true,
+          "site_key": "interventions.row*",
+          "items": [
+            {
+              "key": "label",
+              "title": "Caractéristique",
+              "widget": "text",
+              "max_length": 100,
+              "required": true,
+              "site_key": "interventions.row*"
+            },
+            {
+              "key": "recurring",
+              "title": "Texte — intervention récurrente",
+              "widget": "textarea",
+              "max_length": 600,
+              "required": true,
+              "site_key": "interventions.row*R"
+            },
+            {
+              "key": "oneoff",
+              "title": "Texte — intervention ponctuelle",
+              "widget": "textarea",
+              "max_length": 600,
+              "required": true,
+              "site_key": "interventions.row*P"
+            }
+          ]
+        }
+      ]
     },
     {
       "code": "contact_form",
+      "label": "Formulaire de contact (contact_form)",
       "usage": "contact (position 1)",
-      "translated_raw": "`intro`, `success_text`",
-      "translated_fields": [
-        "intro",
-        "success_text"
-      ],
-      "editorial_note": "intro, texte de succès",
-      "config_note": "champs actifs"
+      "editable": true,
+      "fields": [
+        {
+          "key": "success_text",
+          "title": "Confirmation affichée après l'envoi",
+          "widget": "textarea",
+          "max_length": 300,
+          "required": true,
+          "site_key": "contact.success"
+        }
+      ]
     },
     {
       "code": "offices_grid",
+      "label": "Grille des bureaux (offices_grid)",
       "usage": "contact (section implantations, position 2)",
-      "translated_raw": "`title`, `intro`, `empty_text`",
-      "translated_fields": [
-        "title",
-        "intro",
-        "empty_text"
-      ],
-      "editorial_note": "titre, intro",
-      "config_note": "bureau mis en avant"
+      "editable": true,
+      "fields": [
+        {
+          "key": "title",
+          "title": "Titre des implantations",
+          "widget": "text",
+          "max_length": 100,
+          "required": true,
+          "site_key": "contact.officesTitle"
+        },
+        {
+          "key": "intro",
+          "title": "Introduction des implantations",
+          "widget": "textarea",
+          "max_length": 500,
+          "required": true,
+          "site_key": "contact.officesIntro"
+        },
+        {
+          "key": "empty_text",
+          "title": "Texte provisoire d'adresse (à valider)",
+          "widget": "textarea",
+          "max_length": 300,
+          "required": true,
+          "site_key": "contact.addressesComing"
+        },
+        {
+          "key": "map_empty_text",
+          "title": "Texte provisoire de carte (à valider)",
+          "widget": "textarea",
+          "max_length": 300,
+          "required": true,
+          "site_key": "contact.mapComing"
+        }
+      ]
     },
     {
       "code": "legal_document",
+      "label": "Document légal (legal_document)",
       "usage": "mentions, confidentialité, cookies",
-      "translated_raw": "`body`, `banner_text`",
-      "translated_fields": [
-        "body",
-        "banner_text"
-      ],
-      "editorial_note": "corps Markdown, texte du bandeau",
-      "config_note": "niveau de complétude"
+      "editable": true,
+      "fields": [
+        {
+          "key": "body",
+          "title": "Contenu",
+          "widget": "textarea",
+          "max_length": 20000,
+          "required": true,
+          "site_key": "legal.body*"
+        }
+      ]
     },
     {
       "code": "coming_soon",
+      "label": "Bientôt disponible (coming_soon)",
       "usage": "espace client",
-      "translated_raw": "`title`, `text`, `cta_label`",
-      "translated_fields": [
-        "title",
-        "text",
-        "cta_label"
-      ],
-      "editorial_note": "",
-      "config_note": ""
+      "editable": false,
+      "fields": []
     },
     {
       "code": "partners_marquee",
+      "label": "Bandeau des partenaires (partners_marquee)",
       "usage": "partenaires",
-      "translated_raw": "`title`, `intro`",
-      "translated_fields": [
-        "title",
-        "intro"
-      ],
-      "editorial_note": "titre, intro du bandeau de logos",
-      "config_note": "défilement continu, logos actifs dans l'ordre"
+      "editable": true,
+      "fields": [
+        {
+          "key": "title",
+          "title": "Titre du bandeau de logos",
+          "widget": "text",
+          "required": true,
+          "site_key": "partners.trustedTitle"
+        },
+        {
+          "key": "intro",
+          "title": "Introduction du bandeau de logos",
+          "widget": "textarea",
+          "site_key": "partners.trustedIntro"
+        }
+      ]
     },
     {
       "code": "partners_grid",
+      "label": "Grille des partenaires (partners_grid)",
       "usage": "partenaires",
-      "translated_raw": "`title`, `intro`, `notice`",
-      "translated_fields": [
-        "title",
-        "intro",
-        "notice"
-      ],
-      "editorial_note": "titre, intro, mention des exemples fictifs",
-      "config_note": "grille des partenaires actifs, ordre `position`"
+      "editable": true,
+      "fields": [
+        {
+          "key": "title",
+          "title": "Titre de la grille",
+          "widget": "text",
+          "required": true,
+          "site_key": "partners.partnersTitle"
+        },
+        {
+          "key": "intro",
+          "title": "Introduction de la grille",
+          "widget": "textarea",
+          "site_key": "partners.partnersIntro"
+        },
+        {
+          "key": "notice",
+          "title": "Mention affichée sous la grille",
+          "widget": "textarea",
+          "site_key": "partners.notice"
+        }
+      ]
     }
   ]
 }

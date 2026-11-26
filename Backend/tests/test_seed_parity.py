@@ -57,9 +57,13 @@ def test_payload_parity_table() -> None:
     assert len(payload.pages) == 11
     assert sum(1 for page in payload.pages if page["is_in_nav"]) == 8
     assert len(payload.section_types) == 23
-    # Chaque type porte sa page d'usage (doc 16 §3.4) et reste éditable au seed.
+    # Chaque type porte sa page d'usage (doc 16 §3.4) ; seuls les types que le
+    # site ne rend pas restent hors perimetre d'edition.
     assert all(st["usage"] for st in payload.section_types)
-    assert all(st["is_editable"] for st in payload.section_types)
+    assert {st["code"] for st in payload.section_types if not st["is_editable"]} == {
+        "page_header",
+        "coming_soon",
+    }
     assert len(payload.sections) == 33
     assert sum(1 for s in payload.sections if s["page_key"] == "home") == 10
     partners_sections = [s for s in payload.sections if s["page_key"] == "partners"]
@@ -137,6 +141,74 @@ def test_payload_parity_table() -> None:
         positions.setdefault(section["page_key"], []).append(section["position"])
     for page_key, pos in positions.items():
         assert pos == list(range(1, len(pos) + 1)), page_key
+
+
+def _assert_fields_complete(properties: dict[str, Any], path: str) -> None:
+    """Chaque champ porte type, titre, widget et cle de site ; listes recursees."""
+    for key, schema in properties.items():
+        where = f"{path}.{key}"
+        assert schema["type"] in {"string", "array"}, where
+        assert schema["title"], where
+        assert schema["x-widget"] in {"text", "textarea", "list"}, where
+        assert schema["x-site-key"], where
+        if schema["type"] == "array":
+            assert schema["x-widget"] == "list", where
+            assert schema["items"]["type"] == "object", where
+            assert schema["items"]["properties"], where
+            _assert_fields_complete(schema["items"]["properties"], where)
+        else:
+            assert schema["x-widget"] in {"text", "textarea"}, where
+            if "maxLength" in schema:
+                assert isinstance(schema["maxLength"], int) and schema["maxLength"] > 0
+
+
+def test_payload_section_types_schema_complete() -> None:
+    """Tout type editable a un schema complet ; deux types seulement sont hors edition."""
+    payload = build_payload(with_demo=True)
+    types = {st["code"]: st for st in payload.section_types}
+    assert len(types) == 23
+    assert {code for code, st in types.items() if not st["is_editable"]} == {
+        "page_header",
+        "coming_soon",
+    }
+
+    for code, section_type in types.items():
+        # Libelle lisible en francais + code technique, jamais le code seul.
+        assert section_type["label"] != code, code
+        assert code in section_type["label"], code
+        assert section_type["usage"], code
+
+        schema = section_type["translation_schema"]
+        assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+        assert schema["type"] == "object"
+        assert schema["title"] == section_type["label"]
+        assert schema["additionalProperties"] is True
+
+        if not section_type["is_editable"]:
+            assert schema["properties"] == {}, code
+            assert schema["required"] == [], code
+            continue
+
+        assert schema["properties"], f"{code}: schema vide"
+        assert set(schema["required"]) <= set(schema["properties"]), code
+        _assert_fields_complete(schema["properties"], code)
+
+    # Valeur calculee par le site : lecture seule au niveau du champ.
+    stats_items = types["stats"]["translation_schema"]["properties"]["items"]
+    value = stats_items["items"]["properties"]["value"]
+    assert value["readOnly"] is True
+    assert value["x-site-key"] == "content.data"
+
+    # Champs que le site ne rend pas : absents du schema d'edition.
+    hero = types["hero"]["translation_schema"]["properties"]
+    assert {"brand_line1", "brand_line2", "subtitle"} == set(hero)
+    assert "primary_cta" not in hero and "secondary_cta" not in hero
+    assert "empty_text" not in types["publications_grid"]["translation_schema"]["properties"]
+    assert "intro" not in types["contact_form"]["translation_schema"]["properties"]
+    assert "kicker" not in types["founder_card"]["translation_schema"]["properties"]
+    assert "banner_text" not in types["legal_document"]["translation_schema"]["properties"]
+    values = types["values_grid"]["translation_schema"]["properties"]
+    assert "items" not in values
 
 
 def test_payload_node_slugs_match_frontend() -> None:
@@ -251,7 +323,8 @@ async def test_db_parity_counts(seeded: AsyncSession) -> None:
     assert await _count(seeded, Page, Page.is_in_nav.is_(True)) == 8
     assert await _count(seeded, SectionType) == 23
     assert await _count(seeded, SectionType, SectionType.usage != "") == 23
-    assert await _count(seeded, SectionType, SectionType.is_editable.is_(True)) == 23
+    assert await _count(seeded, SectionType, SectionType.is_editable.is_(True)) == 21
+    assert await _count(seeded, SectionType, SectionType.is_editable.is_(False)) == 2
     assert await _count(seeded, PageSection) == 33
     assert (
         await _count(

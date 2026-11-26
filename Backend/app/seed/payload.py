@@ -4,7 +4,7 @@ Sources (aucune valeur inventee) :
 - `data/content_data.json` : arborescence des services, secteurs, interventions,
   categories, publications, bureaux, ORGANISATION (doc 13 §4) ;
 - `data/editorial_i18n.json` : 126 cles editoriales doc 15 avec valeurs FR/EN ;
-- `data/section_types.json` : catalogue doc 16 §3.1/§3.4 (21 codes) ;
+- `data/section_types.json` : catalogue doc 16 §3.1/§3.4 (23 codes) ;
 - constantes ci-dessous : tables de la doc 13 §1.6 (PAGE_SLUGS), doc 06 §6.2
   (seed + redirections + rôles), doc 03 (libellés d'acteurs).
 
@@ -15,7 +15,6 @@ le payload en upserts idempotents par `source_key` / clé naturelle.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -446,48 +445,71 @@ def _translation(slug: str | None, status: str) -> dict[str, Any]:
     return {"slug": slug, "status": status, "data": {}}
 
 
+def _section_field_schema(field: dict[str, Any]) -> dict[str, Any]:
+    """Schema JSON d'un champ, extensions `x-widget` et `x-site-key`.
+
+    `readOnly` est porte par le champ lui-meme (ex. `stats.items[].value`,
+    valeur calculee par le site).
+    """
+    if field["widget"] == "list":
+        items: list[dict[str, Any]] = field["items"]
+        schema: dict[str, Any] = {
+            "type": "array",
+            "title": field["title"],
+            "items": {
+                "type": "object",
+                "properties": {item["key"]: _section_field_schema(item) for item in items},
+                "required": [item["key"] for item in items if item.get("required")],
+                "additionalProperties": True,
+            },
+            "x-widget": "list",
+            "x-site-key": field["site_key"],
+        }
+        return schema
+
+    schema = {
+        "type": "string",
+        "title": field["title"],
+        "x-widget": field["widget"],
+        "x-site-key": field["site_key"],
+    }
+    if field.get("max_length") is not None:
+        schema["maxLength"] = field["max_length"]
+    if field.get("read_only"):
+        schema["readOnly"] = True
+    return schema
+
+
 def _build_section_types(raw: dict[str, Any]) -> list[dict[str, Any]]:
-    """Schemas derives des champs doc 16 §3.4 (libelles = noms documentes)."""
+    """Schemas derives du catalogue (doc 16 §3.4 + table des champs du site)."""
     built: list[dict[str, Any]] = []
     for entry in raw["types"]:
-        properties: dict[str, Any] = {}
-        composites: dict[str, dict[str, Any]] = {}
-        for token in entry["translated_fields"]:
-            match = re.fullmatch(r"([A-Za-z0-9_]+)\[\]\.([A-Za-z0-9_]+)", token)
-            if match:
-                node = composites.setdefault(
-                    match.group(1), {"type": ["object", "array"], "properties": {}}
-                )
-                node["properties"][match.group(2)] = {"type": "string"}
-            else:
-                properties[token] = {"type": "string"}
-        properties.update(composites)
-        config_schema: dict[str, Any] = {
-            "$schema": _JSON_SCHEMA,
-            "type": "object",
-            "properties": {},
-            "additionalProperties": True,
-        }
-        if entry["config_note"]:
-            # Champs de configuration en prose (doc 16 §3.1) : conserves en
-            # description, noms exacts non documentes (pas d'invention).
-            config_schema["description"] = entry["config_note"]
+        fields: list[dict[str, Any]] = entry["fields"]
         built.append(
             {
                 "code": entry["code"],
-                # Libelles i18n back-office (doc 16 §3.4) : le code sert de
-                # valeur de repli au seed.
-                "label": entry["code"],
+                # Libelle lisible en francais + code technique (ex.
+                # « En-tete d'accueil (hero) »).
+                "label": entry["label"],
                 # Page(s) d'usage telles que documentees, pour filtrer
-                # l'editeur ; `is_editable` reste vrai pour tous les codes
-                # semes tant qu'un type n'est pas declare hors perimetre.
+                # l'editeur.
                 "usage": entry["usage"],
-                "is_editable": True,
-                "config_schema": config_schema,
+                # Seuls les types que le site ne rend pas restent hors
+                # perimetre d'edition (page_header, coming_soon).
+                "is_editable": entry["editable"],
+                "config_schema": {
+                    "$schema": _JSON_SCHEMA,
+                    "type": "object",
+                    "title": entry["label"],
+                    "properties": {},
+                    "additionalProperties": True,
+                },
                 "translation_schema": {
                     "$schema": _JSON_SCHEMA,
                     "type": "object",
-                    "properties": properties,
+                    "title": entry["label"],
+                    "properties": {field["key"]: _section_field_schema(field) for field in fields},
+                    "required": [field["key"] for field in fields if field.get("required")],
                     "additionalProperties": True,
                 },
                 "is_active": True,
