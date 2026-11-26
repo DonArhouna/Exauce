@@ -30,6 +30,7 @@ from app.api import (
     admin_notifications,
     admin_roles,
     admin_search,
+    admin_section_types,
     admin_settings,
     admin_users,
     health,
@@ -176,6 +177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin_settings.router, prefix=cfg.api_prefix)
     app.include_router(admin_users.router, prefix=cfg.api_prefix)
     app.include_router(admin_roles.router, prefix=cfg.api_prefix)
+    app.include_router(admin_section_types.router, prefix=cfg.api_prefix)
     app.include_router(admin_audit.router, prefix=cfg.api_prefix)
     app.include_router(admin_leads.router, prefix=cfg.api_prefix)
     app.include_router(admin_notifications.router, prefix=cfg.api_prefix)
