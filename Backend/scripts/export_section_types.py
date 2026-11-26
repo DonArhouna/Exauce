@@ -1,7 +1,7 @@
 """Export JSON fige du catalogue section_types (doc 16 §3.1 + §3.4) pour le seed.
 
 Parse deux tableaux de `Analyse/modelisation/docs/16-modele-editorial.md` :
-- §3.4 : Code | Usage | Champs traduits (indicatifs)  -> registre (21 codes)
+- §3.4 : Code | Usage | Champs traduits (indicatifs)  -> registre (23 codes)
 - §3.1 : Section | Champs éditoriaux | Champs de configuration -> notes
 
 Produit `app/seed/data/section_types.json`. Aucune valeur inventee : les
