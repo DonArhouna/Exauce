@@ -2118,6 +2118,9 @@ export interface components {
             is_system?: boolean;
             /** @enum {string} */
             status?: "draft" | "in_review" | "approved" | "published" | "archived";
+            title?: components["schemas"]["LocalizedTexts"];
+            /** @description Nombre de sections de la page, pour l'écran de liste. */
+            section_count?: number;
         };
         PageDetail: {
             /** Format: uuid */
