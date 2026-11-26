@@ -297,8 +297,6 @@ paths:
         Alimente le bloc « partenaires » de l'accueil. Seuls les partenaires
         actifs sont renvoyés, triés par `position`. Réponse mono-langue avec
         repli explicite (`is_fallback`) comme les autres contenus publics.
-        **État v1** : endpoint non câblé côté Backend — répond `404`
-        `CONTENT_NOT_FOUND` ; le `200` décrit la cible.
       parameters:
         - $ref: '#/components/parameters/lang'
       responses:
