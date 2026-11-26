@@ -125,15 +125,36 @@ export default function ContactPage() {
                   <label htmlFor="name" className="mb-1.5 block text-xs font-medium text-slate-600">
                     {t('contact.name')} *
                   </label>
-                  <input id="name" {...register('name')} className={field} />
-                  {errors.name && <p className={err}>{t('contact.required')}</p>}
+                  <input
+                    id="name"
+                    {...register('name')}
+                    className={field}
+                    aria-invalid={errors.name ? true : undefined}
+                    aria-describedby={errors.name ? 'name-error' : undefined}
+                  />
+                  {errors.name && (
+                    <p id="name-error" className={err}>
+                      {t('contact.required')}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-slate-600">
                     {t('contact.email')} *
                   </label>
-                  <input id="email" type="email" {...register('email')} className={field} />
-                  {errors.email && <p className={err}>{t('contact.invalidEmail')}</p>}
+                  <input
+                    id="email"
+                    type="email"
+                    {...register('email')}
+                    className={field}
+                    aria-invalid={errors.email ? true : undefined}
+                    aria-describedby={errors.email ? 'email-error' : undefined}
+                  />
+                  {errors.email && (
+                    <p id="email-error" className={err}>
+                      {t('contact.invalidEmail')}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="grid gap-5 sm:grid-cols-2">
@@ -147,16 +168,37 @@ export default function ContactPage() {
                   <label htmlFor="subject" className="mb-1.5 block text-xs font-medium text-slate-600">
                     {t('contact.subject')} *
                   </label>
-                  <input id="subject" {...register('subject')} className={field} />
-                  {errors.subject && <p className={err}>{t('contact.required')}</p>}
+                  <input
+                    id="subject"
+                    {...register('subject')}
+                    className={field}
+                    aria-invalid={errors.subject ? true : undefined}
+                    aria-describedby={errors.subject ? 'subject-error' : undefined}
+                  />
+                  {errors.subject && (
+                    <p id="subject-error" className={err}>
+                      {t('contact.required')}
+                    </p>
+                  )}
                 </div>
               </div>
               <div>
                 <label htmlFor="message" className="mb-1.5 block text-xs font-medium text-slate-600">
                   {t('contact.message')} *
                 </label>
-                <textarea id="message" rows={5} {...register('message')} className={field} />
-                {errors.message && <p className={err}>{t('contact.required')}</p>}
+                <textarea
+                  id="message"
+                  rows={5}
+                  {...register('message')}
+                  className={field}
+                  aria-invalid={errors.message ? true : undefined}
+                  aria-describedby={errors.message ? 'message-error' : undefined}
+                />
+                {errors.message && (
+                  <p id="message-error" className={err}>
+                    {t('contact.required')}
+                  </p>
+                )}
               </div>
 
               {/* Champ honeypot masqué anti-spam bots (EF-303) */}

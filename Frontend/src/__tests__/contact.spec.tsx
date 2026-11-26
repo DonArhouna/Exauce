@@ -36,6 +36,41 @@ describe('Formulaire de contact', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it('relie chaque champ en erreur à son message (aria-invalid et aria-describedby)', async () => {
+    setup();
+    const user = userEvent.setup();
+    const fields = [
+      { label: /nom complet/i, id: 'name-error' },
+      { label: /adresse e-mail/i, id: 'email-error' },
+      { label: /sujet/i, id: 'subject-error' },
+      { label: /message/i, id: 'message-error' },
+    ];
+
+    for (const { label } of fields) {
+      const input = screen.getByLabelText(label);
+      expect(input).not.toHaveAttribute('aria-invalid');
+      expect(input).not.toHaveAttribute('aria-describedby');
+    }
+
+    await user.click(screen.getByRole('button', { name: /envoyer/i }));
+
+    for (const { label, id } of fields) {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input).toHaveAttribute('aria-describedby', id);
+      const message = document.getElementById(id);
+      expect(message).not.toBeNull();
+      expect(message).toHaveTextContent(/obligatoire|requis|invalide/i);
+    }
+
+    // Corriger un champ retire son marquage au prochain envoi.
+    await user.type(screen.getByLabelText(/nom complet/i), 'Jean Sene');
+    await user.click(screen.getByRole('button', { name: /envoyer/i }));
+    expect(screen.getByLabelText(/nom complet/i)).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText(/nom complet/i)).not.toHaveAttribute('aria-describedby');
+    expect(screen.getByLabelText(/adresse e-mail/i)).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('envoie avec des données valides en honorant le contrat OpenAPI (lang, honeypot, elapsed_ms, Idempotency-Key, 202)', async () => {
     const spy = vi.spyOn(api, 'sendContactMessage').mockResolvedValueOnce({
       id: '123e4567-e89b-12d3-a456-426614174000',
