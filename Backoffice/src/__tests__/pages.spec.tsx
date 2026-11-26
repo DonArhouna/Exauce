@@ -179,12 +179,12 @@ describe('pages et sections', () => {
     expect(titles.slice(0, 3).map((input) => input.value)).toEqual(['Formation', 'Conseil', 'Assistance']);
 
     await user.clear(titles[0]);
-    await user.type(titles[0], 'Formation professionnelle');
+    await user.paste('Formation professionnelle');
     const descriptions = Array.from(
       modesCard.querySelectorAll<HTMLTextAreaElement>('textarea[id*="-items-"][id$="-text"]'),
     );
     await user.clear(descriptions[5]);
-    await user.type(descriptions[5], 'Training description updated');
+    await user.paste('Training description updated');
     await user.click(within(modesCard).getByRole('button', { name: 'Enregistrer le bloc' }));
 
     await waitFor(() => {
