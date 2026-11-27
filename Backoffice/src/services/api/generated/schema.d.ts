@@ -208,8 +208,6 @@ export interface paths {
          * @description Alimente le bloc « partenaires » de l'accueil. Seuls les partenaires
          *     actifs sont renvoyés, triés par `position`. Réponse mono-langue avec
          *     repli explicite (`is_fallback`) comme les autres contenus publics.
-         *     **État v1** : endpoint non câblé côté Backend — répond `404`
-         *     `CONTENT_NOT_FOUND` ; le `200` décrit la cible.
          */
         get: operations["listPartners"];
         put?: never;
@@ -1100,9 +1098,9 @@ export interface paths {
         post?: never;
         /**
          * Suppression d'une section
-         * @description `revision` est obligatoire en paramètre de requête. La suppression d'une
-         *     section d'une page publiée est réservée à `pages:delete` (admin) ; un
-         *     rédacteur reçoit `403 FORBIDDEN`.
+         * @description `revision` est obligatoire en paramètre de requête. La suppression
+         *     exige `pages:delete` ; un compte sans cette action reçoit
+         *     `403 FORBIDDEN`.
          */
         delete: operations["adminDeleteSection"];
         options?: never;
@@ -4460,9 +4458,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    revision: number;
                     is_in_nav?: boolean;
                     nav_position?: number | null;
-                    status?: string;
                     banners_pending?: boolean;
                 };
             };
@@ -4473,8 +4471,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PageDetail"];
+                };
             };
+            403: components["responses"]["Eproblem"];
+            404: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     adminPutPageContent: {
