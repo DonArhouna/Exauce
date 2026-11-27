@@ -1394,14 +1394,23 @@ paths:
           application/json:
             schema:
               type: object
+              required: [revision]
               properties:
+                revision: {type: integer, minimum: 0}
                 is_in_nav: {type: boolean}
                 nav_position: {type: integer, nullable: true}
-                status: {type: string}
                 banners_pending: {type: boolean}
       x-permission: [pages, edit, default]
       responses:
-        '200': {description: 'Page mise à jour'}
+        '200':
+          description: Page mise à jour
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PageDetail'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '404': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /admin/pages/{id}/content/{lang}:
     put:
@@ -1537,9 +1546,9 @@ paths:
       tags: [admin-pages]
       summary: Suppression d'une section
       description: |
-        `revision` est obligatoire en paramètre de requête. La suppression d'une
-        section d'une page publiée est réservée à `pages:delete` (admin) ; un
-        rédacteur reçoit `403 FORBIDDEN`.
+        `revision` est obligatoire en paramètre de requête. La suppression
+        exige `pages:delete` ; un compte sans cette action reçoit
+        `403 FORBIDDEN`.
       parameters:
         - name: id
           in: path
