@@ -82,6 +82,14 @@ class Page(UUIDPk, Timestamped, Base):
         String(16), nullable=False, default=WorkflowStatus.DRAFT.value
     )
     banners_pending: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    #: Verrou optimiste : renvoyée par le contrat, comparée à chaque mutation.
+    revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    #: Compte ayant soumis la page en relecture (interdit l'auto-approbation).
+    submitted_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
 
     __table_args__ = (
         UniqueConstraint("page_key", name="uq_pages_page_key"),
@@ -90,7 +98,7 @@ class Page(UUIDPk, Timestamped, Base):
             name="ck_pages_template",
         ),
         CheckConstraint(
-            "status IN ('draft','in_review','published','stale')",
+            "status IN ('draft','in_review','approved','published','archived')",
             name="ck_pages_status",
         ),
         Index(
