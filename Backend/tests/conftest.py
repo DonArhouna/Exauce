@@ -10,6 +10,7 @@ comme les tests de seed.
 from __future__ import annotations
 
 import os
+import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AsyncExitStack
 from typing import Any
@@ -25,8 +26,8 @@ from app.core.ratelimit import reset_password_forgot_limiter
 from app.core.security import hash_password
 from app.main import create_app
 from app.models.auth import LoginAttempt, Role, User, UserRole
-from app.models.content import Publication
-from app.models.i18n import Language
+from app.models.content import Page, PageSection, Publication
+from app.models.i18n import EntityTranslation, Language
 from app.models.leads import AuditLog, LeadNote
 from app.models.media import Media
 from app.models.site import SiteSetting
@@ -249,3 +250,98 @@ async def auth_env() -> AsyncIterator[dict[str, Any]]:
         yield {"session": session, "users": users}
     finally:
         await _close_auth_env(engine, connection, session)
+
+
+@pytest.fixture()
+async def temp_page(auth_env: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+    """Page jetable (deux sections) pour les tests d'édition et publics.
+
+    Créée directement en base (le contrat n'expose pas `POST /admin/pages`),
+    puis supprimée avec ses traductions à la sortie. `pending_langs` permet
+    aux tests de simuler une traduction non publiée.
+    """
+    session: AsyncSession = auth_env["session"]
+    key = f"test-pages-{uuid.uuid4().hex[:8]}"
+    page = Page(
+        page_key=key,
+        template="standard",
+        is_in_nav=False,
+        nav_position=None,
+        is_system=False,
+        status="draft",
+        banners_pending=False,
+        revision=0,
+    )
+    session.add(page)
+    await session.flush()
+
+    for lang in ("fr", "en"):
+        session.add(
+            EntityTranslation(
+                entity_type="page",
+                entity_id=page.id,
+                lang=lang,
+                slug=f"{key}-{lang}",
+                status="published",
+                data={
+                    "title": f"Titre {lang}",
+                    "nav_label": f"Navigation {lang}",
+                    "intro": f"Intro {lang}",
+                    "seo_title": f"SEO {lang}",
+                    "seo_description": f"Description {lang}",
+                },
+            )
+        )
+
+    section_ids: list[uuid.UUID] = []
+    for position, code in ((1, "hero"), (2, "cta")):
+        section = PageSection(
+            page_id=page.id,
+            section_type=code,
+            source_key=f"{key}-{code}-{position}",
+            position=position,
+            is_active=True,
+            config={},
+        )
+        session.add(section)
+        await session.flush()
+        section_ids.append(section.id)
+        for lang in ("fr", "en"):
+            session.add(
+                EntityTranslation(
+                    entity_type="page_section",
+                    entity_id=section.id,
+                    lang=lang,
+                    status="published",
+                    data={"title": f"Section {code} {lang}"},
+                )
+            )
+    await session.commit()
+
+    yield {
+        "id": page.id,
+        "key": key,
+        "section_ids": section_ids,
+        "session": session,
+    }
+
+    current_sections = list(
+        (
+            await session.execute(select(PageSection.id).where(PageSection.page_id == page.id))
+        ).scalars()
+    )
+    if current_sections:
+        await session.execute(
+            delete(EntityTranslation).where(
+                EntityTranslation.entity_type == "page_section",
+                EntityTranslation.entity_id.in_(current_sections),
+            )
+        )
+    await session.execute(
+        delete(EntityTranslation).where(
+            EntityTranslation.entity_type == "page",
+            EntityTranslation.entity_id == page.id,
+        )
+    )
+    await session.execute(delete(Page).where(Page.id == page.id))
+    await session.commit()
