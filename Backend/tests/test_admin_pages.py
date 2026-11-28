@@ -556,3 +556,63 @@ def test_workflow_banners_pending_blocks_publish(
     assert blocked.status_code == 422
     assert blocked.json()["code"] == "VALIDATION_ERROR"
     assert blocked.json()["errors"][0]["field"] == "banners_pending"
+
+
+# ------------------------------------------------------- bout en bout public ---
+
+
+async def test_edit_publish_then_visible_on_public_page(
+    client: TestClient,
+    temp_page,  # noqa: ANN001
+) -> None:
+    """Modifier un champ, publier, le retrouver sur `GET /pages/{key}`.
+
+    Parcours réel sans raccourci en base : écriture d'une section en FR
+    (`draft`), soumission, approbation par un autre compte, publication, puis
+    lecture de la route publique consommée par le site.
+    """
+    section_id = temp_page["section_ids"][1]  # bloc `cta` (position 2)
+    login_admin(client, EDITOR)
+    written = client.put(
+        f"{API_PREFIX}/admin/sections/{section_id}/content/fr",
+        json={"revision": 0, "data": {"title": "Parlons de votre projet"}},
+        headers=_csrf(client),
+    )
+    assert written.status_code == 200, written.text
+    assert written.json()["page"]["revision"] == 1
+    assert written.json()["section"]["data"]["fr"]["title"] == "Parlons de votre projet"
+
+    assert (
+        client.post(
+            f"{PAGES}/{temp_page['id']}/submit-review",
+            json={"revision": 1},
+            headers=_csrf(client),
+        ).status_code
+        == 200
+    )
+
+    login_admin(client, ROOT)
+    assert (
+        client.post(
+            f"{PAGES}/{temp_page['id']}/approve",
+            json={"revision": 2},
+            headers=_csrf(client),
+        ).status_code
+        == 200
+    )
+    published = client.post(
+        f"{PAGES}/{temp_page['id']}/publish",
+        json={"revision": 3},
+        headers=_csrf(client),
+    )
+    assert published.status_code == 200, published.text
+    assert published.json()["status"] == "published"
+    assert published.json()["revision"] == 4
+
+    public = client.get(f"{API_PREFIX}/pages/{temp_page['key']}", params={"lang": "fr"})
+    assert public.status_code == 200, public.text
+    body = public.json()
+    assert body["status"] == "published"
+    assert body["revision"] == 4
+    section = next(item for item in body["sections"] if item["id"] == str(section_id))
+    assert section["data"]["fr"]["title"] == "Parlons de votre projet"
