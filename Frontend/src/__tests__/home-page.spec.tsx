@@ -92,6 +92,112 @@ describe('Page d’accueil - lecture API avec repli sur les locales', () => {
     expect(screen.queryByText(/Contenu éditorial depuis l'API/)).not.toBeInTheDocument();
   });
 
+  it('rend les sections publiées de l’API, champ par champ', async () => {
+    mockFetch({
+      id: '11111111-1111-1111-1111-111111111111',
+      page_key: 'home',
+      status: 'published',
+      revision: 5,
+      titles: { fr: 'Accueil EXAUCE', en: 'EXAUCE Home' },
+      sections: [
+        {
+          section_type: 'hero',
+          data: {
+            fr: {
+              brand_line1: 'MARQUE API',
+              brand_line2: 'Conseils API',
+              subtitle: 'Sous-titre API',
+            },
+          },
+        },
+        {
+          section_type: 'trust_bar',
+          data: { fr: { items: { onecca: { text: 'Texte ONECCA API' } } } },
+        },
+        {
+          section_type: 'stats',
+          data: { fr: { kicker: 'Chiffres API', items: { domains: { label: 'Domaines API' } } } },
+        },
+        {
+          section_type: 'cta',
+          data: { fr: { title: 'CTA API', text: 'Texte CTA API', secondary_label: 'Contact API' } },
+        },
+      ],
+    });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nextProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('MARQUE API Conseils API'),
+    );
+    expect(screen.getByText('Sous-titre API')).toBeInTheDocument();
+    expect(screen.getByText('Texte ONECCA API')).toBeInTheDocument();
+    expect(screen.getByText('Chiffres API')).toBeInTheDocument();
+    expect(screen.getByText('Domaines API')).toBeInTheDocument();
+    expect(screen.getByText('CTA API')).toBeInTheDocument();
+    expect(screen.getByText('Contact API')).toBeInTheDocument();
+    // Les champs non publiés gardent les locales.
+    expect(screen.getByText(i18n.t('home.trust.uemoa'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('home.statsSectors'))).toBeInTheDocument();
+  });
+
+  it('retombe sur le SEO quand la page n’a pas de titre éditorial', async () => {
+    mockFetch({
+      id: '11111111-1111-1111-1111-111111111111',
+      page_key: 'home',
+      status: 'published',
+      revision: 2,
+      title: { value: '', is_fallback: false },
+      titles: { fr: '', en: '' },
+      seo_title: { fr: 'SEO API de l’accueil', en: 'API home SEO' },
+      sections: [],
+    });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nextProvider>,
+    );
+
+    await waitFor(() => expect(document.title).toBe('SEO API de l’accueil'));
+  });
+
+  it('garde les locales pour une section absente de la réponse', async () => {
+    mockFetch({
+      id: '11111111-1111-1111-1111-111111111111',
+      page_key: 'home',
+      status: 'published',
+      revision: 1,
+      titles: { fr: 'Accueil EXAUCE' },
+      sections: [],
+    });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nextProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: /EXAUCE/i })).toBeInTheDocument(),
+    );
+    expect(screen.getByText(i18n.t('home.ctaTitle'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('home.domainsTitle'))).toBeInTheDocument();
+  });
+
   it('rend le titre et la révision de l’API quand elle répond', async () => {
     mockFetch(
       {

@@ -1,5 +1,6 @@
 import { BadgeCheck, Globe2, Scale, Workflow } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { readItemText, type SectionContent } from '@/services/api/pageSections';
 
 const ITEMS = [
   { key: 'onecca', Icon: BadgeCheck },
@@ -9,7 +10,7 @@ const ITEMS = [
 ] as const;
 
 /** Section 2 — bandeau de confiance : références réglementaires. */
-export function TrustBar() {
+export function TrustBar({ content }: { content?: SectionContent }) {
   const { t } = useTranslation();
 
   return (
@@ -18,7 +19,7 @@ export function TrustBar() {
         {ITEMS.map(({ key, Icon }) => (
           <div key={key} className="flex items-center gap-3 text-sm text-slate-600">
             <Icon className="h-5 w-5 shrink-0 text-turquoise-600" aria-hidden="true" />
-            <span>{t(`home.trust.${key}`)}</span>
+            <span>{readItemText(content, key) ?? t(`home.trust.${key}`)}</span>
           </div>
         ))}
       </div>

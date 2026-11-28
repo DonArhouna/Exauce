@@ -1,18 +1,21 @@
 # Slice pages : liaison publique avant / après
 
-Date : 2026-11-28. Périmètre : branche `slice/pages`. Aucune donnée modifiée.
+Date : 2026-11-28. Périmètre : branche `slice/pages`. Aucune donnée poussée ;
+la base locale de développement a servi à l'aller-retour décrit plus bas.
 
 ## Ce qui est branché
 
-Le Frontend ne consomme encore qu'**un seul** appel de contenu éditorial :
-`GET /api/v1/pages/{key}` dans `HomePage.tsx` (fonction `fetchPage`). Il lit le
-titre et la révision ; les sections restent rendues depuis les locales.
+Le Frontend consomme `GET /api/v1/pages/{key}` sur **l'accueil uniquement**
+(`HomePage.tsx` → `fetchPage`, indexé par `services/api/pageSections.ts`). Le
+titre, le SEO et les dix blocs de l'accueil viennent de l'API quand elle répond.
 
 Toutes les autres pages publiques (services, interventions, secteurs,
 publications, à propos, contact, espace client, mentions légales, partenaires)
 lisent encore `i18n` et `Frontend/src/data/content.data.ts`. En cas d'échec
 réseau ou HTTP, `fetchPage` renvoie `null` et l'accueil bascule en silence sur
-les locales : aucun écran d'erreur n'est ajouté.
+les locales : aucun écran d'erreur n'est ajouté. Champ par champ, chaque
+composant de section retombe de la même façon sur sa clé `home.*` dès que la
+valeur publiée est absente.
 
 Le Backend expose déjà les routes correspondantes (`GET /pages/{key}`,
 `GET /partners`, `GET /settings/public`) ; c'est le Frontend qui n'est pas
@@ -22,8 +25,8 @@ encore branché, hors accueil.
 
 | Page (clé API) | Élément | Avant (source publique) | Après (source API) | État |
 |---|---|---|---|---|
-| `home` | Titre de page | `meta.homeTitle` (i18n) | `PageDetail.titles[lang]` | Branché (repli locales) |
-| `home` | 10 blocs (hero, trust_bar, about_preview, domains_grid, audit_grid, interventions_grid, sectors_grid, stats, publications_grid, cta) | `home.*` (i18n) + `content.data.ts` | `PageDetail.sections[].data[lang]` | Non branché |
+| `home` | Titre de page | `meta.homeTitle` (i18n) | `PageDetail.titles[lang]`, puis `title`, puis `seo_title[lang]` | Branché (repli locales) |
+| `home` | 10 blocs (hero, trust_bar, about_preview, domains_grid, audit_grid, interventions_grid, sectors_grid, stats, publications_grid, cta) | `home.*` (i18n) + `content.data.ts` | `PageDetail.sections[].data[lang]` | Branché (repli locales, champ par champ) |
 | `services` | Titre, nav, intro | `nav.services`, `services.indexText` | `title`, `nav_label`, `intro` | Non branché |
 | `services` | 4 blocs (page_header non rendu, domains_grid, audit_grid, modes) | `services.*` | `sections[].data[lang]` | Non branché |
 | `interventions` | Titre, intro, comparatif | `interventions.introText`, composants | `title`, `intro`, `sections[].data[lang]` | Non branché |
@@ -34,35 +37,70 @@ encore branché, hors accueil.
 | `contact` | Titre, intro | `contact.introText` | `title`, `intro` | Non branché |
 | `contact` | 2 blocs (contact_form, offices_grid) | `contact.*` | `sections[].data[lang]` | Non branché |
 | `client_area` | Titre, intro | `clientArea.subtitle` | `title`, `intro` | Non branché |
-| `partners` | Titre, bandeau et grille | `partners.*` (route `/fr/partenaires` existe) | `GET /partners` | Non branché (Backend prêt) |
+| `partners` | Titre, bandeau et grille | `partners.*` (route `/fr/partenaires`) | `GET /partners` | Non branché (Backend prêt) |
 | `legal_notice` | Corps légal | `legal.bodyMentions` | `sections[].data[lang].body` | Non branché |
 | `not_found` | Titre, SEO | locales | `title`, `seo_*` | Non branché |
 | Toutes | `nav_label` | `nav.*` | `PageDetail.nav_label` | Non branché |
-| Toutes | `seo_title`, `seo_description` | `Page.tsx`, composants | `PageDetail.seo_*` | Non branché |
+| Toutes | `seo_title`, `seo_description` | `Page.tsx`, composants | `PageDetail.seo_*` | Branché sur l'accueil pour le titre ; `seo_description` non consommé |
 
 La correspondance champ par champ reste `Backoffice/docs/field-to-site-map.md` ;
 ce tableau la résume au niveau page/élément.
 
+## Aller-retour vérifié de bout en bout
+
+Pile réelle : Postgres natif + FastAPI `127.0.0.1:8000` (`EXAUCE_ENV=dev`) +
+Vite Frontend `5173` + Vite Backoffice `5174` en mode `http`.
+
+1. `demo-editor` ouvre `/pages/…` (page `home`), bloc `hero`, onglet FR, change
+   « Ligne de marque 1 » en `EXAUCE NUMERIQUE`, clique **Enregistrer le bloc** :
+   `PUT /admin/sections/{id}/content/fr` → 200, révision 0 → 1, statut du bloc
+   FR → `draft`.
+2. **Défaut trouvé et corrigé** : la page restait `published`, or la machine à
+   états ne part que de `draft` (`draft → in_review → approved → published →
+   unpublished`). Un contenu modifié sur une page en ligne ne pouvait donc plus
+   jamais être republié et l'écran n'offrait aucune action. `admin_pages.py`
+   repasse désormais la page en `draft` à la première modification (bloc, page,
+   SEO) ; test : `test_editing_a_published_page_reopens_the_workflow`.
+3. Après la correction, le même parcours : révision 2, statut « Brouillon »,
+   bouton **Soumettre à relecture** → révision 3, statut « En relecture ».
+4. Approbation et publication par le compte fondateur (rôles `pages:review` et
+   `pages:publish`, anti-auto-validation) : `approve` révision 3 → 4,
+   `publish` révision 4 → 5, statut `published`, traductions de la page et des
+   blocs repassées en `published`.
+5. `GET /pages/home?lang=fr` renvoie `sections[hero].data.fr.brand_line1 =
+   "EXAUCE NUMERIQUE"`, statut `published`, révision 5.
+6. `http://localhost:5173/` affiche dans le `h1` « **EXAUCE NUMERIQUE** Audit &
+   Conseils » ; le titre du document reste « EXAUCE Audit & Conseils SAS —
+   Expertise comptable, audit et conseil à Dakar » (le `seo_title` publié de la
+   page, non le titre local).
+
 ## Écarts constatés
 
-1. **Sections non consommées.** L'accueil lit le titre et la révision, pas
-   `sections[]`. Modifier un champ de bloc puis publier ne change donc pas
-   encore le rendu public ; seul un champ `Page.title` publié est visible.
-2. **Partenaires.** `field-to-site-map.md` indique qu'aucune route publique
-   n'existe ; `Frontend/src/App.tsx` expose désormais `/fr/partenaires` et
-   `/fr/partners` via `PartnersPage`. La page lit toujours les locales.
-3. **Nav et SEO.** Aucune page ne lit `nav_label`, `seo_title` ou
-   `seo_description` depuis l'API ; la couverture publique de
-   `Backoffice/docs/editorial-gaps.md` (0/82) n'est donc plus exacte pour
-   `home` (titre branché) mais reste vraie pour les blocs.
-4. **Brouillons publics.** `page_detail` renvoie les données de toutes les
-   langues, y compris `draft` ; le repli de langue s'appuie sur le statut pour
-   le titre, pas pour `sections[].data`. À trancher avant d'exposer le rendu
-   des sections au public.
+1. **Fenêtre entre édition et republication.** Un bloc dont la traduction FR est
+   `draft` disparaît de `sections[].data` (correctif de fuite de la tranche 1) :
+   entre l'enregistrement et la publication, l'accueil FR sert la traduction EN
+   encore publiée du même bloc. À trancher : conserver la dernière version
+   publiée (versionnement des traductions) ou masquer la section.
+2. **SEO.** `seo_description` n'alimente encore aucun `meta` ; `seo_title` n'est
+   consommé que par l'accueil, via le titre passé à `Page.tsx`.
+3. **Partenaires.** `Frontend/src/App.tsx` expose `/fr/partenaires` et
+   `/fr/partners` via `PartnersPage` ; la route publique `GET /partners` existe
+   et masque les traductions non publiées, mais la page lit toujours les
+   locales.
+4. **Nav.** Aucune page ne lit `nav_label` depuis l'API ; la couverture
+   publique de `Backoffice/docs/editorial-gaps.md` (0/82) reste à réactualiser.
+5. **Forme des listes.** Le seed stocke `items` comme **objet**
+   (`items.onecca.text`) alors que l'éditeur Backoffice attend une **liste**
+   (`trust_bar`, `stats` affichent « 0/1 »). Le rendu public, lui, lit les deux
+   formes ; la divergence reste à trancher côté seed ou côté formulaire.
+6. **Badge de provenance.** Le badge « Contenu éditorial depuis l'API ·
+   révision N · statut » est conservé pour ne pas modifier le rendu visible ; à
+   retirer avant mise en production.
 
 ## Tests
 
 - Backend : `test_edit_publish_then_visible_on_public_page` (modifier un champ
-  `cta`, soumettre, approuver, publier, relire `GET /pages/{key}`).
-- Frontend : `home-page.spec.tsx` couvre l'appel API, le repli sur réseau
-  indisponible et sur réponse HTTP en erreur.
+  `cta`, soumettre, approuver, publier, relire `GET /pages/{key}`) et
+  `test_editing_a_published_page_reopens_the_workflow` (page déjà publiée).
+- Frontend : `home-page.spec.tsx` couvre la lecture des sections, le repli sur
+  réseau indisponible, le repli sur réponse HTTP en erreur et le titre SEO.

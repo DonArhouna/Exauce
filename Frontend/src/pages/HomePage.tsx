@@ -15,15 +15,17 @@ import { StatsSection } from '@/components/sections/StatsSection';
 import { PublicationsSection } from '@/components/sections/PublicationsSection';
 import { ContactCtaSection } from '@/components/sections/ContactCtaSection';
 import { fetchPage, type PageDetail } from '@/services/api/api';
+import { pageSections } from '@/services/api/pageSections';
 import type { Lang } from '@/types/content';
 
 /**
  * Accueil - vitrine du style. Alternance ivoire / abysse, motif signature.
  *
- * Le titre de page et la révision éditoriale proviennent de l'API
- * (`GET /pages/home`) quand elle est joignable ; sinon la page bascule en
- * silence sur les locales (i18n + content.data.ts), qui restent la source de
- * vérité de repli.
+ * Les sections (hero, trust_bar, about_preview, grilles, stats, cta) et le
+ * titre proviennent de l'API (`GET /pages/home`) quand elle est joignable.
+ * Chaque bloc retombe champ par champ sur les locales (i18n +
+ * content.data.ts) : sans API, ou pour un champ non traduit, le rendu reste
+ * celui d'avant la liaison.
  */
 export default function HomePage() {
   const { t, i18n } = useTranslation();
@@ -41,8 +43,13 @@ export default function HomePage() {
     };
   }, [l]);
 
-  // Titre éditorial de l'API, avec repli sur les locales.
-  const apiTitle = page?.titles?.[l] ?? page?.title?.value ?? t('meta.homeTitle');
+  // Titre éditorial de l'API (titre de page, sinon SEO), avec repli locales.
+  // Le seed ne renseigne pas `pages.title` : sans ce chaînon, le titre du
+  // document deviendrait vide dès que l'API répond.
+  const apiTitle =
+    firstNonEmpty(page?.titles?.[l], page?.title?.value, page?.seo_title?.[l]) ??
+    t('meta.homeTitle');
+  const sections = pageSections(page, l);
 
   return (
     <Page title={apiTitle}>
@@ -58,34 +65,38 @@ export default function HomePage() {
         <ApiProvenance revision={page.revision} status={page.status} />
       )}
 
-      {/* 1 � Hero plein écran (sombre) */}
-      <HeroSection />
+      {/* 1 — Hero plein écran (sombre) */}
+      <HeroSection content={sections.hero} />
 
-      {/* 2 � Bandeau de confiance (clair) */}
-      <TrustBar />
+      {/* 2 — Bandeau de confiance (clair) */}
+      <TrustBar content={sections.trust_bar} />
 
-      {/* 3 � Cabinet + fondateur (clair) */}
-      <AboutPreviewSection />
+      {/* 3 — Cabinet + fondateur (clair) */}
+      <AboutPreviewSection content={sections.about_preview} />
 
-      {/* 4+5 � 7 domaines d'accompagnement + Audit externe mis en avant (blanc) */}
-      <DomainCardsSection />
+      {/* 4+5 — 7 domaines d'accompagnement + Audit externe mis en avant (blanc) */}
+      <DomainCardsSection domains={sections.domains_grid} audit={sections.audit_grid} />
 
-      {/* 6 � Interventions récurrentes / ponctuelles (turquoise clair) */}
-      <InterventionsSection />
+      {/* 6 — Interventions récurrentes / ponctuelles (turquoise clair) */}
+      <InterventionsSection content={sections.interventions_grid} />
 
-      {/* 7 � Secteurs (ivoire) */}
-      <SectorsSection />
+      {/* 7 — Secteurs (ivoire) */}
+      <SectorsSection content={sections.sectors_grid} />
 
-      {/* 8 � Chiffres structurels réels (encre sombre) */}
-      <StatsSection />
+      {/* 8 — Chiffres structurels réels (encre sombre) */}
+      <StatsSection content={sections.stats} />
 
-      {/* 9 � Aperçu publications (blanc) */}
-      <PublicationsSection />
+      {/* 9 — Aperçu publications (blanc) */}
+      <PublicationsSection content={sections.publications_grid} />
 
-      {/* 10 � CTA final (sombre) */}
-      <ContactCtaSection />
+      {/* 10 — CTA final (sombre) */}
+      <ContactCtaSection content={sections.cta} />
     </Page>
   );
+}
+
+function firstNonEmpty(...values: (string | undefined)[]): string | undefined {
+  return values.find((value): value is string => typeof value === 'string' && value.trim() !== '');
 }
 
 function ApiProvenance({

@@ -1,28 +1,44 @@
 import { useTranslation } from 'react-i18next';
 import { Counter } from '@/components/ui/Motion';
 import { SERVICES, SECTORS, INTERVENTIONS } from '@/data/content.data';
+import { readItemText, readText, type SectionContent } from '@/services/api/pageSections';
 
 /**
  * Section 8 — chiffres animés, uniquement des décomptes structurels réels
  * tirés du docx (pas de chiffre d'activité inventé).
  */
-export function StatsSection() {
+export function StatsSection({ content }: { content?: SectionContent }) {
   const { t } = useTranslation();
   const accompagnement = SERVICES[0]?.id === 'accompagnement' ? SERVICES[0] : SERVICES[1];
   const audit = SERVICES.find((s) => s.id === 'audit-externe');
+  const kicker = readText(content, 'kicker') ?? t('home.statsKicker');
 
+  // Les valeurs restent des décomptes réels (`stats.items[].value` est en
+  // lecture seule) ; seuls les libellés viennent du Back-office.
   const stats = [
-    { value: accompagnement?.domains.length ?? 7, label: t('home.statsDomains') },
-    { value: audit?.domains.length ?? 3, label: t('home.statsAudit') },
-    { value: SECTORS.length, label: t('home.statsSectors') },
-    { value: INTERVENTIONS.length, label: t('home.statsInterventions') },
+    {
+      value: accompagnement?.domains.length ?? 7,
+      label: readItemText(content, 'domains', 'label') ?? t('home.statsDomains'),
+    },
+    {
+      value: audit?.domains.length ?? 3,
+      label: readItemText(content, 'audit', 'label') ?? t('home.statsAudit'),
+    },
+    {
+      value: SECTORS.length,
+      label: readItemText(content, 'sectors', 'label') ?? t('home.statsSectors'),
+    },
+    {
+      value: INTERVENTIONS.length,
+      label: readItemText(content, 'interventions', 'label') ?? t('home.statsInterventions'),
+    },
   ];
 
   return (
     <section className="bg-ink py-16 text-ivory md:py-20">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-turquoise-400">
-          {t('home.statsKicker')}
+          {kicker}
         </p>
         <dl className="mt-12 grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4">
           {stats.map((s) => (
