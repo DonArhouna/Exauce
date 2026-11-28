@@ -290,6 +290,10 @@ async def run_seed(
                 "is_system": page["is_system"],
                 "status": page["status"],
                 "banners_pending": page["banners_pending"],
+                # Etat de reference du seed : une page semee repart en
+                # revision 1, ce qui efface aussi la trace des essais
+                # d'edition sur une base de developpement.
+                "revision": 1,
             },
             entity="pages",
             stats=stats,

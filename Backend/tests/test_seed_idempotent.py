@@ -118,11 +118,14 @@ async def test_rerun_restores_modified_rows(session: AsyncSession) -> None:
     await run_seed(session, with_demo=True)
     page = (await session.execute(select(Page).where(Page.page_key == "services"))).scalar_one()
     page.nav_position = 99
+    page.revision = 9
     await session.flush()
 
     stats = await run_seed(session, with_demo=True)
     assert stats.updated.get("pages") == 1
     assert page.nav_position == 1
+    # Le seed est l'etat de reference : il efface aussi la revision d'un essai.
+    assert page.revision == 1
 
 
 async def test_production_run_inserts_no_publications(session: AsyncSession) -> None:

@@ -111,5 +111,8 @@ Vite Frontend `5173` + Vite Backoffice `5174` en mode `http`.
   relire → republier) et
   `test_edited_language_serves_its_last_published_version` (pas de bascule de
   langue).
+- Seed : une page semée repart en `revision=1` (le seed est l'état de
+  référence) ; `test_rerun_restores_modified_rows` vérifie que la réexécution
+  réaligne contenu, position et révision, sans aucun autre changement.
 - Frontend : `home-page.spec.tsx` couvre la lecture des sections, le repli sur
   réseau indisponible, le repli sur réponse HTTP en erreur et le titre SEO.
