@@ -104,14 +104,26 @@ def _pick(
     lang: str,
     default_lang: str,
 ) -> tuple[EntityTranslation | None, bool]:
-    """Traduction demandée (publiée) ou repli sur la langue par défaut."""
+    """Traduction demandée (publiée) ou repli publié sur la langue par défaut.
+
+    Le repli n'expose **que** du publié : un `draft` dans la langue par défaut
+    ne remplace jamais une traduction absente (fuite de contenu non publié).
+    Sans aucune traduction publiée, la fonction rend `(None, False)`.
+    """
     chosen = translations.get(lang)
     if chosen is not None and chosen.status == "published":
         return chosen, False
     fallback = translations.get(default_lang)
-    if fallback is not None:
+    if fallback is not None and fallback.status == "published":
         return fallback, True
-    return chosen, chosen is not None
+    return None, False
+
+
+def _published(
+    translations: dict[str, EntityTranslation],
+) -> dict[str, EntityTranslation]:
+    """Traductions publiées uniquement — le public ne voit jamais de `draft`."""
+    return {code: row for code, row in translations.items() if row.status == "published"}
 
 
 def _localized(translation: EntityTranslation | None, key: str, fallback: bool) -> dict[str, Any]:
@@ -556,7 +568,11 @@ async def page_detail(
         langs=("fr", "en"),
     )
     chosen_page, title_fallback = _pick(page_translations.get(page.id, {}), lang, default_lang)
-    page_langs = page_translations.get(page.id, {})
+    if chosen_page is None:
+        # Aucune traduction publiée (ni demandée, ni par défaut) : la page
+        # n'existe pas côté public, même si la ligne `pages` existe.
+        raise ApiError(404, "CONTENT_NOT_FOUND", "Page introuvable.")
+    page_langs = _published(page_translations.get(page.id, {}))
 
     sections = list(
         (
@@ -575,7 +591,11 @@ async def page_detail(
     )
     rendered_sections: list[dict[str, Any]] = []
     for section in sections:
-        by_lang = section_translations.get(section.id, {})
+        # Langue par langue : une section dont aucune traduction n'est publiée
+        # n'est pas rendue du tout.
+        by_lang = _published(section_translations.get(section.id, {}))
+        if not by_lang:
+            continue
         rendered_sections.append(
             {
                 "id": section.id,
@@ -638,7 +658,10 @@ async def partners_list(session: AsyncSession, *, lang: str, default_lang: str) 
     )
     items: list[dict[str, Any]] = []
     for partner in partners:
-        by_lang = translations.get(partner.id, {})
+        # Un partenaire sans aucune traduction publiée reste hors du public.
+        by_lang = _published(translations.get(partner.id, {}))
+        if not by_lang:
+            continue
         _, fallback = _pick(by_lang, lang, default_lang)
         items.append(
             {
