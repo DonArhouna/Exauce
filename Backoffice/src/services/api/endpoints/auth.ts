@@ -2,7 +2,7 @@ import { apiRequest } from '../client';
 import { setCsrfToken } from '../csrf';
 import type {
   AdminActivateRequest,
-  AdminLoginAuthenticated,
+  AdminActivateResponse,
   AdminLoginRequest,
   AdminLoginResponse,
   AdminMeResponse,
@@ -52,14 +52,12 @@ export async function adminPasswordReset(input: AdminPasswordResetRequest): Prom
   });
 }
 
-export async function adminActivate(input: AdminActivateRequest): Promise<AdminLoginAuthenticated> {
-  const response = await apiRequest<AdminLoginAuthenticated>('/admin/auth/activate', {
+export async function adminActivate(input: AdminActivateRequest): Promise<AdminActivateResponse> {
+  return apiRequest<AdminActivateResponse>('/admin/auth/activate', {
     method: 'POST',
     body: input,
     skipUnauthorizedHandler: true,
   });
-  setCsrfToken(response.csrf_token);
-  return response;
 }
 
 export async function adminPasswordChange(input: AdminPasswordChangeRequest): Promise<void> {

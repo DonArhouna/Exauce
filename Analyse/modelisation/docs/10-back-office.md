@@ -62,10 +62,12 @@ leads, gérer des utilisateurs, accéder aux documents clients (colonne
 >   (doc 01 L28 : existence à confirmer) ;
 > - **langue** : modules « langue-scopable » $\rightarrow$ deux permissions par
 >   action (`lang='fr'` et `lang='en'`) ; sinon `lang=NULL` (toutes langues) ;
-> - **MFA obligatoire** : `super_admin`, `admin`, `crm` (doc 09 §2.1) ;
->   enrôlement TOTP **à l'activation** (secret livré dans l'e-mail
->   d'invitation), état dédié `mfa_enrollment_required` au login tant que non
->   enrôlé (secret, QR, premier code, codes de secours).
+> - **MFA obligatoire** : `super_admin`, `admin`, `crm` (doc 09 §2.1).
+>   L'e-mail d'invitation ne porte **que le lien signé** : le mot de passe et
+>   le second facteur ne doivent pas arriver dans la même boîte. L'activation
+>   définit le mot de passe ; le premier login renvoie
+>   `mfa_enrollment_required` (secret, QR et codes de secours affichés une
+>   seule fois) et le premier code TOTP achève l'enrôlement.
 
 ## 3. Cartographie des écrans (plan)
 

@@ -58,16 +58,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const activate = useCallback(
-    async (input: AdminActivateRequest) => {
-      const response = await adminActivate(input);
-      setUser(response.user);
-      setStatus('authenticated');
-      setSessionExpired(false);
-      queryClient.clear();
-    },
-    [queryClient],
-  );
+  const activate = useCallback(async (input: AdminActivateRequest) => {
+    // Le serveur ne pose aucune session : le compte se connecte ensuite.
+    await adminActivate(input);
+  }, []);
 
   const logout = useCallback(async () => {
     try {

@@ -102,13 +102,16 @@ async def test_cli_invitation_mail_activation_reuse(client: TestClient, auth_env
     assert match, "l'e-mail ne porte pas de lien signé token=..."
     token = match.group(1)
     assert "/admin/activate?token=" in mail
+    # Le secret TOTP ne voyage jamais avec le lien d'activation.
+    assert "otpauth://" not in mail
+    assert "TOTP" not in mail
 
     ok = client.post(
         "/api/v1/admin/auth/activate", json={"token": token, "password": AUTH_PASSWORD}
     )
     assert ok.status_code == 200
-    assert ok.json()["status"] == "authenticated"
-    assert ok.json()["user"]["must_reset_password"] is False
+    assert ok.json()["status"] == "activated"
+    assert client.cookies.get("session_id") is None
 
     reused = client.post(
         "/api/v1/admin/auth/activate", json={"token": token, "password": AUTH_PASSWORD}

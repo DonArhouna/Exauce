@@ -271,52 +271,54 @@ async def test_logout_revokes_session(client: TestClient, auth_env) -> None:  # 
 # ------------------------------------------------------------ invitations ----
 
 
-async def test_activate_with_totp_enrolls_mandatory_role(client: TestClient, auth_env) -> None:  # noqa: ANN001
+async def test_activate_sets_password_without_secret_or_session(
+    client: TestClient, auth_env
+) -> None:  # noqa: ANN001
+    """Activation : mot de passe seul, aucun secret TOTP, aucune session."""
     session: AsyncSession = auth_env["session"]
     founder = await _user(session, FOUNDER)
     token = await create_invitation(session, founder)
     await session.commit()
     await session.refresh(founder)
-    assert founder.mfa_secret  # secret TOTP généré à la création de l'invitation
+    assert founder.mfa_secret is None, "aucun secret TOTP dans l'e-mail d'invitation"
 
     too_short = client.post(
         "/api/v1/admin/auth/activate", json={"token": token, "password": "court"}
     )
     assert too_short.status_code == 422
 
-    without_code = client.post(
+    ok = client.post(
         "/api/v1/admin/auth/activate", json={"token": token, "password": AUTH_PASSWORD}
     )
-    assert without_code.status_code == 422
-    assert _problem(without_code)["code"] == "VALIDATION_ERROR"
+    assert ok.status_code == 200
+    assert ok.json() == {"status": "activated", "email": FOUNDER}
+    assert client.cookies.get("session_id") is None
+    await session.refresh(founder)
+    assert founder.must_reset_password is False
+    assert founder.mfa_active is False
 
-    wrong_code = client.post(
-        "/api/v1/admin/auth/activate",
-        json={"token": token, "password": AUTH_PASSWORD, "totp_code": _WRONG_TOTP},
+    # Le premier login exige l'enrôlement, puis le premier code l'achève.
+    enrollment = client.post(
+        "/api/v1/admin/auth/login", json={"email": FOUNDER, "password": AUTH_PASSWORD}
     )
-    assert wrong_code.status_code == 422
-
-    ok = client.post(
-        "/api/v1/admin/auth/activate",
+    assert enrollment.status_code == 200
+    body = enrollment.json()
+    assert body["status"] == "mfa_enrollment_required"
+    secret = body["mfa_enrollment"]["totp_secret"]
+    enrolled = client.post(
+        "/api/v1/admin/auth/login",
         json={
-            "token": token,
+            "email": FOUNDER,
             "password": AUTH_PASSWORD,
-            "totp_code": pyotp.TOTP(founder.mfa_secret).now(),
+            "totp_code": pyotp.TOTP(secret).now(),
         },
     )
-    assert ok.status_code == 200
-    assert ok.json()["status"] == "authenticated"
-    assert ok.json()["user"]["mfa_enabled"] is True
-    assert ok.json()["user"]["must_reset_password"] is False
-    assert client.cookies.get("session_id") is not None
+    assert enrolled.status_code == 200
+    assert enrolled.json()["status"] == "authenticated"
 
     reused = client.post(
         "/api/v1/admin/auth/activate",
-        json={
-            "token": token,
-            "password": "UnAutreMdp-14carac",
-            "totp_code": pyotp.TOTP(founder.mfa_secret).now(),
-        },
+        json={"token": token, "password": "UnAutreMdp-14carac"},
     )
     assert reused.status_code == 410
     assert _problem(reused)["code"] == "TOKEN_EXPIRED"
@@ -332,7 +334,8 @@ async def test_activate_optional_role_needs_no_totp(client: TestClient, auth_env
         "/api/v1/admin/auth/activate", json={"token": token, "password": AUTH_PASSWORD}
     )
     assert ok.status_code == 200
-    assert ok.json()["user"]["mfa_enabled"] is False
+    assert ok.json()["status"] == "activated"
+    assert client.cookies.get("session_id") is None
 
     # Le compte peut ensuite se connecter sans code (rôle optionnel).
     client.cookies.clear()

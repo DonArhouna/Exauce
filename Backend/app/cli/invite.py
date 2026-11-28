@@ -43,8 +43,8 @@ async def _invite(session, email: str, *, reset: bool) -> bool:  # noqa: ANN001
     label = "reinitialisation (1 h)" if reset else "activation (7 jours)"
     print(f"invitation {purpose} emise pour {user.email} ({label})")
     print(f"jeton : {token}")
-    if purpose == "activate" and user.mfa_secret:
-        print("  -> secret TOTP inclus dans l'e-mail (MFA obligatoire pour ce role)")
+    if purpose == "activate" and user.mfa_active:
+        print("  -> enrolement MFA deja actif (le login demandera le code)")
     return True
 
 

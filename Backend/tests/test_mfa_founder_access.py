@@ -1,17 +1,17 @@
 """Premier accès du fondateur et enrôlement MFA — EF-401/EF-501 (doc 09 §2.1).
 
-Chaîne vérifiée de bout en bout, sans route d'enrôlement dédiée (le contrat a
-été réconcilié le 2026-11-28) :
+Chaîne vérifiée de bout en bout, sans route d'enrôlement dédiée et **sans
+secret TOTP dans l'e-mail** (décision du 2026-11-28) :
 
-1. invitation signée (secret TOTP délivré dans l'e-mail — `doc 10 §2`) ;
-2. activation : mot de passe + premier code TOTP, session ouverte et dix codes
-   de secours affichés une seule fois ;
-3. connexion suivante : mot de passe → `mfa_required` → code TOTP ;
-4. secours : code de secours à 8 chiffres accepté quand l'application
-   d'authentification est inaccessible ;
-5. compte à rôle obligatoire sans TOTP : le login renvoie
-   `mfa_enrollment_required` avec le secret, le QR et les codes de secours, et
-   le même appel rejoué avec le premier code achève l'enrôlement.
+1. invitation signée : le corps de l'e-mail ne porte que le lien, aucun secret
+   et aucune URI `otpauth` (mot de passe et second facteur ne partagent jamais
+   la même boîte) ;
+2. activation : mot de passe seul, session ouverte, MFA encore inactif ;
+3. premier login : `mfa_enrollment_required` avec le secret, le QR et les dix
+   codes de secours, affichés une seule fois ;
+4. le même login rejoué avec le premier code achève l'enrôlement ;
+5. connexions suivantes : mot de passe → `mfa_required` → code TOTP ;
+6. secours : un code de secours à 8 chiffres est accepté.
 
 Sans PostgreSQL, `auth_env` saute (skip) comme le reste de l'intégration.
 """
@@ -25,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auth import User
+from app.services import invitations as invitations_service
 from app.services.invitations import create_invitation
 
 AUTH = f"{API_PREFIX}/admin/auth"
@@ -41,41 +42,75 @@ async def _user(session: AsyncSession, email: str) -> User:
     return (await session.execute(select(User).where(User.email == email))).scalar_one()
 
 
-async def test_founder_first_access(client: TestClient, auth_env) -> None:  # noqa: ANN001
-    """Invitation → mot de passe + TOTP → codes de secours → connexion."""
+async def test_founder_first_access(client: TestClient, auth_env, monkeypatch) -> None:  # noqa: ANN001
+    """Invitation sans secret → activation → enrôlement au login → connexion."""
     session: AsyncSession = auth_env["session"]
     founder = await _user(session, "auth-founder@exauceac.com")
     assert founder.password_hash is None, (
         "le fondateur est invité, jamais créé avec un mot de passe"
     )
+    assert founder.mfa_secret is None, "aucun secret ne doit exister avant le premier login"
 
+    mails: list[dict[str, str]] = []
+
+    async def fake_send_mail(*, to: str, subject: str, body: str) -> bool:
+        mails.append({"to": to, "subject": subject, "body": body})
+        return True
+
+    monkeypatch.setattr(invitations_service, "send_mail", fake_send_mail)
     token = await create_invitation(session, founder)
     await session.commit()
-    secret = founder.mfa_secret
-    assert secret, "l'invitation d'un rôle à MFA obligatoire porte un secret TOTP"
 
-    # 1. Le mot de passe seul ne suffit pas : le premier code est exigé.
-    without_code = client.post(f"{AUTH}/activate", json={"token": token, "password": AUTH_PASSWORD})
-    assert without_code.status_code == 422, without_code.text
-    assert client.cookies.get("session_id") is None
+    # 1. L'e-mail d'invitation ne contient aucun secret TOTP.
+    assert len(mails) == 1
+    mail = mails[0]
+    assert mail["to"] == founder.email
+    assert token in mail["body"]
+    assert "/admin/activate?token=" in mail["body"]
+    assert "otpauth://" not in mail["body"]
+    assert "qr_svg" not in mail["body"]
+    assert founder.mfa_secret is None, "l'invitation ne génère plus de secret TOTP"
 
-    # 2. Activation complète : session + codes de secours affichés une fois.
-    activated = client.post(
-        f"{AUTH}/activate",
-        json={"token": token, "password": AUTH_PASSWORD, "totp_code": pyotp.TOTP(secret).now()},
-    )
+    # 2. Activation : le mot de passe seul suffit, sans code TOTP ni session.
+    activated = client.post(f"{AUTH}/activate", json={"token": token, "password": AUTH_PASSWORD})
     assert activated.status_code == 200, activated.text
-    body = activated.json()
-    assert body["status"] == "authenticated"
-    assert body["user"]["mfa_enabled"] is True
-    assert body["user"]["must_reset_password"] is False
-    assert body["csrf_token"] == client.cookies.get("csrf_token")
-    recovery_codes = body["recovery_codes"]
+    assert activated.json() == {"status": "activated", "email": founder.email}
+    assert client.cookies.get("session_id") is None
+    await session.refresh(founder)
+    assert founder.must_reset_password is False
+    assert founder.mfa_active is False
+
+    # 3. Premier login : enrôlement forcé, affiché une seule fois.
+    first = client.post(f"{AUTH}/login", json={"email": founder.email, "password": AUTH_PASSWORD})
+    assert first.status_code == 200, first.text
+    enrollment = first.json()
+    assert enrollment["status"] == "mfa_enrollment_required"
+    secret = enrollment["mfa_enrollment"]["totp_secret"]
+    assert secret
+    assert enrollment["mfa_enrollment"]["otpauth_uri"].startswith("otpauth://totp/")
+    assert "<svg" in enrollment["mfa_enrollment"]["qr_svg"]
+    recovery_codes = enrollment["mfa_enrollment"]["backup_codes"]
     assert len(recovery_codes) == 10
     assert len(set(recovery_codes)) == 10
-    _logout(client)
+    assert client.cookies.get("session_id") is None
 
-    # 3. Connexion suivante : mot de passe, puis TOTP.
+    # 4. Le premier code TOTP achève l'enrôlement et ouvre la session.
+    confirmed = client.post(
+        f"{AUTH}/login",
+        json={
+            "email": founder.email,
+            "password": AUTH_PASSWORD,
+            "totp_code": pyotp.TOTP(secret).now(),
+        },
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["status"] == "authenticated"
+    assert confirmed.json()["user"]["mfa_enabled"] is True
+    _logout(client)
+    await session.refresh(founder)
+    assert founder.mfa_active is True
+
+    # 5. Connexion suivante : mot de passe, puis TOTP.
     password_only = client.post(
         f"{AUTH}/login", json={"email": founder.email, "password": AUTH_PASSWORD}
     )
@@ -95,7 +130,7 @@ async def test_founder_first_access(client: TestClient, auth_env) -> None:  # no
     assert with_code.json()["status"] == "authenticated"
     _logout(client)
 
-    # 4. Code de secours : accepté sans application d'authentification.
+    # 6. Code de secours : accepté sans application d'authentification.
     with_backup = client.post(
         f"{AUTH}/login",
         json={

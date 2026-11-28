@@ -19,10 +19,8 @@ from app.core.security import (
     INVITATION_TTL_DAYS,
     RESET_TTL_MINUTES,
     hash_token,
-    new_totp_secret,
     sign_invitation,
     sign_reset,
-    totp_provisioning_uri,
     unsign_invitation,
     unsign_reset,
 )
@@ -62,20 +60,19 @@ async def create_invitation(
 ) -> str:
     """Émet un jeton unique (TTL 7 j) et l'e-mail qui le porte.
 
-    Pour un rôle à MFA obligatoire, un secret TOTP est généré ici et son URI
-    `otpauth://` est délivrée dans le même e-mail (enrôlement hors bande,
-    contrat `AdminActivateRequest.totp_code`). Retourne le jeton en clair
-    (l'e-mail n'est qu'un transport : les tests et le CLI l'utilisent).
+    L'e-mail ne contient **que le lien signé** (et son jeton de secours) : ni
+    mot de passe, ni secret TOTP. Le second facteur n'est jamais livré dans la
+    boîte qui reçoit le lien d'activation, sinon les deux facteurs partagent le
+    même canal et le MFA ne protège plus. Le secret est créé et affiché au
+    premier login (`mfa_enrollment_required`), puis confirmé par un premier
+    code.
+
+    Retourne le jeton en clair (l'e-mail n'est qu'un transport : les tests et
+    le CLI l'utilisent).
     """
     token = sign_invitation(user.id) if purpose == "activate" else sign_reset(user.id)
     ttl_days = INVITATION_TTL_DAYS if purpose == "activate" else 0
     ttl_minutes = 0 if purpose == "activate" else RESET_TTL_MINUTES
-    roles = await user_role_codes(session, user.id)
-    provisioning: str | None = None
-    if purpose == "activate" and await has_mandatory_mfa(session, user.id, roles):
-        user.mfa_secret = new_totp_secret()
-        user.mfa_active = False
-        provisioning = totp_provisioning_uri(user.mfa_secret, user.email)
 
     invitation = Invitation(
         user_id=user.id,
@@ -93,15 +90,10 @@ async def create_invitation(
             "Bonjour,\n\n"
             "Une invitation a été créée pour votre compte back-office EXAUCE.\n\n"
             f"Activation (valable {INVITATION_TTL_DAYS} jours, usage unique) :\n{link}\n\n"
-            f"Jeton (si le lien est inaccessible) : {token}\n"
+            f"Jeton (si le lien est inaccessible) : {token}\n\n"
+            "Après avoir défini votre mot de passe, votre premier login affichera "
+            "l'enrôlement du second facteur (secret et QR une seule fois).\n"
         )
-        if provisioning:
-            body += (
-                "\nCe rôle exige le MFA TOTP. Scannez cette URI hors bande (ou "
-                "saisissez-la dans votre application d'authentification) :\n"
-                f"{provisioning}\n\n"
-                "Un code TOTP sera demandé à l'activation.\n"
-            )
         body += "\nL'équipe EXAUCE"
         subject = "Invitation d'activation — back-office EXAUCE"
     else:

@@ -67,7 +67,7 @@ class TokenPasswordRequest(BaseModel):
 
 
 class AdminActivateRequest(TokenPasswordRequest):
-    totp_code: str | None = Field(default=None, min_length=6, max_length=8)
+    """Activation : mot de passe uniquement (aucun secret TOTP par e-mail)."""
 
 
 class AdminPasswordChangeRequest(BaseModel):
@@ -395,11 +395,15 @@ async def password_change(
 @router.post("/activate")
 async def activate(
     payload: AdminActivateRequest,
-    request: Request,
-    response: Response,
     db: Annotated[AsyncSession, Depends(get_session)],
-) -> dict[str, Any]:
-    """Activation par invitation (Q-105) : mot de passe + enrôlement TOTP obligatoire."""
+) -> dict[str, str]:
+    """Activation par invitation (Q-105) : définit le mot de passe seulement.
+
+    Le secret TOTP ne transite jamais par l'e-mail d'invitation : pour un rôle
+    à MFA obligatoire, le login suivant renvoie `mfa_enrollment_required` avec
+    le secret, le QR et les codes de secours, et le même appel rejoué avec le
+    premier code achève l'enrôlement.
+    """
     found = await find_usable_invitation(db, payload.token, purpose="activate")
     if found is None:
         raise ApiError(410, "TOKEN_EXPIRED", "Invitation expirée, déjà utilisée ou invalide.")
@@ -407,38 +411,16 @@ async def activate(
     if not password_is_strong(payload.password):
         raise ApiError(422, "VALIDATION_ERROR", "Mot de passe : 14 caractères minimum.")
 
-    enrolled_here = False
-    if user.mfa_secret:
-        # Rôle à MFA obligatoire : le secret provient de l'e-mail d'invitation.
-        if not verify_totp(user.mfa_secret, payload.totp_code):
-            raise ApiError(
-                422,
-                "VALIDATION_ERROR",
-                "Code TOTP requis pour ce rôle : saisissez celui de l'application "
-                "d'authentification enregistrée avec le secret de l'invitation.",
-            )
-        user.mfa_active = True
-        enrolled_here = True
-
     user.password_hash = hash_password(payload.password)
     user.must_reset_password = False
     user.is_active = True
     invitation.consumed_at = datetime.now(UTC)
     await db.commit()
 
-    role_codes, permissions = await load_rbac(db, user.id)
-    _issue_session(response, request, user)
-    await _persist_session(db, request, user)
-    body: dict[str, Any] = {
-        "status": "authenticated",
-        "user": session_user_payload(user, role_codes, permissions),
-        "csrf_token": request.state.csrf_token,
-    }
-    if enrolled_here:
-        # Première activation d'un rôle à MFA obligatoire : les codes de secours
-        # sont dérivés du secret et ne sont affichés qu'ici (jamais relisibles).
-        body["recovery_codes"] = backup_codes(user.mfa_secret or "")
-    return body
+    # Aucune session ici : sans second facteur, une session ouverte à
+    # l'activation contournerait le MFA obligatoire. Le compte se connecte
+    # ensuite ; le login renvoie l'enrôlement si le rôle l'exige.
+    return {"status": "activated", "email": user.email}
 
 
 @router.post("/mfa/recovery-codes")

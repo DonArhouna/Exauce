@@ -263,10 +263,11 @@ function activate(request: MockRequest): MockResponse {
   if (!account) return problem(410, 'TOKEN_EXPIRED', 'Invitation déjà utilisée');
   account.password = payload.password;
   account.user.must_reset_password = false;
-  const session = startSession(account.user.id);
+  // Aucune session : l'activation ne fait que définir le mot de passe, le
+  // login suit (et déclenche l'enrôlement MFA si le rôle l'exige).
   return {
     status: 200,
-    body: { status: 'authenticated', user: account.user, csrf_token: session.csrf },
+    body: { status: 'activated', email: account.user.email },
   };
 }
 

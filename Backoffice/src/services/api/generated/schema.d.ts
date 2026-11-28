@@ -387,6 +387,10 @@ export interface paths {
          *     après mot de passe correct : `200` avec `status=mfa_required`
          *     (aucun cookie de session). Le client réessaie avec le même payload
          *     plus `totp_code`.
+         *     Un rôle à MFA obligatoire sans second facteur enrôlé reçoit `200`
+         *     `status=mfa_enrollment_required` avec le secret, le QR et les codes de
+         *     secours (aucun cookie) ; le même login rejoué avec le premier
+         *     `totp_code` achève l'enrôlement et ouvre la session.
          *     Succès : `200` `status=authenticated`, cookies `session_id` (HttpOnly)
          *     et `csrf_token` (lisible), corps `{ user, csrf_token }`.
          *     Identifiants invalides : `401` `UNAUTHENTICATED` (message identique,
@@ -514,10 +518,12 @@ export interface paths {
          * Activation par invitation (fondateur Q-105 et utilisateurs invités)
          * @description Compte créé avec `password_hash=NULL` et `must_reset_password=true`.
          *     Le lien signé (TTL 7 jours, usage unique) permet de définir le mot
-         *     de passe (min. 14). Succès : session + cookies CSRF comme au login.
-         *     Pour un rôle à MFA obligatoire, le secret TOTP est celui de l'e-mail
-         *     d'invitation : `totp_code` est alors requis (422 sinon) et la réponse
-         *     porte les dix `recovery_codes`, affichés une seule fois.
+         *     de passe (min. 14). **Aucune session n'est ouverte** : le compte se
+         *     connecte ensuite. Aucun secret TOTP ne transite par l'e-mail (les deux
+         *     facteurs resteraient dans la même boîte !) ; pour un rôle à MFA
+         *     obligatoire, le login suivant renvoie `mfa_enrollment_required`
+         *     (secret, QR et codes de secours affichés une seule fois) et le premier
+         *     code TOTP achève l'enrôlement.
          */
         post: operations["adminActivateAccount"];
         delete?: never;
@@ -2656,11 +2662,6 @@ export interface components {
             user: components["schemas"]["AdminSessionUser"];
             /** @description Même valeur que le cookie `csrf_token` (non-HttpOnly). */
             csrf_token: string;
-            /**
-             * @description Uniquement à l'activation d'un compte à MFA obligatoire : les dix
-             *     codes de secours, affichés une seule fois (jamais relisibles).
-             */
-            recovery_codes?: string[];
         };
         AdminLoginMfaRequired: {
             /** @enum {string} */
@@ -2687,10 +2688,11 @@ export interface components {
             mfa_enrollment: components["schemas"]["AdminMfaEnrollment"];
         };
         /**
-         * @description Secret d'enrôlement TOTP, affiché une seule fois. `qr_svg` est le même
-         *     `otpauth` rendu en SVG inline par le serveur ; `backup_codes` sont les
-         *     dix codes de secours (8 chiffres, usage unique non marqué en base —
-         *     limitation tracée).
+         * @description Secret d'enrôlement TOTP, créé au premier login (jamais envoyé par
+         *     e-mail) et affiché une seule fois. `qr_svg` est le même `otpauth` rendu
+         *     en SVG inline par le serveur ; `backup_codes` sont les dix codes de
+         *     secours (8 chiffres, usage unique non marqué en base — limitation
+         *     tracée).
          */
         AdminMfaEnrollment: {
             /** @description Secret TOTP base32, renvoyé une seule fois. */
@@ -2748,8 +2750,12 @@ export interface components {
             token: string;
             /** Format: password */
             password: string;
-            /** @description Optionnel. Enrôlement TOTP si le rôle l'exige et qu'un secret a été scanné hors bande. */
-            totp_code?: string;
+        };
+        AdminActivateResponse: {
+            /** @enum {string} */
+            status: "activated";
+            /** Format: email */
+            email: string;
         };
         LeadSummary: {
             /** Format: uuid */
@@ -3618,13 +3624,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Compte activé, session créée */
+            /** @description Compte activé, sans session (le login suit) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminLoginAuthenticated"];
+                    "application/json": components["schemas"]["AdminActivateResponse"];
                 };
             };
             /** @description Invitation expirée, déjà utilisée ou invalide (`TOKEN_EXPIRED`) */

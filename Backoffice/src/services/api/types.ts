@@ -12,6 +12,7 @@ export type AdminLoginAuthenticated = Schemas['AdminLoginAuthenticated'];
 export type AdminLoginMfaRequired = Schemas['AdminLoginMfaRequired'];
 export type AdminMeResponse = Schemas['AdminMeResponse'];
 export type AdminActivateRequest = Schemas['AdminActivateRequest'];
+export type AdminActivateResponse = Schemas['AdminActivateResponse'];
 export type AdminPasswordForgotRequest = Schemas['AdminPasswordForgotRequest'];
 export type AdminPasswordResetRequest = Schemas['AdminPasswordResetRequest'];
 export type AdminPasswordChangeRequest = Schemas['AdminPasswordChangeRequest'];

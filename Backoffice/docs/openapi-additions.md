@@ -26,9 +26,10 @@ MFA obligatoire (`super_admin`, `admin`, `crm`) sans TOTP enrôlé n'était pas
 représentable.
 
 > **Réconcilié avec le code le 2026-11-28** : l'enrôlement n'a pas de route
-> dédiée. Le secret est délivré dans l'e-mail d'invitation et validé par
-> `POST /admin/auth/activate` (doc 10 §2) ; pour un compte déjà actif, le login
-> le renvoie dans `mfa_enrollment` et le même appel rejoué avec `totp_code`
+> dédiée et **aucun secret TOTP ne passe par l'e-mail** (mot de passe et second
+> facteur ne doivent pas partager la même boîte). L'invitation ne porte que le
+> lien signé ; `POST /admin/auth/activate` définit le mot de passe ; le premier
+> login renvoie `mfa_enrollment` et le même appel rejoué avec `totp_code`
 > achève l'enrôlement. `POST /admin/auth/mfa/enroll` et
 > `/admin/auth/mfa/enroll/confirm` ont donc été **retirés** du contrat, et
 > `AdminMfaEnrollmentConfirmed` avec eux.
@@ -39,8 +40,9 @@ représentable.
   dans le même login.
 - `AdminMfaEnrollment` : `totp_secret` (base32), `otpauth_uri`, `qr_svg` et
   les dix `backup_codes`, **affichés une seule fois**.
-- `AdminLoginAuthenticated.recovery_codes` : à l'activation d'un compte à MFA
-  obligatoire, les dix codes de secours accompagnent la session.
+- Les dix `backup_codes` sont livrés dans `AdminMfaEnrollment`, au premier
+  login, et ne sont plus jamais relisibles (`POST
+  /admin/auth/mfa/recovery-codes` les régénère).
 - `AdminLoginRequest.totp_code` accepte 6 chiffres (TOTP) ou 8 (code de
   secours) et sert aussi à achever l'enrôlement ; `recovery_code` reste
   l'alias documenté côté client.

@@ -489,6 +489,10 @@ paths:
         après mot de passe correct : `200` avec `status=mfa_required`
         (aucun cookie de session). Le client réessaie avec le même payload
         plus `totp_code`.
+        Un rôle à MFA obligatoire sans second facteur enrôlé reçoit `200`
+        `status=mfa_enrollment_required` avec le secret, le QR et les codes de
+        secours (aucun cookie) ; le même login rejoué avec le premier
+        `totp_code` achève l'enrôlement et ouvre la session.
         Succès : `200` `status=authenticated`, cookies `session_id` (HttpOnly)
         et `csrf_token` (lisible), corps `{ user, csrf_token }`.
         Identifiants invalides : `401` `UNAUTHENTICATED` (message identique,
@@ -631,10 +635,12 @@ paths:
       description: |
         Compte créé avec `password_hash=NULL` et `must_reset_password=true`.
         Le lien signé (TTL 7 jours, usage unique) permet de définir le mot
-        de passe (min. 14). Succès : session + cookies CSRF comme au login.
-        Pour un rôle à MFA obligatoire, le secret TOTP est celui de l'e-mail
-        d'invitation : `totp_code` est alors requis (422 sinon) et la réponse
-        porte les dix `recovery_codes`, affichés une seule fois.
+        de passe (min. 14). **Aucune session n'est ouverte** : le compte se
+        connecte ensuite. Aucun secret TOTP ne transite par l'e-mail (les deux
+        facteurs resteraient dans la même boîte !) ; pour un rôle à MFA
+        obligatoire, le login suivant renvoie `mfa_enrollment_required`
+        (secret, QR et codes de secours affichés une seule fois) et le premier
+        code TOTP achève l'enrôlement.
       requestBody:
         required: true
         content:
@@ -642,10 +648,10 @@ paths:
             schema: {$ref: '#/components/schemas/AdminActivateRequest'}
       responses:
         '200':
-          description: Compte activé, session créée
+          description: Compte activé, sans session (le login suit)
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/AdminLoginAuthenticated'}
+              schema: {$ref: '#/components/schemas/AdminActivateResponse'}
         '410':
           description: Invitation expirée, déjà utilisée ou invalide (`TOKEN_EXPIRED`)
           content:
@@ -654,11 +660,10 @@ paths:
         '422': {$ref: '#/components/responses/Eproblem'}
 
   # ── Authentification : codes de secours et réinitialisation ──
-  # L'enrôlement TOTP n'a pas de route dédiée : le secret est délivré dans
-  # l'e-mail d'invitation (doc 10 §2) et le premier code est validé par
-  # `POST /admin/auth/activate` ; pour un compte déjà actif sans MFA, le login
-  # renvoie `status=mfa_enrollment_required` avec le secret et attend le
-  # premier code dans `totp_code`.
+  # L'enrôlement TOTP n'a pas de route dédiée et aucun secret ne passe par
+  # l'e-mail (doc 10 §2) : le premier login d'un compte à MFA obligatoire
+  # renvoie `status=mfa_enrollment_required` avec le secret, le QR et les
+  # codes de secours, puis attend le premier code dans `totp_code`.
 
   /admin/auth/mfa/recovery-codes:
     post:
@@ -3617,14 +3622,6 @@ components:
         csrf_token:
           type: string
           description: Même valeur que le cookie `csrf_token` (non-HttpOnly).
-        recovery_codes:
-          type: array
-          minItems: 10
-          maxItems: 10
-          items: {type: string}
-          description: |
-            Uniquement à l'activation d'un compte à MFA obligatoire : les dix
-            codes de secours, affichés une seule fois (jamais relisibles).
 
     AdminLoginMfaRequired:
       type: object
@@ -3661,10 +3658,11 @@ components:
       type: object
       required: [totp_secret, otpauth_uri, qr_svg, backup_codes]
       description: |
-        Secret d'enrôlement TOTP, affiché une seule fois. `qr_svg` est le même
-        `otpauth` rendu en SVG inline par le serveur ; `backup_codes` sont les
-        dix codes de secours (8 chiffres, usage unique non marqué en base —
-        limitation tracée).
+        Secret d'enrôlement TOTP, créé au premier login (jamais envoyé par
+        e-mail) et affiché une seule fois. `qr_svg` est le même `otpauth` rendu
+        en SVG inline par le serveur ; `backup_codes` sont les dix codes de
+        secours (8 chiffres, usage unique non marqué en base — limitation
+        tracée).
       properties:
         totp_secret:
           type: string
@@ -3744,9 +3742,13 @@ components:
       properties:
         token: {type: string}
         password: {type: string, format: password, minLength: 14}
-        totp_code:
-          type: string
-          description: Optionnel. Enrôlement TOTP si le rôle l'exige et qu'un secret a été scanné hors bande.
+
+    AdminActivateResponse:
+      type: object
+      required: [status, email]
+      properties:
+        status: {type: string, enum: [activated]}
+        email: {type: string, format: email}
 
     LeadSummary:
       type: object

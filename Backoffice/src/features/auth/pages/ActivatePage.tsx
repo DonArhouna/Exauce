@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/useToast';
 import { messageForAuthError } from '@/lib/api-messages';
-import { DASHBOARD_PATH } from '@/lib/navigation';
 import { useAuth } from '@/services/auth/useAuth';
 import { AuthShell } from '../components/AuthShell';
 import { PasswordInput } from '../components/PasswordInput';
@@ -54,7 +53,9 @@ export default function ActivatePage() {
     try {
       await activate({ token, password: values.password });
       push({ title: t('auth.activateSuccess'), tone: 'success' });
-      navigate(DASHBOARD_PATH, { replace: true });
+      // Aucune session n'est ouverte : on revient au login, qui déclenche
+      // l'enrôlement MFA si le rôle l'exige.
+      navigate('/connexion', { replace: true });
     } catch (caught) {
       setError(messageForAuthError(caught, t, 'auth.activateError'));
     }
