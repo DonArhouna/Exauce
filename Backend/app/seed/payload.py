@@ -428,17 +428,26 @@ def _set_path(data: dict[str, Any], path: str, value: Any) -> None:
                 container[position] = sub
             current = sub
         else:
-            if not isinstance(container, dict):
-                container = {}
+            # Cle symbolique (`items[onecca]`, `rows[focus]`) : le schema
+            # traduit une **liste d'objets** ; l'identifiant stable devient
+            # le champ `key` de l'element, conserve par l'editeur.
+            if not isinstance(container, list):
+                container = []
                 current[name] = container
+            entry = next(
+                (item for item in container if isinstance(item, dict) and item.get("key") == key),
+                None,
+            )
+            if entry is None:
+                entry = {"key": key}
+                container.append(entry)
             if last:
-                container[key] = value
+                if isinstance(value, dict):
+                    entry.update(value)
+                else:
+                    entry["value"] = value
                 continue
-            sub = container.get(key)
-            if not isinstance(sub, dict):
-                sub = {}
-                container[key] = sub
-            current = sub
+            current = entry
 
 
 def _translation(slug: str | None, status: str) -> dict[str, Any]:

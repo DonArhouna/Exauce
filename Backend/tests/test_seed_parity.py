@@ -479,6 +479,59 @@ async def test_db_translations_match_payload(seeded: AsyncSession) -> None:
         assert row.is_translatable == setting["is_translatable"]
 
 
+async def test_db_section_list_fields_are_lists(seeded: AsyncSession) -> None:
+    """Tout champ de section declare `array` est stocke en liste d'objets.
+
+    Le seed stockait `items` comme objet indexe par cle (`items.onecca.text`) :
+    l'editeur affichait « 0/1 ». Ce garde-fou echoue si un champ a liste
+    revient au format objet, en brouillon comme en version publiee.
+    """
+    schemas = {
+        section_type.code: section_type.translation_schema.get("properties", {})
+        for section_type in (await seeded.execute(select(SectionType))).scalars()
+    }
+    rows = (
+        await seeded.execute(
+            select(
+                PageSection.section_type,
+                EntityTranslation.data,
+                EntityTranslation.published_data,
+            )
+            .join(
+                EntityTranslation,
+                EntityTranslation.entity_id == PageSection.id,
+            )
+            .where(EntityTranslation.entity_type == "page_section")
+        )
+    ).all()
+    assert rows
+
+    checked = 0
+    for section_type, data, published in rows:
+        list_keys = [
+            key for key, prop in schemas[section_type].items() if prop.get("type") == "array"
+        ]
+        for payload in (data, published):
+            if not payload:
+                continue
+            for key in list_keys:
+                if key not in payload:
+                    continue
+                value = payload[key]
+                assert isinstance(value, list), (
+                    f"{section_type}.{key} stocke en {type(value).__name__} au lieu d'une liste"
+                )
+                # Les listes issues de cles symboliques (`items[onecca]`,
+                # `rows[focus]`) portent l'identifiant stable dans `key`.
+                if section_type in {"trust_bar", "stats", "interventions_compare"}:
+                    assert all(isinstance(item, dict) and "key" in item for item in value), (
+                        f"{section_type}.{key} : element sans champ 'key'"
+                    )
+                checked += 1
+
+    assert checked > 0, "aucun champ a liste verifie : seed ou schema inattendu"
+
+
 async def test_db_founder_and_roles(seeded: AsyncSession) -> None:
     """Compte fondateur sans mot de passe + roles semes (doc 06 §6.2, Q-105)."""
     assert await _count(seeded, Role) == 6

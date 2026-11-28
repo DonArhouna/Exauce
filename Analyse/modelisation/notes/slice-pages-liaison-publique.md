@@ -92,10 +92,12 @@ Vite Frontend `5173` + Vite Backoffice `5174` en mode `http`.
    locales.
 4. **Nav.** Aucune page ne lit `nav_label` depuis l'API ; la couverture
    publique de `Backoffice/docs/editorial-gaps.md` (0/82) reste à réactualiser.
-5. **Forme des listes.** Le seed stocke `items` comme **objet**
-   (`items.onecca.text`) alors que l'éditeur Backoffice attend une **liste**
-   (`trust_bar`, `stats` affichent « 0/1 »). Le rendu public, lui, lit les deux
-   formes ; la divergence reste à trancher côté seed ou côté formulaire.
+5. **Forme des listes — résolue le 2026-11-28.** Le seed produit des **listes
+   d'objets** (`items: [{key: onecca, text: …}]`), conformes au schéma du
+   catalogue ; la migration `section_list_items` a converti les lignes
+   existantes (brouillon et version publiée séparément). Le lecteur public
+   accepte encore l'ancienne forme objet pour une réponse non migrée. Garde-fou :
+   `test_db_section_list_fields_are_lists` (tout champ `array` du schéma).
 6. **Badge de provenance.** Le badge « Contenu éditorial depuis l'API ·
    révision N · statut » est conservé pour ne pas modifier le rendu visible ; à
    retirer avant mise en production.

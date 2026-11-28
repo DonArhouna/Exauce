@@ -45,8 +45,10 @@ export function readText(section: SectionContent | undefined, key: string): stri
 }
 
 /**
- * Texte d'un élément de liste tel qu'il est semé : `items[key][field]`
- * (ex. `trust_bar.items.onecca.text`, `stats.items.domains.label`).
+ * Texte d'un élément de liste tel qu'il est semé : une **liste d'objets**
+ * portant un champ `key` (ex. `[{key: 'onecca', text: '...'}]`). L'ancienne
+ * forme objet (`items.onecca.text`) reste lue pour les réponses qui n'ont pas
+ * encore été migrées.
  */
 export function readItemText(
   section: SectionContent | undefined,
@@ -55,7 +57,16 @@ export function readItemText(
 ): string | undefined {
   const items = section?.items;
   if (!items || typeof items !== 'object') return undefined;
-  const entry = (items as Record<string, unknown>)[item];
+
+  const entry = Array.isArray(items)
+    ? items.find(
+        (candidate) =>
+          candidate !== null &&
+          typeof candidate === 'object' &&
+          (candidate as Record<string, unknown>).key === item,
+      )
+    : (items as Record<string, unknown>)[item];
+
   if (!entry || typeof entry !== 'object') return undefined;
   const value = (entry as Record<string, unknown>)[field];
   if (typeof value !== 'string') return undefined;

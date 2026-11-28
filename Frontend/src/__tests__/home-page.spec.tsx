@@ -112,11 +112,16 @@ describe('Page d’accueil - lecture API avec repli sur les locales', () => {
         },
         {
           section_type: 'trust_bar',
-          data: { fr: { items: { onecca: { text: 'Texte ONECCA API' } } } },
+          data: { fr: { items: [{ key: 'onecca', text: 'Texte ONECCA API' }] } },
         },
         {
           section_type: 'stats',
-          data: { fr: { kicker: 'Chiffres API', items: { domains: { label: 'Domaines API' } } } },
+          data: {
+            fr: {
+              kicker: 'Chiffres API',
+              items: [{ key: 'domains', label: 'Domaines API' }],
+            },
+          },
         },
         {
           section_type: 'cta',
