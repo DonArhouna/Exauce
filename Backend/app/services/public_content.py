@@ -104,17 +104,19 @@ def _pick(
     lang: str,
     default_lang: str,
 ) -> tuple[EntityTranslation | None, bool]:
-    """Traduction demandée (publiée) ou repli publié sur la langue par défaut.
+    """Traduction demandée si elle a **déjà été publiée**, sinon repli.
 
-    Le repli n'expose **que** du publié : un `draft` dans la langue par défaut
-    ne remplace jamais une traduction absente (fuite de contenu non publié).
-    Sans aucune traduction publiée, la fonction rend `(None, False)`.
+    La publication fige `published_data` : une édition ultérieure passe la
+    traduction en brouillon mais le public continue de servir la dernière
+    version publiée. Le repli sur la langue par défaut n'intervient que si la
+    langue demandée n'a **jamais** été publiée — jamais pour remplacer une
+    langue qui a une version en ligne (fuite ou mélange de langues).
     """
     chosen = translations.get(lang)
-    if chosen is not None and chosen.status == "published":
+    if chosen is not None and chosen.published_data is not None:
         return chosen, False
     fallback = translations.get(default_lang)
-    if fallback is not None and fallback.status == "published":
+    if fallback is not None and fallback.published_data is not None:
         return fallback, True
     return None, False
 
@@ -122,20 +124,20 @@ def _pick(
 def _published(
     translations: dict[str, EntityTranslation],
 ) -> dict[str, EntityTranslation]:
-    """Traductions publiées uniquement — le public ne voit jamais de `draft`."""
-    return {code: row for code, row in translations.items() if row.status == "published"}
-
-
-def _localized(translation: EntityTranslation | None, key: str, fallback: bool) -> dict[str, Any]:
-    value = "" if translation is None else str(translation.data.get(key, ""))
-    return {"value": value, "is_fallback": fallback}
+    """Traductions ayant une version publiée (`published_data` non nul)."""
+    return {code: row for code, row in translations.items() if row.published_data is not None}
 
 
 def _text(translation: EntityTranslation | None, key: str, default: str = "") -> str:
-    if translation is None:
+    """Champ de la **version publiée** (jamais le brouillon `data`)."""
+    if translation is None or translation.published_data is None:
         return default
-    value = translation.data.get(key)
+    value = translation.published_data.get(key)
     return str(value) if value is not None else default
+
+
+def _localized(translation: EntityTranslation | None, key: str, fallback: bool) -> dict[str, Any]:
+    return {"value": _text(translation, key), "is_fallback": fallback}
 
 
 def _slug(translation: EntityTranslation | None) -> str:
@@ -176,7 +178,11 @@ async def _nodes(
             "position": node.position,
             "slug": _slug(chosen),
             "title": _text(chosen, "title"),
-            "tagline": chosen.data.get("tagline") if chosen is not None else None,
+            "tagline": (
+                chosen.published_data.get("tagline")
+                if chosen is not None and chosen.published_data is not None
+                else None
+            ),
             "intro": _text(chosen, "intro"),
             "is_fallback": is_fallback,
             "children": [],
@@ -388,7 +394,11 @@ async def offices(session: AsyncSession, *, lang: str, default_lang: str) -> lis
     result: list[dict[str, Any]] = []
     for item in items:
         chosen, _ = _pick(translations.get(item.id, {}), lang, default_lang)
-        address_lines = chosen.data.get("address_lines", []) if chosen is not None else []
+        address_lines = (
+            chosen.published_data.get("address_lines", [])
+            if chosen is not None and chosen.published_data is not None
+            else []
+        )
         result.append(
             {
                 "id": item.id,
@@ -604,7 +614,10 @@ async def page_detail(
                 "position": section.position,
                 "is_active": section.is_active,
                 "config": section.config,
-                "data": {code: dict(translation.data) for code, translation in by_lang.items()},
+                "data": {
+                    code: dict(translation.published_data or {})
+                    for code, translation in by_lang.items()
+                },
             }
         )
 
@@ -713,7 +726,11 @@ async def public_settings(session: AsyncSession, *, lang: str, default_lang: str
             langs=(lang, default_lang),
         )
         chosen, _ = _pick(translations.get(headquarters.id, {}), lang, default_lang)
-        lines = chosen.data.get("address_lines", []) if chosen is not None else []
+        lines = (
+            chosen.published_data.get("address_lines", [])
+            if chosen is not None and chosen.published_data is not None
+            else []
+        )
         office_payload = {
             "email": headquarters.email or "",
             "phone_fixed": headquarters.phone_fixed or "",

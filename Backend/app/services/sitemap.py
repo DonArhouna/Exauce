@@ -86,7 +86,9 @@ async def _slugs(
         EntityTranslation.slug.is_not(None),
     )
     if published_only:
-        stmt = stmt.where(EntityTranslation.status == "published")
+        # Le public sert la dernière version publiée même si une édition l'a
+        # repassée en brouillon : le sitemap suit exactement ce qui est servi.
+        stmt = stmt.where(EntityTranslation.published_data.is_not(None))
 
     slugs: dict[uuid.UUID, dict[str, str]] = {}
     for entity_id, lang, slug in (await session.execute(stmt)).all():

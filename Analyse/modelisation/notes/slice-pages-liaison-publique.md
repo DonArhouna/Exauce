@@ -76,11 +76,14 @@ Vite Frontend `5173` + Vite Backoffice `5174` en mode `http`.
 
 ## Écarts constatés
 
-1. **Fenêtre entre édition et republication.** Un bloc dont la traduction FR est
-   `draft` disparaît de `sections[].data` (correctif de fuite de la tranche 1) :
-   entre l'enregistrement et la publication, l'accueil FR sert la traduction EN
-   encore publiée du même bloc. À trancher : conserver la dernière version
-   publiée (versionnement des traductions) ou masquer la section.
+1. **Fenêtre entre édition et republication — résolue le 2026-11-28.**
+   `entity_translations.published_data` fige la dernière version publiée
+   (copiée de `data` à la publication). Le public ne lit que cette colonne :
+   une édition en brouillon ne change plus le site, et une langue déjà publiée
+   n'est jamais remplacée par une autre. Le repli sur la langue par défaut ne
+   sert que si la langue demandée n'a **jamais** été publiée. Migration
+   `published_data_translations` (reprise des lignes déjà publiées) ; test
+   `test_public_serves_last_published_until_republish`.
 2. **SEO.** `seo_description` n'alimente encore aucun `meta` ; `seo_title` n'est
    consommé que par l'accueil, via le titre passé à `Page.tsx`.
 3. **Partenaires.** `Frontend/src/App.tsx` expose `/fr/partenaires` et
@@ -100,7 +103,11 @@ Vite Frontend `5173` + Vite Backoffice `5174` en mode `http`.
 ## Tests
 
 - Backend : `test_edit_publish_then_visible_on_public_page` (modifier un champ
-  `cta`, soumettre, approuver, publier, relire `GET /pages/{key}`) et
-  `test_editing_a_published_page_reopens_the_workflow` (page déjà publiée).
+  `cta`, soumettre, approuver, publier, relire `GET /pages/{key}`),
+  `test_editing_a_published_page_reopens_the_workflow` (page déjà publiée),
+  `test_public_serves_last_published_until_republish` (publier → éditer →
+  relire → republier) et
+  `test_edited_language_serves_its_last_published_version` (pas de bascule de
+  langue).
 - Frontend : `home-page.spec.tsx` couvre la lecture des sections, le repli sur
   réseau indisponible, le repli sur réponse HTTP en erreur et le titre SEO.

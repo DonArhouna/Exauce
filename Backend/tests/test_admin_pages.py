@@ -450,15 +450,20 @@ async def test_workflow_publish(client: TestClient, temp_page, auth_env) -> None
     statuses = list(
         (
             await session.execute(
-                select(EntityTranslation.status, EntityTranslation.published_at).where(
+                select(
+                    EntityTranslation.status,
+                    EntityTranslation.published_at,
+                    EntityTranslation.published_data,
+                ).where(
                     EntityTranslation.entity_id.in_([temp_page["id"], *temp_page["section_ids"]])
                 )
             )
         ).all()
     )
     assert statuses
-    assert all(status == "published" for status, _ in statuses)
-    assert all(published_at is not None for _, published_at in statuses)
+    assert all(status == "published" for status, _, _ in statuses)
+    assert all(published_at is not None for _, published_at, _ in statuses)
+    assert all(published_data is not None for _, _, published_data in statuses)
 
     rows = list(
         (
@@ -666,3 +671,75 @@ async def test_editing_a_published_page_reopens_the_workflow(
     assert body["status"] == "published"
     section = next(item for item in body["sections"] if item["id"] == str(section_id))
     assert section["data"]["fr"]["title"] == "Parlons de votre projet"
+
+
+async def test_public_serves_last_published_until_republish(
+    client: TestClient,
+    temp_page,  # noqa: ANN001
+) -> None:
+    """Publier, éditer, relire : l'ancienne version reste ; republier : la nouvelle.
+
+    Le public lit `published_data`, figé à la publication. L'édition écrit le
+    brouillon `data` et repasse la page en `draft` : le site continue de servir
+    la dernière version en ligne jusqu'à la republication.
+    """
+    section_id = temp_page["section_ids"][1]
+    login_admin(client, EDITOR)
+
+    def write(title: str, revision: int) -> Any:
+        response = client.put(
+            f"{API_PREFIX}/admin/sections/{section_id}/content/fr",
+            json={"revision": revision, "data": {"title": title}},
+            headers=_csrf(client),
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def public_title() -> str:
+        body = client.get(f"{API_PREFIX}/pages/{temp_page['key']}", params={"lang": "fr"}).json()
+        section = next(item for item in body["sections"] if item["id"] == str(section_id))
+        return str(section["data"]["fr"]["title"])
+
+    def publish(revision: int) -> None:
+        assert (
+            client.post(
+                f"{PAGES}/{temp_page['id']}/submit-review",
+                json={"revision": revision},
+                headers=_csrf(client),
+            ).status_code
+            == 200
+        )
+        login_admin(client, ROOT)
+        assert (
+            client.post(
+                f"{PAGES}/{temp_page['id']}/approve",
+                json={"revision": revision + 1},
+                headers=_csrf(client),
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"{PAGES}/{temp_page['id']}/publish",
+                json={"revision": revision + 2},
+                headers=_csrf(client),
+            ).status_code
+            == 200
+        )
+
+    # 1. Édition en brouillon : le public garde la version publiée.
+    written = write("Version brouillon", 0)
+    assert written["page"]["revision"] == 1
+    assert public_title() == "Section cta fr"
+
+    # 2. Republication : la nouvelle version apparaît.
+    publish(1)
+    assert public_title() == "Version brouillon"
+
+    # 3. Deuxième cycle : édition puis republication.
+    login_admin(client, EDITOR)
+    written = write("Deuxième version", 4)
+    assert written["page"]["revision"] == 5
+    assert public_title() == "Version brouillon"
+    publish(5)
+    assert public_title() == "Deuxième version"

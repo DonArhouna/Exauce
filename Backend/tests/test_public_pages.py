@@ -57,7 +57,8 @@ async def test_page_fallback_when_language_not_published(
             EntityTranslation.entity_id == temp_page["id"],
             EntityTranslation.lang == "en",
         )
-        .values(status="draft")
+        # Jamais publiée dans cette langue : aucun `published_data`.
+        .values(status="draft", published_data=None)
     )
     await session.commit()
 
@@ -84,7 +85,7 @@ async def test_page_section_draft_is_never_public(
             EntityTranslation.entity_id == partially_draft,
             EntityTranslation.lang == "en",
         )
-        .values(status="draft")
+        .values(status="draft", published_data=None)
     )
     await session.execute(
         update(EntityTranslation)
@@ -92,7 +93,7 @@ async def test_page_section_draft_is_never_public(
             EntityTranslation.entity_type == "page_section",
             EntityTranslation.entity_id == fully_draft,
         )
-        .values(status="draft")
+        .values(status="draft", published_data=None)
     )
     await session.commit()
 
@@ -114,13 +115,40 @@ async def test_page_without_published_translation_is_404(
             EntityTranslation.entity_type == "page",
             EntityTranslation.entity_id == temp_page["id"],
         )
-        .values(status="draft")
+        .values(status="draft", published_data=None)
     )
     await session.commit()
 
     response = client.get(f"{PAGES}/{temp_page['key']}", params={"lang": "fr"})
     assert response.status_code == 404
     assert response.json()["code"] == "CONTENT_NOT_FOUND"
+
+
+async def test_edited_language_serves_its_last_published_version(
+    client: TestClient,
+    temp_page,  # noqa: ANN001
+) -> None:
+    """Édition EN en brouillon : le public EN garde la version publiée EN.
+
+    Il ne bascule pas sur le FR : une langue déjà publiée ne se remplace
+    jamais par une autre, seule sa dernière version publiée est servie.
+    """
+    session: AsyncSession = temp_page["session"]
+    await session.execute(
+        update(EntityTranslation)
+        .where(
+            EntityTranslation.entity_type == "page",
+            EntityTranslation.entity_id == temp_page["id"],
+            EntityTranslation.lang == "en",
+        )
+        .values(status="draft", data={"title": "Brouillon EN", "seo_title": "SEO brouillon"})
+    )
+    await session.commit()
+
+    body = client.get(f"{PAGES}/{temp_page['key']}", params={"lang": "en"}).json()
+    assert body["title"] == {"value": "Titre en", "is_fallback": False}
+    assert body["titles"] == {"fr": "Titre fr", "en": "Titre en"}
+    assert "Brouillon EN" not in str(body)
 
 
 def test_page_unknown_language(client: TestClient, temp_page) -> None:  # noqa: ANN001
@@ -176,7 +204,11 @@ async def test_partners_draft_translation_is_never_public(
     previous = list(
         (
             await session.execute(
-                select(EntityTranslation.id, EntityTranslation.status).where(
+                select(
+                    EntityTranslation.id,
+                    EntityTranslation.status,
+                    EntityTranslation.published_data,
+                ).where(
                     EntityTranslation.entity_type == "partner",
                     EntityTranslation.entity_id.in_([unpublishable.id, partial.id]),
                 )
@@ -190,7 +222,7 @@ async def test_partners_draft_translation_is_never_public(
                 EntityTranslation.entity_type == "partner",
                 EntityTranslation.entity_id == unpublishable.id,
             )
-            .values(status="draft")
+            .values(status="draft", published_data=None)
         )
         await session.execute(
             update(EntityTranslation)
@@ -199,7 +231,7 @@ async def test_partners_draft_translation_is_never_public(
                 EntityTranslation.entity_id == partial.id,
                 EntityTranslation.lang == "en",
             )
-            .values(status="draft")
+            .values(status="draft", published_data=None)
         )
         await session.commit()
 
@@ -211,10 +243,10 @@ async def test_partners_draft_translation_is_never_public(
         assert item["is_fallback"] is True
     finally:
         # Le seed est partagé par la base de dev : on rétablit les statuts.
-        for translation_id, status in previous:
+        for translation_id, status, published_data in previous:
             await session.execute(
                 update(EntityTranslation)
                 .where(EntityTranslation.id == translation_id)
-                .values(status=status)
+                .values(status=status, published_data=published_data)
             )
         await session.commit()

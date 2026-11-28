@@ -490,6 +490,9 @@ async def run_seed(
                     "slug": spec["slug"],
                     "status": spec["status"],
                     "data": spec["data"],
+                    # Une traduction semée `published` a, par définition, une
+                    # version publique : sans elle le site ne verrait rien.
+                    "published_data": spec["data"] if spec["status"] == "published" else None,
                 },
                 entity="entity_translations",
                 stats=stats,

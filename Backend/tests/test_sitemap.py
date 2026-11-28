@@ -111,6 +111,7 @@ async def _published_publication(session: AsyncSession, *, status: str) -> tuple
                 slug=slug,
                 status="published" if status == "published" else "draft",
                 data={},
+                published_data={} if status == "published" else None,
             )
         )
     await session.flush()
@@ -160,7 +161,7 @@ async def test_sitemap_hides_unpublished_page_translations(
             EntityTranslation.entity_id == page_id,
             EntityTranslation.lang == "en",
         )
-        .values(status="draft")
+        .values(status="draft", published_data=None)
     )
     await session.flush()
 
@@ -175,7 +176,7 @@ async def test_sitemap_hides_unpublished_page_translations(
             EntityTranslation.entity_type == "page",
             EntityTranslation.entity_id == page_id,
         )
-        .values(status="draft")
+        .values(status="draft", published_data=None)
     )
     await session.flush()
     entries = await collect_sitemap_entries(session)

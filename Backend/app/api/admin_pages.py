@@ -951,6 +951,7 @@ async def publish_page(
         )
     ).scalars():
         row.status = "published"
+        row.published_data = dict(row.data)
         row.published_at = now
 
     section_ids = [
@@ -969,6 +970,7 @@ async def publish_page(
             )
         ).scalars():
             row.status = "published"
+            row.published_data = dict(row.data)
             row.published_at = now
 
     _bump(page)

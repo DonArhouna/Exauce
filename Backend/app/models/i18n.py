@@ -67,7 +67,12 @@ class EntityTranslation(UUIDPk, Timestamped, Base):
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default=TranslationStatus.MISSING.value
     )
+    #: Brouillon édité par le back-office.
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    #: Dernière version publiée, copiée de `data` à la publication : c'est la
+    #: seule colonne lue par le public, si bien qu'une édition en brouillon ne
+    #: change jamais le site tant que la page n'est pas republiée.
+    published_data: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (

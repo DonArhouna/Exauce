@@ -276,6 +276,13 @@ async def temp_page(auth_env: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
     await session.flush()
 
     for lang in ("fr", "en"):
+        data = {
+            "title": f"Titre {lang}",
+            "nav_label": f"Navigation {lang}",
+            "intro": f"Intro {lang}",
+            "seo_title": f"SEO {lang}",
+            "seo_description": f"Description {lang}",
+        }
         session.add(
             EntityTranslation(
                 entity_type="page",
@@ -283,13 +290,8 @@ async def temp_page(auth_env: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
                 lang=lang,
                 slug=f"{key}-{lang}",
                 status="published",
-                data={
-                    "title": f"Titre {lang}",
-                    "nav_label": f"Navigation {lang}",
-                    "intro": f"Intro {lang}",
-                    "seo_title": f"SEO {lang}",
-                    "seo_description": f"Description {lang}",
-                },
+                data=data,
+                published_data=dict(data),
             )
         )
 
@@ -307,13 +309,15 @@ async def temp_page(auth_env: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         await session.flush()
         section_ids.append(section.id)
         for lang in ("fr", "en"):
+            data = {"title": f"Section {code} {lang}"}
             session.add(
                 EntityTranslation(
                     entity_type="page_section",
                     entity_id=section.id,
                     lang=lang,
                     status="published",
-                    data={"title": f"Section {code} {lang}"},
+                    data=data,
+                    published_data=dict(data),
                 )
             )
     await session.commit()
