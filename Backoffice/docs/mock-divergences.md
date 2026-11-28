@@ -19,6 +19,16 @@ Dernière mise à jour : contenu réel du site chargé dans le mock (étape 2).
 | 6 | `PageDetail.title` est un `Localized` unique | la page porte `title` **et** `slugs` sous forme `{ fr, en }`, plus `section_count` | variante bilingue (ou paramètre `lang`) pour éditer FR et EN côte à côte |
 | 7 | `POST /admin/pages/{id}/sections` ne renvoie que la section | le mock renvoie `{ page, section }` pour garder `revision` et l'ordre à jour | réponse `Section` + `revision` de page, ou relecture explicite |
 
+**État `slice/pages` (2026-11-28)** : les sept points sont couverts par le
+contrat — `GET /admin/section-types`, `revision` sur `PageDetail` et toute
+mutation, enum `status` + workflow en quatre routes, `titles`/`slugs` par
+langue, réponse `SectionMutationResult`. La couche
+`src/services/api/endpoints/pages.ts` mappe donc la forme du contrat
+(`titles` → `title`, `slugs` → `slug`, `translation_schema` → champs
+d'édition, suppression en `204` + relecture) et accepte encore la forme du
+mock, qui n'est plus un écart de contrat mais un repli de développement
+hors ligne.
+
 ## 2. Rôles et permissions — écarts avec le seed
 
 - **`admin`** : décision du propriétaire (doc 03 §1) — `pages`, `tree`,
@@ -297,15 +307,19 @@ Notifications `lead_new` créées à la soumission ; dispatcher d'outbox in-proc
   parce qu'il est désormais documenté : la génération n'est pas restreinte et
   aucune langue n'est énumérée.
 
-### 15.6 Catalogue de sections — mock en retard sur le seed (2026-11-25)
+### 15.6 Catalogue de sections - mock en retard sur le seed (2026-11-25)
 
 Le seed Backend décrit désormais les 23 types avec libellés français, champs
 limités à ce que le site rend et schémas JSON (`x-widget`, `x-site-key`).
-Le mock `src/services/api/mock/sectionTypes.ts` reste sur l'ancien catalogue :
-22 types (pas `page_header`), `partners_marquee` et `partners_grid` en lecture
-seule, `labelKey` au lieu du libellé, schémas sans `x-site-key`. Il sera
-supprimé quand le Backoffice lira `GET /admin/section-types` (tranche
-`slice/pages`). Aucun test ne doit figer l'ancien comportement des partenaires.
+
+**Mise à jour `slice/pages` (2026-11-28)** : l'écran lit
+`GET /admin/section-types` (contrat) et la couche endpoints transforme
+`translation_schema` en champs d'édition (`x-widget` → `text`/`textarea`/`list`,
+`required`, `maxLength`, `readOnly` conservé pour `stats.value`). Le catalogue
+`mock/sectionTypes.ts` ne sert plus que du mode `mock` ; il sera supprimé avec
+la couche mock, jamais aligné à la main. Les libellés passent par
+`labelKey = pages.sectionTypes.<code>` avec le libellé français du seed en
+repli (`label`).
 
 
 

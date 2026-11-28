@@ -56,13 +56,17 @@ export interface SectionField {
   labelKey: string;
   required?: boolean;
   maxLength?: number;
+  /** Valeur calculee par le site : affichee, jamais envoyee (`stats.value`). */
+  readOnly?: boolean;
   itemFields?: SectionField[];
 }
 
-/** Type de section du registre (`section_types`), catalogue non exposé au contrat. */
+/** Type de section du registre (`section_types`), servi par le catalogue. */
 export interface SectionTypeDef {
   code: string;
   labelKey: string;
+  /** Libelle francais du seed : repli quand la cle i18n n'existe pas. */
+  label?: string;
   usage: string;
   editable: boolean;
   fields: SectionField[];

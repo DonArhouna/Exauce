@@ -9,6 +9,8 @@ function validateField(
   prefix: string,
   errors: SectionErrors,
 ): void {
+  // `readOnly` (`stats.value`) : valeur calculée, jamais saisie ni exigée.
+  if (field.readOnly) return;
   if (field.kind === 'list') {
     const items = Array.isArray(value) ? value : [];
     if (field.required && items.length === 0) {

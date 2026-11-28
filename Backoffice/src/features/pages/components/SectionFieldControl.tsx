@@ -104,7 +104,7 @@ export function SectionFieldControl({
                           id={`${id}-${index}-${itemField.key}`}
                           value={String(item[itemField.key] ?? '')}
                           maxLength={itemField.maxLength}
-                          disabled={disabled}
+                          disabled={disabled || itemField.readOnly === true}
                           onChange={(event) => update(index, itemField.key, event.target.value)}
                         />
                       ) : (
@@ -112,7 +112,7 @@ export function SectionFieldControl({
                           id={`${id}-${index}-${itemField.key}`}
                           value={String(item[itemField.key] ?? '')}
                           maxLength={itemField.maxLength}
-                          disabled={disabled}
+                          disabled={disabled || itemField.readOnly === true}
                           onChange={(event) => update(index, itemField.key, event.target.value)}
                         />
                       )}
@@ -161,7 +161,16 @@ export function SectionFieldControl({
           variant="secondary"
           size="sm"
           disabled={disabled}
-          onClick={() => onChange([...items, Object.fromEntries((field.itemFields ?? []).map((item) => [item.key, '']))])}
+          onClick={() =>
+            onChange([
+              ...items,
+              Object.fromEntries(
+                (field.itemFields ?? [])
+                  .filter((item) => item.readOnly !== true)
+                  .map((item) => [item.key, '']),
+              ),
+            ])
+          }
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {t('pages.form.addItem')}
