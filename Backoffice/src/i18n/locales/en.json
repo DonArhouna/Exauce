@@ -573,7 +573,8 @@
       "officesTitle": "Locations heading",
       "officesIntro": "Locations introduction",
       "officesAddressPlaceholder": "Address placeholder (to be confirmed)",
-      "officesMapPlaceholder": "Map placeholder (to be confirmed)"
+      "officesMapPlaceholder": "Map placeholder (to be confirmed)",
+      "notice": "Note displayed under the grid"
     },
     "sectionTypes": {
       "hero": "Home hero",
@@ -595,6 +596,9 @@
       "contact_form": "Contact form",
       "offices_grid": "Offices grid",
       "legal_document": "Legal document",
+      "partners_marquee": "Partners banner",
+      "partners_grid": "Partners grid",
+      "page_header": "Page header",
       "coming_soon": "Coming soon"
     }
   },

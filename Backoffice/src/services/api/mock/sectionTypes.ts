@@ -1,13 +1,13 @@
 /**
  * Catalogue local des types de section (mock uniquement).
  *
- * Source : `Backend/app/seed/data/section_types.json` (21 codes, doc 16 §3.4)
+ * Source : `Backend/app/seed/data/section_types.json` (23 codes, doc 16 §3.4)
  * et `Backend/app/seed/payload.py`. Le contrat OpenAPI n'expose pas encore
  * d'endpoint de catalogue : ce module remplace `GET /admin/section-types`
  * en attendant (voir `Backoffice/docs/mock-divergences.md`).
  *
- * Seuls les types dont le schéma est décrit ici sont éditables ; les autres
- * s'affichent en lecture seule avec un message explicite.
+ * 23 types, dont 21 éditables ; `page_header` (en-tête porté par la page) et
+ * `coming_soon` (bloc non rendu par le site) s'affichent en lecture seule.
  */
 export type SectionFieldKind = 'text' | 'textarea' | 'list';
 
@@ -251,20 +251,39 @@ const CATALOGUE: SectionTypeDef[] = [
     field('cta_label', 'text', { maxLength: 40 }),
     field('empty_text', 'text', { maxLength: 120 }),
   ]),
-  // Types présents dans le seed mais non outillés dans ce MVP : lecture seule.
-  ...(
-    [
-      ['partners_marquee', 'partenaires'],
-      ['partners_grid', 'partenaires'],
-      ['coming_soon', 'espace client (bloc non rendu par le site)'],
-    ] as const
-  ).map(([code, usage]) => ({
-    code,
-    labelKey: `pages.sectionTypes.${code}`,
-    usage,
+  {
+    code: 'partners_marquee',
+    labelKey: 'pages.sectionTypes.partners_marquee',
+    usage: 'partenaires',
+    editable: true,
+    fields: [field('title', 'text', { required: true }), field('intro', 'textarea')],
+  },
+  {
+    code: 'partners_grid',
+    labelKey: 'pages.sectionTypes.partners_grid',
+    usage: 'partenaires',
+    editable: true,
+    fields: [
+      field('title', 'text', { required: true }),
+      field('intro', 'textarea'),
+      field('notice', 'textarea', { labelKey: 'pages.fields.notice' }),
+    ],
+  },
+  // Types du seed non outillés dans ce MVP : lecture seule, sans champ.
+  {
+    code: 'page_header',
+    labelKey: 'pages.sectionTypes.page_header',
+    usage: 'pages internes (en-tête porté par la page)',
     editable: false,
     fields: [],
-  })),
+  },
+  {
+    code: 'coming_soon',
+    labelKey: 'pages.sectionTypes.coming_soon',
+    usage: 'espace client (bloc non rendu par le site)',
+    editable: false,
+    fields: [],
+  },
 ];
 
 const BY_CODE = new Map(CATALOGUE.map((type) => [type.code, type]));

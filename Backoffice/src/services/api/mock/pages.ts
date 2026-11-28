@@ -5,7 +5,7 @@
  *
  * 11 pages dont 8 en navigation, 27 blocs après migration de `page_header`
  * (accueil 10, services 4, interventions 1, à propos 4, publications 0,
- * partenaires 3, contact 2, mentions 3), 22 types de sections. `legal_notice` est en brouillon avec
+ * partenaires 3, contact 2, mentions 3), 23 types de sections. `legal_notice` est en brouillon avec
  * `banners_pending`. Le contenu éditorial vit dans `pagesSeed.ts`.
  *
  * Écarts assumés avec le contrat OpenAPI (documentés dans

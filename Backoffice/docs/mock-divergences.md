@@ -52,15 +52,13 @@ hors ligne.
 ## 3. Catalogue de types de section
 
 Le catalogue est **local** (`src/services/api/mock/sectionTypes.ts`) et
-**partiel** : 21 codes sont connus, dont 16 sont éditables (`hero`, `cta`,
-`stats`, `legal_document`, `trust_bar`, `about_preview`, `founder_card`,
-`modes`, `what_we_do`, `steps`, `values_grid`, `interventions_compare`,
-`contact_form`, `offices_grid`, `partners_marquee`, `partners_grid`) ;
-`page_header` a été retiré (migrations vers Page) et les types non outillés
-(`coming_soon`…) s'affichent en lecture seule avec un message explicite,
-conformément au périmètre du MVP. Dès que le contrat exposera le catalogue,
-ce module sera remplacé par l'appel réseau et les formulaires suivront les
-schémas serveur sans code par type.
+**aligné sur le seed** : 23 codes, dont **21 éditables** (les 21 blocs rendus
+par le site, `partners_marquee` et `partners_grid` compris — titre,
+introduction et note depuis la page Partenaires). Seuls `page_header`
+(en-tête porté par la page) et `coming_soon` (bloc non rendu) restent en
+lecture seule, avec un message explicite. Dès que le contrat exposera le
+catalogue, ce module sera remplacé par l'appel réseau et les formulaires
+suivront les schémas serveur sans code par type.
 
 ## 4. Alignement sur le seed (conforme)
 
