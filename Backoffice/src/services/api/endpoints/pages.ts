@@ -282,15 +282,24 @@ export interface WorkflowInput {
   comment?: string;
 }
 
+/** Chemin contractuel de chaque transition (workflow en quatre routes). */
+const WORKFLOW_PATH: Record<WorkflowAction, string> = {
+  submit_review: 'submit-review',
+  approve: 'approve',
+  reject: 'reject',
+  publish: 'publish',
+};
+
 /**
- * Transcription du workflow éditorial. Aucun endpoint de contrat : routes
- * locales documentées dans `docs/mock-divergences.md`.
+ * Workflow éditorial : chaque action appelle sa propre route
+ * (`POST /admin/pages/{id}/submit-review`, `.../approve`, `.../reject`,
+ * `.../publish`). `POST /workflow` n'existe plus.
  */
 export async function transitionPage(id: string, input: WorkflowInput): Promise<AdminPageDetail> {
-  const raw = await apiRequest<unknown>(`/admin/pages/${encodeURIComponent(id)}/workflow`, {
-    method: 'POST',
-    body: input,
-  });
+  const raw = await apiRequest<unknown>(
+    `/admin/pages/${encodeURIComponent(id)}/${WORKFLOW_PATH[input.action]}`,
+    { method: 'POST', body: { revision: input.revision, comment: input.comment } },
+  );
   return normalizePage(raw);
 }
 
