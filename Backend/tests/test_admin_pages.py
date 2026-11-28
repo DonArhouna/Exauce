@@ -630,9 +630,7 @@ async def test_editing_a_published_page_reopens_the_workflow(
     du 2026-11-28). Le parcours complet est rejoué jusqu'à la lecture publique.
     """
     session: AsyncSession = temp_page["session"]
-    await session.execute(
-        update(Page).where(Page.id == temp_page["id"]).values(status="published")
-    )
+    await session.execute(update(Page).where(Page.id == temp_page["id"]).values(status="published"))
     await session.commit()
 
     section_id = temp_page["section_ids"][1]
