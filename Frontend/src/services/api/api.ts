@@ -1,5 +1,9 @@
 import { Publication, PublicationCategory } from '@/types/content';
+import type { components } from './generated/schema';
+import { API_URL } from './client';
 import { PUBLICATIONS_MOCK } from '@/data/content.data';
+
+export type PageDetail = components['schemas']['PageDetail'];
 
 /**
  * Publications — mocks triés/façonnés localement. Le backend FastAPI
@@ -66,4 +70,25 @@ export async function mockLogin(
   void inputs;
   await new Promise((r) => setTimeout(r, 500));
   throw new Error('not-implemented');
+}
+
+/**
+ * GET /pages/{key} - page éditoriale et ses sections (contrat OpenAPI, EF-107).
+ * Retourne `null` en cas d'erreur réseau ou HTTP pour que l'appelant puisse
+ * appliquer un repli sur les locales (i18n / content.data.ts).
+ */
+export async function fetchPage(
+  key: string,
+  lang: string = 'fr',
+): Promise<PageDetail | null> {
+  try {
+    const response = await fetch(
+      `${API_URL}/v1/pages/${encodeURIComponent(key)}?lang=${encodeURIComponent(lang)}`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!response.ok) return null;
+    return (await response.json()) as PageDetail;
+  } catch {
+    return null;
+  }
 }
