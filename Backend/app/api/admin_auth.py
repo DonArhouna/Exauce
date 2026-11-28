@@ -75,6 +75,12 @@ class AdminPasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=14)
 
 
+class AdminRecoveryCodesRequest(BaseModel):
+    """Régénération des codes de secours : mot de passe courant exigé."""
+
+    password: str = Field(min_length=1)
+
+
 # ---------------------------------------------------------------- utilitaires ---
 
 
@@ -401,6 +407,7 @@ async def activate(
     if not password_is_strong(payload.password):
         raise ApiError(422, "VALIDATION_ERROR", "Mot de passe : 14 caractères minimum.")
 
+    enrolled_here = False
     if user.mfa_secret:
         # Rôle à MFA obligatoire : le secret provient de l'e-mail d'invitation.
         if not verify_totp(user.mfa_secret, payload.totp_code):
@@ -411,6 +418,7 @@ async def activate(
                 "d'authentification enregistrée avec le secret de l'invitation.",
             )
         user.mfa_active = True
+        enrolled_here = True
 
     user.password_hash = hash_password(payload.password)
     user.must_reset_password = False
@@ -421,11 +429,35 @@ async def activate(
     role_codes, permissions = await load_rbac(db, user.id)
     _issue_session(response, request, user)
     await _persist_session(db, request, user)
-    return {
+    body: dict[str, Any] = {
         "status": "authenticated",
         "user": session_user_payload(user, role_codes, permissions),
         "csrf_token": request.state.csrf_token,
     }
+    if enrolled_here:
+        # Première activation d'un rôle à MFA obligatoire : les codes de secours
+        # sont dérivés du secret et ne sont affichés qu'ici (jamais relisibles).
+        body["recovery_codes"] = backup_codes(user.mfa_secret or "")
+    return body
+
+
+@router.post("/mfa/recovery-codes")
+async def regenerate_recovery_codes(
+    payload: AdminRecoveryCodesRequest,
+    ctx: Annotated[AuthContext, Depends(get_auth_context)],
+    db: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Renvoie dix codes de secours (mot de passe courant exigé)."""
+    user = ctx.user
+    if not user.mfa_active or not user.mfa_secret:
+        raise ApiError(
+            409,
+            "MFA_REQUIRED",
+            "Le MFA doit être actif avant de générer des codes de secours.",
+        )
+    if user.password_hash is None or not verify_password(user.password_hash, payload.password):
+        raise ApiError(403, "FORBIDDEN", "Mot de passe actuel invalide.")
+    return {"recovery_codes": backup_codes(user.mfa_secret), "generated_at": datetime.now(UTC)}
 
 
 __all__ = ["router"]

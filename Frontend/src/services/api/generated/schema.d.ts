@@ -520,59 +520,12 @@ export interface paths {
          * @description Compte créé avec `password_hash=NULL` et `must_reset_password=true`.
          *     Le lien signé (TTL 7 jours, usage unique) permet de définir le mot
          *     de passe (min. 14). Succès : session + cookies CSRF comme au login.
+         *     Pour un rôle à MFA obligatoire, le secret TOTP est celui de l'e-mail
+         *     d'invitation : `totp_code` est alors requis (422 sinon) et la réponse
+         *     porte les dix `recovery_codes`, affichés une seule fois.
          *
          */
         post: operations["adminActivateAccount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/auth/mfa/enroll": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Démarre l'enrôlement TOTP (secret et URI otpauth)
-         * @description Premier appel de l'enrôlement. Accepte soit une session active, soit
-         *     l'`enrollment_token` reçu au login avec `status=mfa_enrollment_required`
-         *     (aucun cookie de session dans ce second cas).
-         *     Le secret n'est renvoyé qu'une fois : il n'est pas relisible ensuite.
-         *     Un enrôlement déjà actif est refusé par `409 MFA_ALREADY_ENABLED`.
-         *
-         */
-        post: operations["adminMfaEnroll"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/auth/mfa/enroll/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Valide le premier code TOTP et remet les codes de secours
-         * @description Vérifie `totp_code` contre le secret en cours d'enrôlement, active le MFA
-         *     et génère dix codes de secours à usage unique, affichés une seule fois.
-         *     Si l'appel vient d'un login (`enrollment_token`), la session est créée
-         *     comme dans `POST /admin/auth/login` : cookies `session_id` et
-         *     `csrf_token`, corps enrichi des codes de secours.
-         *
-         */
-        post: operations["adminMfaEnrollConfirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -590,10 +543,10 @@ export interface paths {
         put?: never;
         /**
          * Régénère les codes de secours (mot de passe exigé)
-         * @description Invalide tous les codes précédents et renvoie dix nouveaux codes à usage
-         *     unique. Le mot de passe courant est exigé : les codes de secours sont
-         *     l'ultime moyen d'accès, la régénération est donc une opération sensible.
-         *     Le MFA doit être actif (`409 MFA_ENROLLMENT_REQUIRED` sinon).
+         * @description Renvoie dix codes de secours dérivés du secret TOTP courant. Le mot de
+         *     passe courant est exigé : les codes de secours sont l'ultime moyen
+         *     d'accès, la régénération est donc une opération sensible. Le MFA doit
+         *     être actif (`409 MFA_REQUIRED` sinon).
          *
          */
         post: operations["adminMfaRegenerateRecoveryCodes"];
@@ -2707,7 +2660,10 @@ export interface components {
             email: string;
             /** Format: password */
             password: string;
-            /** @description Code TOTP. Requis au second essai si `status=mfa_required`. */
+            /** @description Code TOTP (6 chiffres) ou code de secours (8 chiffres). Requis au
+             *     second essai si `status=mfa_required`, et pour achever un
+             *     enrôlement si `status=mfa_enrollment_required`.
+             *      */
             totp_code?: string;
             /** @description Code de secours à usage unique, alternative à `totp_code` quand
              *     l'application d'authentification est inaccessible.
@@ -2720,6 +2676,10 @@ export interface components {
             user: components["schemas"]["AdminSessionUser"];
             /** @description Même valeur que le cookie `csrf_token` (non-HttpOnly). */
             csrf_token: string;
+            /** @description Uniquement à l'activation d'un compte à MFA obligatoire : les dix
+             *     codes de secours, affichés une seule fois (jamais relisibles).
+             *      */
+            recovery_codes?: string[];
         };
         AdminLoginMfaRequired: {
             /** @enum {string} */
@@ -2729,40 +2689,39 @@ export interface components {
          *     et `csrf_token`. `mfa_required` n'en pose aucun ; le client renvoie
          *     le même login avec `totp_code` ou `recovery_code`.
          *     `mfa_enrollment_required` n'en pose aucun non plus : le compte détient
-         *     un rôle à MFA obligatoire sans TOTP enrôlé, et le client conduit
-         *     l'enrôlement avec `enrollment_token`.
+         *     un rôle à MFA obligatoire sans TOTP enrôlé, et le client renvoie le
+         *     même login avec le premier `totp_code` (enrôlement dans l'appel).
          *      */
         AdminLoginResponse: components["schemas"]["AdminLoginAuthenticated"] | components["schemas"]["AdminLoginMfaRequired"] | components["schemas"]["AdminLoginMfaEnrollmentRequired"];
         /** @description Rôle à MFA obligatoire (`super_admin`, `admin`, `crm`) sans MFA enrôlé.
-         *     Aucun cookie de session : `enrollment_token` (5 min, usage unique)
-         *     n'ouvre que les endpoints `/admin/auth/mfa/enroll*`.
+         *     Aucun cookie de session. `mfa_enrollment` (secret, URI `otpauth`,
+         *     QR et codes de secours) n'est affiché qu'une fois ; le même login
+         *     rejoué avec le premier `totp_code` active le MFA et ouvre la session.
          *      */
         AdminLoginMfaEnrollmentRequired: {
             /** @enum {string} */
             status: "mfa_enrollment_required";
-            enrollment_token: string;
-            required_role: string;
+            mfa_enrollment: components["schemas"]["AdminMfaEnrollment"];
         };
+        /** @description Secret d'enrôlement TOTP, affiché une seule fois. `qr_svg` est le même
+         *     `otpauth` rendu en SVG inline par le serveur ; `backup_codes` sont les
+         *     dix codes de secours (8 chiffres, usage unique non marqué en base —
+         *     limitation tracée).
+         *      */
         AdminMfaEnrollment: {
             /** @description Secret TOTP base32, renvoyé une seule fois. */
-            secret: string;
+            totp_secret: string;
             /** Format: uri */
             otpauth_uri: string;
-            /** @enum {integer} */
-            digits: 6;
-            /** @enum {integer} */
-            period: 30;
-            /** @enum {string} */
-            algorithm: "SHA1";
+            /** @description SVG inline du QR `otpauth`. */
+            qr_svg: string;
+            backup_codes: string[];
         };
         RecoveryCodes: {
             /** @description Dix codes à usage unique, affichés une seule fois. */
             recovery_codes: string[];
             /** Format: date-time */
             generated_at: string;
-        };
-        AdminMfaEnrollmentConfirmed: components["schemas"]["AdminLoginAuthenticated"] & {
-            recovery_codes: string[];
         };
         AdminSessionUser: {
             /** Format: uuid */
@@ -3687,76 +3646,6 @@ export interface operations {
                 };
             };
             422: components["responses"]["Eproblem"];
-        };
-    };
-    adminMfaEnroll: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @description Jeton court (5 min, usage unique) du login à MFA obligatoire. */
-                    enrollment_token?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Secret TOTP à afficher une seule fois */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminMfaEnrollment"];
-                };
-            };
-            401: components["responses"]["Eproblem"];
-            403: components["responses"]["Eproblem"];
-            409: components["responses"]["Eproblem"];
-            410: components["responses"]["Eproblem"];
-            429: components["responses"]["Eproblem"];
-        };
-    };
-    adminMfaEnrollConfirm: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Nom figé. Doit égaler la valeur du cookie `csrf_token`.
-                 *     Obligatoire sur les mutations `/admin/**` (sauf login, forgot, reset, activate).
-                 *      */
-                "X-CSRF-Token": components["parameters"]["csrfHeader"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    totp_code: string;
-                    enrollment_token?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description MFA activé */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminMfaEnrollmentConfirmed"];
-                };
-            };
-            401: components["responses"]["Eproblem"];
-            403: components["responses"]["Eproblem"];
-            409: components["responses"]["Eproblem"];
-            410: components["responses"]["Eproblem"];
-            422: components["responses"]["Eproblem"];
-            429: components["responses"]["Eproblem"];
         };
     };
     adminMfaRegenerateRecoveryCodes: {
