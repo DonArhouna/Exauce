@@ -14,10 +14,20 @@ Dernière mise à jour : contenu réel du site chargé dans le mock (étape 2).
 | 1 | Aucun endpoint de catalogue des types de section | `GET /admin/section-types` renvoie `{ items: SectionTypeDef[] }` (code, libellé i18n, usage, `editable`, champs) | `GET /admin/section-types` exposant `config_schema` et `translation_schema` de `section_types` |
 | 2 | Le Backend n'implémente pas encore les écritures de contenu par langue | le client Backoffice utilise `PUT /admin/sections/{id}/content/{lang}` avec `{ revision, data }`, conformément au contrat ; la réponse garde la structure bilingue | implémenter la route contractuelle avant les tests HTTP de bout en bout |
 | 3 | Aucun contrôle de concurrence | chaque page porte `revision` ; toute mutation l'envoie et le serveur répond `409 CONFLICT` si elle a changé | `revision` (ou `ETag`/`If-Match`) sur `PageDetail` et les mutations |
-| 4 | Aucun endpoint de workflow éditorial | `POST /admin/pages/{id}/workflow` avec `{ action, revision, comment? }` | `submit-review`, `approve`, `reject` (+ `publish` distinct) avec `x-permission` et `409` sur transition invalide |
+| 4 | Workflow éditorial en routes distinctes | ~~`POST /admin/pages/{id}/workflow`~~ : **supprimé**, l'écran appelle `submit-review`, `approve`, `reject` et `publish` avec `{ revision, comment? }` | livré dans `slice/pages` |
 | 5 | Statuts de page non énumérés | `draft`, `in_review`, `approved`, `published`, `archived` | enum `status` sur `PageSummary`/`PageDetail` + machine à états documentée |
 | 6 | `PageDetail.title` est un `Localized` unique | la page porte `title` **et** `slugs` sous forme `{ fr, en }`, plus `section_count` | variante bilingue (ou paramètre `lang`) pour éditer FR et EN côte à côte |
 | 7 | `POST /admin/pages/{id}/sections` ne renvoie que la section | le mock renvoie `{ page, section }` pour garder `revision` et l'ordre à jour | réponse `Section` + `revision` de page, ou relecture explicite |
+
+**État `slice/pages` (2026-11-28)** : les sept points sont couverts par le
+contrat — `GET /admin/section-types`, `revision` sur `PageDetail` et toute
+mutation, enum `status` + workflow en quatre routes, `titles`/`slugs` par
+langue, réponse `SectionMutationResult`. La couche
+`src/services/api/endpoints/pages.ts` mappe donc la forme du contrat
+(`titles` → `title`, `slugs` → `slug`, `translation_schema` → champs
+d'édition, suppression en `204` + relecture) et accepte encore la forme du
+mock, qui n'est plus un écart de contrat mais un repli de développement
+hors ligne.
 
 ## 2. Rôles et permissions — écarts avec le seed
 
@@ -42,15 +52,13 @@ Dernière mise à jour : contenu réel du site chargé dans le mock (étape 2).
 ## 3. Catalogue de types de section
 
 Le catalogue est **local** (`src/services/api/mock/sectionTypes.ts`) et
-**partiel** : 21 codes sont connus, dont 16 sont éditables (`hero`, `cta`,
-`stats`, `legal_document`, `trust_bar`, `about_preview`, `founder_card`,
-`modes`, `what_we_do`, `steps`, `values_grid`, `interventions_compare`,
-`contact_form`, `offices_grid`, `partners_marquee`, `partners_grid`) ;
-`page_header` a été retiré (migrations vers Page) et les types non outillés
-(`coming_soon`…) s'affichent en lecture seule avec un message explicite,
-conformément au périmètre du MVP. Dès que le contrat exposera le catalogue,
-ce module sera remplacé par l'appel réseau et les formulaires suivront les
-schémas serveur sans code par type.
+**aligné sur le seed** : 23 codes, dont **21 éditables** (les 21 blocs rendus
+par le site, `partners_marquee` et `partners_grid` compris — titre,
+introduction et note depuis la page Partenaires). Seuls `page_header`
+(en-tête porté par la page) et `coming_soon` (bloc non rendu) restent en
+lecture seule, avec un message explicite. Dès que le contrat exposera le
+catalogue, ce module sera remplacé par l'appel réseau et les formulaires
+suivront les schémas serveur sans code par type.
 
 ## 4. Alignement sur le seed (conforme)
 
@@ -297,15 +305,19 @@ Notifications `lead_new` créées à la soumission ; dispatcher d'outbox in-proc
   parce qu'il est désormais documenté : la génération n'est pas restreinte et
   aucune langue n'est énumérée.
 
-### 15.6 Catalogue de sections — mock en retard sur le seed (2026-11-25)
+### 15.6 Catalogue de sections - mock en retard sur le seed (2026-11-25)
 
 Le seed Backend décrit désormais les 23 types avec libellés français, champs
 limités à ce que le site rend et schémas JSON (`x-widget`, `x-site-key`).
-Le mock `src/services/api/mock/sectionTypes.ts` reste sur l'ancien catalogue :
-22 types (pas `page_header`), `partners_marquee` et `partners_grid` en lecture
-seule, `labelKey` au lieu du libellé, schémas sans `x-site-key`. Il sera
-supprimé quand le Backoffice lira `GET /admin/section-types` (tranche
-`slice/pages`). Aucun test ne doit figer l'ancien comportement des partenaires.
+
+**Mise à jour `slice/pages` (2026-11-28)** : l'écran lit
+`GET /admin/section-types` (contrat) et la couche endpoints transforme
+`translation_schema` en champs d'édition (`x-widget` → `text`/`textarea`/`list`,
+`required`, `maxLength`, `readOnly` conservé pour `stats.value`). Le catalogue
+`mock/sectionTypes.ts` ne sert plus que du mode `mock` ; il sera supprimé avec
+la couche mock, jamais aligné à la main. Les libellés passent par
+`labelKey = pages.sectionTypes.<code>` avec le libellé français du seed en
+repli (`label`).
 
 
 

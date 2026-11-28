@@ -148,6 +148,15 @@ async def get_page(
     return await public_content.page_detail(db, key=key, lang=requested, default_lang=default)
 
 
+@router.get("/partners", summary="Partenaires actifs (EF-107)")
+async def list_partners(
+    db: Annotated[AsyncSession, Depends(get_session)],
+    lang: LangQuery = None,
+) -> dict[str, Any]:
+    requested, default = await public_content.resolve_lang(db, lang)
+    return await public_content.partners_list(db, lang=requested, default_lang=default)
+
+
 @router.get("/settings/public", summary="Coordonnées, identité et SEO (EF-106)")
 async def get_public_settings(
     db: Annotated[AsyncSession, Depends(get_session)],

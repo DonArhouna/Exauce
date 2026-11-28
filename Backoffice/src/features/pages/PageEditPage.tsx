@@ -179,7 +179,7 @@ export default function PageEditPage() {
     setBusy(true);
     setActionError(null);
     try {
-      const updated = await removeSection(deleteId, page.revision);
+      const updated = await removeSection(page.id, deleteId, page.revision);
       applyPage(updated);
       setDeleteId(null);
     } catch (error) {

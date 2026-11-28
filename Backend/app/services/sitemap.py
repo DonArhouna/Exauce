@@ -2,12 +2,14 @@
 
 Règles de sélection (doc 13 §6, mission Frontend 2026-11-07) :
 
-- **pages** : toutes sauf `not_found` (page technique). `legal_notice` reste
-  incluse même si elle est encore `draft` (Q-102), comme `client_area`
-  (Q-103 ouverte) ;
+- **pages** : toutes sauf `not_found` (page technique), **traduction
+  publiée obligatoire** dans chaque langue (le sitemap n'annonce jamais une
+  URL `draft` : `legal_notice` reste donc absente tant qu'elle n'est pas
+  publiée — Q-102) ;
 - **services** : familles et domaines uniquement (pas les groupes ni les
   prestations), statut `published` ;
-- **interventions** et **secteurs** : les lignes semées (2 et 3) ;
+- **interventions** et **secteurs** : les lignes semées (2 et 3), traduction
+  publiée obligatoire ;
 - **publications** : `status='published'` **uniquement**. Les 3 publications
   de démonstration sont `draft` : elles sont donc absentes. La colonne
   `is_demo` n'existe pas encore en base (elle est prévue par la migration
@@ -115,7 +117,9 @@ async def _page_entries(session: AsyncSession) -> list[SitemapUrl]:
     rows = (
         await session.execute(select(Page.id, Page.page_key).where(Page.page_key != "not_found"))
     ).all()
-    slugs = await _slugs(session, entity_type="page", entity_ids=[row.id for row in rows])
+    slugs = await _slugs(
+        session, entity_type="page", entity_ids=[row.id for row in rows], published_only=True
+    )
     by_key = {row.page_key: slugs.get(row.id, {}) for row in rows}
 
     entries: list[SitemapUrl] = []
@@ -140,7 +144,9 @@ async def _service_entries(session: AsyncSession) -> list[SitemapUrl]:
             )
         )
     ).all()
-    slugs = await _slugs(session, entity_type="node", entity_ids=[row.id for row in rows])
+    slugs = await _slugs(
+        session, entity_type="node", entity_ids=[row.id for row in rows], published_only=True
+    )
 
     def sort_key(row: Any) -> tuple[int, str]:
         fr = slugs.get(row.id, {}).get("fr", "")
@@ -178,7 +184,10 @@ async def _service_entries(session: AsyncSession) -> list[SitemapUrl]:
 async def _intervention_entries(session: AsyncSession) -> list[SitemapUrl]:
     rows = (await session.execute(select(InterventionType.id, InterventionType.sort_order))).all()
     slugs = await _slugs(
-        session, entity_type="interventiontype", entity_ids=[row.id for row in rows]
+        session,
+        entity_type="interventiontype",
+        entity_ids=[row.id for row in rows],
+        published_only=True,
     )
 
     entries: list[SitemapUrl] = []
@@ -195,7 +204,9 @@ async def _sector_entries(session: AsyncSession) -> list[SitemapUrl]:
     rows = (
         await session.execute(select(Sector.id, Sector.position).where(Sector.kind == "sector"))
     ).all()
-    slugs = await _slugs(session, entity_type="sector", entity_ids=[row.id for row in rows])
+    slugs = await _slugs(
+        session, entity_type="sector", entity_ids=[row.id for row in rows], published_only=True
+    )
 
     entries: list[SitemapUrl] = []
     for row in sorted(rows, key=lambda item: (item.position, slugs.get(item.id, {}).get("fr", ""))):

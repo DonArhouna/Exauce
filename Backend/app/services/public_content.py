@@ -28,6 +28,7 @@ from app.models.content import (
     Sector,
 )
 from app.models.i18n import EntityTranslation, Language
+from app.models.partners import Partner
 from app.models.site import Office, SiteSetting, TeamMember
 
 DEFAULT_LANG = "fr"
@@ -103,14 +104,26 @@ def _pick(
     lang: str,
     default_lang: str,
 ) -> tuple[EntityTranslation | None, bool]:
-    """Traduction demandée (publiée) ou repli sur la langue par défaut."""
+    """Traduction demandée (publiée) ou repli publié sur la langue par défaut.
+
+    Le repli n'expose **que** du publié : un `draft` dans la langue par défaut
+    ne remplace jamais une traduction absente (fuite de contenu non publié).
+    Sans aucune traduction publiée, la fonction rend `(None, False)`.
+    """
     chosen = translations.get(lang)
     if chosen is not None and chosen.status == "published":
         return chosen, False
     fallback = translations.get(default_lang)
-    if fallback is not None:
+    if fallback is not None and fallback.status == "published":
         return fallback, True
-    return chosen, chosen is not None
+    return None, False
+
+
+def _published(
+    translations: dict[str, EntityTranslation],
+) -> dict[str, EntityTranslation]:
+    """Traductions publiées uniquement — le public ne voit jamais de `draft`."""
+    return {code: row for code, row in translations.items() if row.status == "published"}
 
 
 def _localized(translation: EntityTranslation | None, key: str, fallback: bool) -> dict[str, Any]:
@@ -552,11 +565,14 @@ async def page_detail(
         session,
         entity_type="page",
         entity_ids=[page.id],
-        langs=(lang, default_lang),
+        langs=("fr", "en"),
     )
-    title_translation, title_fallback = _pick(
-        page_translations.get(page.id, {}), lang, default_lang
-    )
+    chosen_page, title_fallback = _pick(page_translations.get(page.id, {}), lang, default_lang)
+    if chosen_page is None:
+        # Aucune traduction publiée (ni demandée, ni par défaut) : la page
+        # n'existe pas côté public, même si la ligne `pages` existe.
+        raise ApiError(404, "CONTENT_NOT_FOUND", "Page introuvable.")
+    page_langs = _published(page_translations.get(page.id, {}))
 
     sections = list(
         (
@@ -571,11 +587,15 @@ async def page_detail(
         session,
         entity_type="page_section",
         entity_ids=[section.id for section in sections],
-        langs=(lang, default_lang),
+        langs=("fr", "en"),
     )
     rendered_sections: list[dict[str, Any]] = []
     for section in sections:
-        chosen, _ = _pick(section_translations.get(section.id, {}), lang, default_lang)
+        # Langue par langue : une section dont aucune traduction n'est publiée
+        # n'est pas rendue du tout.
+        by_lang = _published(section_translations.get(section.id, {}))
+        if not by_lang:
+            continue
         rendered_sections.append(
             {
                 "id": section.id,
@@ -584,7 +604,7 @@ async def page_detail(
                 "position": section.position,
                 "is_active": section.is_active,
                 "config": section.config,
-                "data": {} if chosen is None else chosen.data,
+                "data": {code: dict(translation.data) for code, translation in by_lang.items()},
             }
         )
 
@@ -597,12 +617,71 @@ async def page_detail(
         "is_system": page.is_system,
         "status": page.status,
         "banners_pending": page.banners_pending,
+        "revision": page.revision,
         "title": {
-            "value": _text(title_translation, "title"),
+            "value": _text(chosen_page, "title"),
             "is_fallback": title_fallback,
         },
+        "titles": {code: _text(translation, "title") for code, translation in page_langs.items()},
+        "nav_label": {
+            code: _text(translation, "nav_label") for code, translation in page_langs.items()
+        },
+        "intro": {code: _text(translation, "intro") for code, translation in page_langs.items()},
+        "seo_title": {
+            code: _text(translation, "seo_title") for code, translation in page_langs.items()
+        },
+        "seo_description": {
+            code: _text(translation, "seo_description") for code, translation in page_langs.items()
+        },
+        "slugs": {code: (translation.slug or "") for code, translation in page_langs.items()},
+        "section_count": len(rendered_sections),
         "sections": rendered_sections,
     }
+
+
+async def partners_list(session: AsyncSession, *, lang: str, default_lang: str) -> dict[str, Any]:
+    """Partenaires actifs triés par position, avec repli de langue explicite."""
+    partners = list(
+        (
+            await session.execute(
+                select(Partner)
+                .where(Partner.is_active.is_(True))
+                .order_by(Partner.position, Partner.source_key)
+            )
+        ).scalars()
+    )
+    translations = await _translations(
+        session,
+        entity_type="partner",
+        entity_ids=[partner.id for partner in partners],
+        langs=("fr", "en"),
+    )
+    items: list[dict[str, Any]] = []
+    for partner in partners:
+        # Un partenaire sans aucune traduction publiée reste hors du public.
+        by_lang = _published(translations.get(partner.id, {}))
+        if not by_lang:
+            continue
+        _, fallback = _pick(by_lang, lang, default_lang)
+        items.append(
+            {
+                "id": partner.id,
+                "code": partner.source_key,
+                "logo_media_id": partner.logo_media_id,
+                "website_url": partner.website_url,
+                "position": partner.position,
+                "is_active": partner.is_active,
+                "is_fallback": fallback,
+                "translations": {
+                    code: {
+                        "name": partner.name,
+                        "description": _text(translation, "description") or None,
+                    }
+                    for code, translation in by_lang.items()
+                },
+            }
+        )
+    return {"items": items}
 
 
 # ---------------------------------------------------------------- paramètres --

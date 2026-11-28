@@ -5,28 +5,31 @@ import { Section, SectionHeading } from '@/components/ui/Section';
 import { Reveal } from '@/components/ui/Reveal';
 import { Button } from '@/components/ui/Button';
 import { AnimatedSpeedBand } from '@/components/ui/Motion';
+import { readText, type SectionContent } from '@/services/api/pageSections';
 import { Lang } from '@/types/content';
 import { pagePath } from '@/lib/routes';
 
 /** Section 3 — présentation courte du cabinet + fondateur (placeholder photo). */
-export function AboutPreviewSection() {
+export function AboutPreviewSection({ content }: { content?: SectionContent }) {
   const { t } = useTranslation();
   const { lang = 'fr' } = useParams();
   const l = lang as Lang;
+  const kicker = readText(content, 'kicker') ?? t('home.aboutKicker');
+  const title = readText(content, 'title') ?? t('home.aboutTitle');
+  const text = readText(content, 'text') ?? t('home.aboutText');
+  const ctaLabel = readText(content, 'cta_label') ?? t('home.aboutCta');
 
   return (
     <Section tone="light">
       <div className="grid gap-12 lg:grid-cols-[1.25fr_1fr] lg:items-center">
         <div>
           <Reveal>
-            <SectionHeading kicker={t('home.aboutKicker')} title={t('home.aboutTitle')} />
-            <p className="mt-8 max-w-xl leading-relaxed text-slate-600">
-              {t('home.aboutText')}
-            </p>
+            <SectionHeading kicker={kicker} title={title} />
+            <p className="mt-8 max-w-xl leading-relaxed text-slate-600">{text}</p>
           </Reveal>
           <Reveal delay={0.1}>
             <Button href={pagePath(l, 'about')} variant="link" className="group mt-8 !px-0">
-              {t('home.aboutCta')}
+              {ctaLabel}
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
             </Button>
           </Reveal>

@@ -38,6 +38,10 @@ ERROR_CODES = frozenset(
         "NOT_PERMITTED_LANG",
         "INVALID_TRANSITION",
         "CONFLICT",
+        "AUTO_APPROVAL_FORBIDDEN",
+        "SECTION_TYPE_NOT_EDITABLE",
+        "SECTION_MEDIA_ALT_MISSING",
+        "POSITION_CONFLICT",
         "RATE_LIMITED",
         "IDEMPOTENT_REPLAY_CONFLICT",
         "UPLOAD_REJECTED",
@@ -64,6 +68,22 @@ _TITLES: dict[str, dict[str, str]] = {
     "INVALID_TRANSITION": {
         "fr": "Transition de statut invalide",
         "en": "Invalid status transition",
+    },
+    "AUTO_APPROVAL_FORBIDDEN": {
+        "fr": "Auto-approbation interdite",
+        "en": "Self-approval forbidden",
+    },
+    "SECTION_TYPE_NOT_EDITABLE": {
+        "fr": "Type de section non éditable",
+        "en": "Section type not editable",
+    },
+    "SECTION_MEDIA_ALT_MISSING": {
+        "fr": "Texte alternatif de média manquant",
+        "en": "Missing media alternative text",
+    },
+    "POSITION_CONFLICT": {
+        "fr": "Position déjà occupée",
+        "en": "Position already taken",
     },
     "CONFLICT": {"fr": "Conflit d'état", "en": "State conflict"},
     "RATE_LIMITED": {"fr": "Trop de requêtes", "en": "Too many requests"},

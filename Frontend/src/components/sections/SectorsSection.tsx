@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { Section, SectionHeading } from '@/components/ui/Section';
 import { Reveal } from '@/components/ui/Reveal';
 import { SECTORS } from '@/data/content.data';
+import { readText, type SectionContent } from '@/services/api/pageSections';
 import { Lang } from '@/types/content';
 import { pagePath } from '@/lib/routes';
 
@@ -14,15 +15,17 @@ const TONE = [
 ] as const;
 
 /** Section 7 — trois univers : Public / Privé / Non-gouvernemental. */
-export function SectorsSection() {
+export function SectorsSection({ content }: { content?: SectionContent }) {
   const { t } = useTranslation();
   const { lang = 'fr' } = useParams();
   const l = lang as Lang;
+  const kicker = readText(content, 'kicker') ?? t('home.sectorsKicker');
+  const title = readText(content, 'title') ?? t('home.sectorsTitle');
 
   return (
     <Section tone="light">
       <Reveal>
-        <SectionHeading kicker={t('home.sectorsKicker')} title={t('home.sectorsTitle')} />
+        <SectionHeading kicker={kicker} title={title} />
       </Reveal>
       <div className="mt-14 grid gap-6 lg:grid-cols-3">
         {SECTORS.map((sector, i) => (

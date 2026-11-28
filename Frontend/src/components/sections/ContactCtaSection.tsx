@@ -5,13 +5,17 @@ import { Button } from '@/components/ui/Button';
 import { Reveal } from '@/components/ui/Reveal';
 import { SpeedLines } from '@/components/ui/SpeedLines';
 import { ORGANIZATION } from '@/data/content.data';
+import { readText, type SectionContent } from '@/services/api/pageSections';
 import { Lang } from '@/types/content';
 
 /** Section 10 — bandeau CTA final « Parlons de votre projet ». */
-export function ContactCtaSection() {
+export function ContactCtaSection({ content }: { content?: SectionContent }) {
   const { t } = useTranslation();
   const { lang = 'fr' } = useParams();
   const l = lang as Lang;
+  const title = readText(content, 'title') ?? t('home.ctaTitle');
+  const text = readText(content, 'text') ?? t('home.ctaText');
+  const secondaryLabel = readText(content, 'secondary_label') ?? t('home.ctaSecondary');
 
   return (
     <section className="relative overflow-hidden bg-turquoise-500 py-20 text-ink md:py-24">
@@ -27,8 +31,8 @@ export function ContactCtaSection() {
 
       <div className="relative mx-auto grid max-w-6xl gap-10 px-5 text-ivory sm:px-8 lg:grid-cols-[1.3fr_1fr] lg:items-center">
         <Reveal>
-          <h2 className="font-display text-display-lg">{t('home.ctaTitle')}</h2>
-          <p className="mt-5 max-w-xl leading-relaxed text-ink/75">{t('home.ctaText')}</p>
+          <h2 className="font-display text-display-lg">{title}</h2>
+          <p className="mt-5 max-w-xl leading-relaxed text-ink/75">{text}</p>
           <Button href={`/${l}/contact`} size="lg" className="group mt-8">
             {t('common.contactUs')}
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
@@ -38,7 +42,7 @@ export function ContactCtaSection() {
         <Reveal delay={0.12}>
           <div className="rounded-card border border-ink/15 bg-white/40 p-7 backdrop-blur-sm">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink">
-              {t('home.ctaSecondary')}
+              {secondaryLabel}
             </p>
             <ul className="mt-5 space-y-4 text-sm text-ink/90">
               <li>

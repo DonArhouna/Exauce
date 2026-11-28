@@ -6,6 +6,7 @@ import { Section, SectionHeading } from '@/components/ui/Section';
 import { Reveal } from '@/components/ui/Reveal';
 import { Button } from '@/components/ui/Button';
 import { SERVICES } from '@/data/content.data';
+import { readText, type SectionContent } from '@/services/api/pageSections';
 import { Lang } from '@/types/content';
 import { cn } from '@/lib/utils';
 
@@ -24,22 +25,30 @@ const DOMAIN_ICONS: Record<string, React.ComponentType<{ className?: string }>> 
  * Section 4 — les 7 domaines d'accompagnement + mise en avant Audit externe (5).
  * Cartes premium pilotées par content.data.ts.
  */
-export function DomainCardsSection() {
+export function DomainCardsSection({
+  domains,
+  audit: auditContent,
+}: {
+  domains?: SectionContent;
+  audit?: SectionContent;
+}) {
   const { t } = useTranslation();
   const { lang = 'fr' } = useParams();
   const l = lang as Lang;
   const [accompagnement, audit] = SERVICES;
   if (!accompagnement || accompagnement.id !== 'accompagnement') return null;
 
+  const domainsKicker = readText(domains, 'kicker') ?? t('home.domainsKicker');
+  const domainsTitle = readText(domains, 'title') ?? t('home.domainsTitle');
+  const auditKicker = readText(auditContent, 'kicker') ?? t('home.auditKicker');
+  const auditTitle = readText(auditContent, 'title') ?? t('home.auditTitle');
+  const auditText = readText(auditContent, 'text') ?? t('home.auditText');
+
   return (
     <Section tone="light" className="bg-white">
       {/* ── Domaines d'accompagnement ── */}
       <Reveal>
-        <SectionHeading
-          kicker={t('home.domainsKicker')}
-          title={t('home.domainsTitle')}
-          id="domaines"
-        />
+        <SectionHeading kicker={domainsKicker} title={domainsTitle} id="domaines" />
       </Reveal>
       <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {accompagnement.domains.map((domain, i) => {
@@ -107,12 +116,10 @@ export function DomainCardsSection() {
             <div className="relative grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.25em] text-turquoise-400">
-                  {t('home.auditKicker')}
+                  {auditKicker}
                 </p>
-                <h2 className="mt-4 font-display text-display-md">{t('home.auditTitle')}</h2>
-                <p className="mt-5 max-w-md text-sm leading-relaxed text-white/70">
-                  {t('home.auditText')}
-                </p>
+                <h2 className="mt-4 font-display text-display-md">{auditTitle}</h2>
+                <p className="mt-5 max-w-md text-sm leading-relaxed text-white/70">{auditText}</p>
                 <Button
                   href={`/${l}/services/${audit.id === 'audit-externe' ? 'audit-externe' : audit.slug.fr}`}
                   variant="onDark"

@@ -137,7 +137,7 @@ export function SectionCard({
   };
 
   const readOnly = !type?.editable || editableLangs.length === 0;
-  const typeLabel = type ? t(type.labelKey) : section.section_type;
+  const typeLabel = type ? t(type.labelKey, { defaultValue: type.label ?? type.code }) : section.section_type;
 
   return (
     <li
@@ -281,7 +281,7 @@ export function SectionCard({
                       idPrefix={`${section.id}-${lang}`}
                       field={field}
                       value={values[lang][field.key]}
-                      disabled={!langEditable}
+                      disabled={!langEditable || field.readOnly === true}
                       error={errors[`${lang}.${field.key}`]}
                       onChange={(next) => update(lang, field.key, next)}
                     />

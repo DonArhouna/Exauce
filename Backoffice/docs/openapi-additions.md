@@ -8,8 +8,8 @@ existant.
 
 | Nature | Contenu |
 |---|---|
-| **Ajouté (chemins)** | `/admin/auth/mfa/enroll`, `/admin/auth/mfa/enroll/confirm`, `/admin/auth/mfa/recovery-codes`, `/admin/users/{id}/mfa/reset`, `/admin/section-types`, `/admin/pages/{id}/submit-review`, `/admin/pages/{id}/approve`, `/admin/pages/{id}/reject`, `/admin/pages/{id}/publish`, `/admin/sections/{id}/content/{lang}`, `/admin/tree/{id}`, `/admin/media/limits`, `/admin/media/{id}/replace`, `/admin/partners`, `/admin/partners/{id}`, `/partners`, `/admin/publications/{id}/media`, `/admin/publications/{id}/media/{media_id}` |
-| **Ajouté (schémas)** | `AdminLoginMfaEnrollmentRequired`, `AdminMfaEnrollment`, `AdminMfaEnrollmentConfirmed`, `RecoveryCodes`, `SectionType{,List}`, `SectionField`, `SectionConfig`, `SectionMedia`, `SectionVideo`, `SectionContentUpdate`, `SectionMutationResult`, `PageTransitionRequest`, `NodeTranslations`, `MediaUsage`, `MediaLimits`, `MediaLimit`, `Partner{,Upsert,List}`, `PublicationMedia{,Upsert,List}` |
+| **Ajouté (chemins)** | `/admin/auth/mfa/recovery-codes`, `/admin/users/{id}/mfa/reset`, `/admin/section-types`, `/admin/pages/{id}/submit-review`, `/admin/pages/{id}/approve`, `/admin/pages/{id}/reject`, `/admin/pages/{id}/publish`, `/admin/sections/{id}/content/{lang}`, `/admin/tree/{id}`, `/admin/media/limits`, `/admin/media/{id}/replace`, `/admin/partners`, `/admin/partners/{id}`, `/partners`, `/admin/publications/{id}/media`, `/admin/publications/{id}/media/{media_id}` |
+| **Ajouté (schémas)** | `AdminLoginMfaEnrollmentRequired`, `AdminMfaEnrollment`, `RecoveryCodes`, `SectionType{,List}`, `SectionField`, `SectionConfig`, `SectionMedia`, `SectionVideo`, `SectionContentUpdate`, `SectionMutationResult`, `PageTransitionRequest`, `NodeTranslations`, `MediaUsage`, `MediaLimits`, `MediaLimit`, `Partner{,Upsert,List}`, `PublicationMedia{,Upsert,List}` |
 | **Modifié** | `AdminLoginRequest` (`recovery_code`), `AdminLoginResponse` (3 issues), `AdminSessionUser` (`mfa_enrollment_required`), `Problem.code` (9 codes), `PageSummary`/`PageDetail` (énumération de statut, `revision`, `titles`, `slugs`, `section_count`), `Section`/`SectionUpsert` (données par langue, `revision`), `MediaItem` (`video`, `translations`, usages, `scan_status`, dimensions), `Family`/`Domain`/`Group`/`PrestationItem` (`position`, `source_key`, `is_active`, `translations`), `NodeUpsert`, `PublicationDetail` (`media`, `media_count`, `cover_media_id` dérivés), `Role` (indicateur `viewer`) |
 | **Modifié (opérations existantes)** | `GET /admin/media` (filtres dossier/usage/dates/tri), `PATCH` et `DELETE /admin/sections/{id}` (révision, `SectionMutationResult`), `POST /admin/pages/{id}/sections` (révision, réponse `{page, section}`) |
 | **Retiré** | Rien. `Section.data` passe d'un objet plat à un objet par langue ; le client actuel n'écrit que par le mock, aucune rupture côté fil. |
@@ -25,26 +25,37 @@ Le login n'avait que deux issues (`authenticated`, `mfa_required`). Le rôle à
 MFA obligatoire (`super_admin`, `admin`, `crm`) sans TOTP enrôlé n'était pas
 représentable.
 
+> **Réconcilié avec le code le 2026-11-28** : l'enrôlement n'a pas de route
+> dédiée. Le secret est délivré dans l'e-mail d'invitation et validé par
+> `POST /admin/auth/activate` (doc 10 §2) ; pour un compte déjà actif, le login
+> le renvoie dans `mfa_enrollment` et le même appel rejoué avec `totp_code`
+> achève l'enrôlement. `POST /admin/auth/mfa/enroll` et
+> `/admin/auth/mfa/enroll/confirm` ont donc été **retirés** du contrat, et
+> `AdminMfaEnrollmentConfirmed` avec eux.
+
 - `AdminLoginMfaEnrollmentRequired` : troisième branche de
-  `AdminLoginResponse`, `status=mfa_enrollment_required`, `enrollment_token`
-  court (5 min, usage unique) et `required_role`. Aucun cookie de session :
-  le jeton n'ouvre que les endpoints d'enrôlement.
-- `POST /admin/auth/mfa/enroll` renvoie `AdminMfaEnrollment` (secret base32,
-  URI `otpauth`, `digits`, `period`, `algorithm`) **une seule fois**.
-- `POST /admin/auth/mfa/enroll/confirm` valide le premier code, active le MFA
-  et **crée la session** quand l'appel vient d'un login, en renvoyant les dix
-  `recovery_codes`.
-- `AdminLoginRequest.recovery_code` : alternative au code TOTP quand
-  l'application d'authentification est inaccessible.
-- `POST /admin/auth/mfa/recovery-codes` régénère les codes (mot de passe exigé,
-  codes précédents invalidés).
+  `AdminLoginResponse`, `status=mfa_enrollment_required` et `mfa_enrollment`
+  (`AdminMfaEnrollment`). Aucun cookie de session : le premier code se renvoie
+  dans le même login.
+- `AdminMfaEnrollment` : `totp_secret` (base32), `otpauth_uri`, `qr_svg` et
+  les dix `backup_codes`, **affichés une seule fois**.
+- `AdminLoginAuthenticated.recovery_codes` : à l'activation d'un compte à MFA
+  obligatoire, les dix codes de secours accompagnent la session.
+- `AdminLoginRequest.totp_code` accepte 6 chiffres (TOTP) ou 8 (code de
+  secours) et sert aussi à achever l'enrôlement ; `recovery_code` reste
+  l'alias documenté côté client.
+- `POST /admin/auth/mfa/recovery-codes` régénère les codes (mot de passe
+  exigé, `409 MFA_REQUIRED` si le MFA n'est pas actif). Les codes étant dérivés
+  du secret, une régénération rend les dix codes de nouveau valides : l'usage
+  unique n'est pas marqué en base (limitation tracée).
 - `POST /admin/users/{id}/mfa/reset` : réinitialisation par un tiers
   (`users:edit`), révoque les sessions, **refuse l'auto-réinitialisation**
   (`403`). `AdminSessionUser.mfa_enrollment_required` alimente l'écran bloquant
   côté client.
 
-Codes ajoutés : `MFA_ALREADY_ENABLED`, `MFA_ENROLLMENT_REQUIRED`,
-`MFA_CODE_INVALID`, `RECOVERY_CODE_INVALID`.
+Codes d'erreur : la codification reste **fermée** (`app/core/errors.py`) ;
+l'enrôlement et les codes invalides réutilisent `MFA_REQUIRED` et
+`UNAUTHENTICATED`, si bien qu'aucun code n'a été ajouté au registre.
 
 ## 2. Workflow éditorial
 

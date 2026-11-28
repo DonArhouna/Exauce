@@ -4,17 +4,21 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { SpeedLines } from '@/components/ui/SpeedLines';
+import { readText, type SectionContent } from '@/services/api/pageSections';
 import { Lang } from '@/types/content';
 
 /**
  * Section 1 — Hero (désigne : version Phase 1 restaurée, à la demande du client).
  * Fond abysse, motif traits de vitesse pâle à droite, accroche + 2 CTA.
  */
-export function HeroSection() {
+export function HeroSection({ content }: { content?: SectionContent }) {
   const { t } = useTranslation();
   const { lang = 'fr' } = useParams();
   const l = lang as Lang;
   const reduce = useReducedMotion();
+  const brandLine1 = readText(content, 'brand_line1') ?? t('home.heroBrand1');
+  const brandLine2 = readText(content, 'brand_line2') ?? t('home.heroBrand2');
+  const subtitle = readText(content, 'subtitle') ?? t('home.heroSub');
 
   return (
     <section className="relative overflow-hidden bg-abyss-gradient text-ivory">
@@ -32,13 +36,13 @@ export function HeroSection() {
         </RevealSpeedless>
         <RevealSpeedless reveal={!reduce} tone="title">
           <h1 className="mt-8 max-w-3xl font-display text-display-xl text-ivory">
-            {t('home.heroBrand1')}{' '}
-            <em className="italic text-turquoise-400">{t('home.heroBrand2')}</em>
+            {brandLine1}{' '}
+            <em className="italic text-turquoise-400">{brandLine2}</em>
           </h1>
         </RevealSpeedless>
         <RevealSpeedless reveal={!reduce} tone="text">
           <p className="mt-8 max-w-2xl text-lg leading-relaxed text-white/70">
-            {t('home.heroSub')}
+            {subtitle}
           </p>
         </RevealSpeedless>
         <RevealSpeedless reveal={!reduce} tone="actions">

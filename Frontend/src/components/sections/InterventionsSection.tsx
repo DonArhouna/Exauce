@@ -4,22 +4,22 @@ import { CalendarCheck, Zap } from 'lucide-react';
 import { Section, SectionHeading } from '@/components/ui/Section';
 import { Reveal } from '@/components/ui/Reveal';
 import { INTERVENTIONS } from '@/data/content.data';
+import { readText, type SectionContent } from '@/services/api/pageSections';
 import { Lang } from '@/types/content';
 import { cn } from '@/lib/utils';
 
 /** Section 6 — interventions récurrentes / ponctuelles, panneaux contrastés. */
-export function InterventionsSection() {
+export function InterventionsSection({ content }: { content?: SectionContent }) {
   const { t } = useTranslation();
   const { lang = 'fr' } = useParams();
   const l = lang as Lang;
+  const kicker = readText(content, 'kicker') ?? t('home.interventionsKicker');
+  const title = readText(content, 'title') ?? t('home.interventionsTitle');
 
   return (
     <Section tone="turquoise">
       <Reveal>
-        <SectionHeading
-          kicker={t('home.interventionsKicker')}
-          title={t('home.interventionsTitle')}
-        />
+        <SectionHeading kicker={kicker} title={title} />
       </Reveal>
       <div className="mt-14 grid gap-6 lg:grid-cols-2">
         {INTERVENTIONS.map((item, i) => {

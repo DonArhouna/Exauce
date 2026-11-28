@@ -573,7 +573,8 @@
       "officesTitle": "Titre des implantations",
       "officesIntro": "Introduction des implantations",
       "officesAddressPlaceholder": "Texte provisoire d’adresse (à valider)",
-      "officesMapPlaceholder": "Texte provisoire de carte (à valider)"
+      "officesMapPlaceholder": "Texte provisoire de carte (à valider)",
+      "notice": "Note affichée sous la grille"
     },
     "sectionTypes": {
       "hero": "En-tête d’accueil",
@@ -595,6 +596,9 @@
       "contact_form": "Formulaire de contact",
       "offices_grid": "Grille des bureaux",
       "legal_document": "Document légal",
+      "partners_marquee": "Bandeau des partenaires",
+      "partners_grid": "Grille des partenaires",
+      "page_header": "En-tête de page",
       "coming_soon": "Bientôt disponible"
     }
   },

@@ -759,12 +759,12 @@ function sectionDelete(request: MockRequest, id: string): MockResponse {
   return result.ok ? { status: 200, body: result.value } : mutationFailure(result);
 }
 
-function pageWorkflow(request: MockRequest, id: string): MockResponse {
-  const body = (request.body ?? {}) as { action?: WorkflowAction; revision?: number; comment?: string };
-  const action = body.action;
-  if (!action || !['submit_review', 'approve', 'reject', 'publish'].includes(action)) {
-    return problem(422, 'VALIDATION_ERROR', 'Action inconnue');
-  }
+function pageWorkflow(
+  request: MockRequest,
+  id: string,
+  action: WorkflowAction,
+): MockResponse {
+  const body = (request.body ?? {}) as { revision?: number; comment?: string };
   const required: Record<WorkflowAction, string> = {
     submit_review: 'edit',
     approve: 'review',
@@ -796,9 +796,14 @@ export async function mockRequest(request: MockRequest): Promise<MockResponse> {
   if (route === 'GET /admin/pages') return pagesList();
   if (route === 'GET /admin/section-types') return sectionTypes();
 
-  const pageWorkflowMatch = request.path.match(/^\/admin\/pages\/([^/]+)\/workflow$/);
-  if (pageWorkflowMatch && request.method === 'POST') {
-    return pageWorkflow(request, pageWorkflowMatch[1]);
+  const workflowMatch = request.path.match(
+    /^\/admin\/pages\/([^/]+)\/(submit-review|approve|reject|publish)$/,
+  );
+  if (workflowMatch && request.method === 'POST') {
+    const action = (
+      workflowMatch[2] === 'submit-review' ? 'submit_review' : workflowMatch[2]
+    ) as WorkflowAction;
+    return pageWorkflow(request, workflowMatch[1], action);
   }
 
   const pageContent = request.path.match(/^\/admin\/pages\/([^/]+)\/content\/(fr|en)$/);

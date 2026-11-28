@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Path, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,6 +41,39 @@ def require(module: str, action: str):
         for permission in ctx.permissions:
             if permission.module == module and permission.action == action:
                 return ctx
+        raise ApiError(
+            403,
+            "FORBIDDEN",
+            f"Permission requise : {module}:{action}.",
+        )
+
+    return _check
+
+
+def require_lang(module: str, action: str):
+    """Garde RBAC **par langue** (`NOT_PERMITTED_LANG` si la langue manque).
+
+    Une permission `lang IS NULL` vaut pour toutes les langues. Un compte qui
+    détient l'action mais pas la langue demandée reçoit `403
+    NOT_PERMITTED_LANG` ; sans l'action du tout, `403 FORBIDDEN`.
+    """
+
+    async def _check(
+        lang: Annotated[str, Path(pattern=r"^(fr|en)$")],
+        ctx: Annotated[AuthContext, Depends(get_auth_context)],
+    ) -> AuthContext:
+        has_action = False
+        for permission in ctx.permissions:
+            if permission.module == module and permission.action == action:
+                has_action = True
+                if permission.lang is None or permission.lang == lang:
+                    return ctx
+        if has_action:
+            raise ApiError(
+                403,
+                "NOT_PERMITTED_LANG",
+                f"Langue non autorisée : {lang}.",
+            )
         raise ApiError(
             403,
             "FORBIDDEN",
