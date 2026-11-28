@@ -131,6 +131,18 @@ async def _section(db: AsyncSession, section_id: uuid.UUID) -> PageSection:
     return section
 
 
+def _reopen(page: Page) -> None:
+    """Ramène en `draft` une page publiée dès qu'on la modifie.
+
+    La machine à états ne part que de `draft` (`draft → in_review → approved →
+    published → unpublished`) : sans cette réouverture, un contenu validé sur
+    une page **déjà publiée** ne pouvait plus jamais être republié, et l'écran
+    n'offrait aucune action (constat du test de bout en bout 2026-11-28).
+    """
+    if page.status == "published":
+        page.status = "draft"
+
+
 def _check_revision(page: Page, revision: int) -> None:
     if page.revision != revision:
         raise ApiError(
@@ -447,6 +459,7 @@ async def patch_page(
         page.nav_position = payload.nav_position
     if "banners_pending" in fields and payload.banners_pending is not None:
         page.banners_pending = payload.banners_pending
+    _reopen(page)
     _bump(page)
     await _audit(
         request,
@@ -490,6 +503,7 @@ async def put_page_content(
     before = {key: translation.data.get(key) for key in fields}
     translation.data = {**translation.data, **fields}
     translation.status = "draft"
+    _reopen(page)
     _bump(page)
     await _audit(
         request,
@@ -529,6 +543,7 @@ async def put_page_seo(
     before = {key: translation.data.get(key) for key in fields}
     translation.data = {**translation.data, **fields}
     translation.status = "draft"
+    _reopen(page)
     _bump(page)
     await _audit(
         request,
@@ -758,6 +773,7 @@ async def put_section_content(
     before = dict(translation.data)
     translation.data = cleaned
     translation.status = "draft"
+    _reopen(page)
     _bump(page)
     await _audit(
         request,

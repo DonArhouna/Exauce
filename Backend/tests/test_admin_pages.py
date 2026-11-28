@@ -18,7 +18,7 @@ from typing import Any
 
 from conftest import API_PREFIX, AUTH_PASSWORD, login_admin
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
@@ -29,6 +29,7 @@ from app.models.auth import (
     User,
     UserRole,
 )
+from app.models.content import Page
 from app.models.i18n import EntityTranslation
 from app.models.leads import AuditLog
 
@@ -614,5 +615,56 @@ async def test_edit_publish_then_visible_on_public_page(
     body = public.json()
     assert body["status"] == "published"
     assert body["revision"] == 4
+    section = next(item for item in body["sections"] if item["id"] == str(section_id))
+    assert section["data"]["fr"]["title"] == "Parlons de votre projet"
+
+
+async def test_editing_a_published_page_reopens_the_workflow(
+    client: TestClient,
+    temp_page,  # noqa: ANN001
+) -> None:
+    """Une page **publiée** repasse en brouillon dès qu'on la modifie.
+
+    Sans cette réouverture, aucune transition ne part de `published` : le
+    contenu modifié d'une page en ligne ne pouvait plus être republié (constat
+    du 2026-11-28). Le parcours complet est rejoué jusqu'à la lecture publique.
+    """
+    session: AsyncSession = temp_page["session"]
+    await session.execute(
+        update(Page).where(Page.id == temp_page["id"]).values(status="published")
+    )
+    await session.commit()
+
+    section_id = temp_page["section_ids"][1]
+    login_admin(client, EDITOR)
+    written = client.put(
+        f"{API_PREFIX}/admin/sections/{section_id}/content/fr",
+        json={"revision": 0, "data": {"title": "Parlons de votre projet"}},
+        headers=_csrf(client),
+    )
+    assert written.status_code == 200, written.text
+    assert written.json()["page"]["status"] == "draft"
+
+    submitted = client.post(
+        f"{PAGES}/{temp_page['id']}/submit-review",
+        json={"revision": 1},
+        headers=_csrf(client),
+    )
+    assert submitted.status_code == 200, submitted.text
+
+    # Approbation et publication par un autre compte (RBAC + anti-auto-validation).
+    login_admin(client, ROOT)
+    for path, revision in (("approve", 2), ("publish", 3)):
+        response = client.post(
+            f"{PAGES}/{temp_page['id']}/{path}",
+            json={"revision": revision},
+            headers=_csrf(client),
+        )
+        assert response.status_code == 200, (path, response.text)
+
+    public = client.get(f"{API_PREFIX}/pages/{temp_page['key']}", params={"lang": "fr"})
+    assert public.status_code == 200, public.text
+    body = public.json()
+    assert body["status"] == "published"
     section = next(item for item in body["sections"] if item["id"] == str(section_id))
     assert section["data"]["fr"]["title"] == "Parlons de votre projet"
