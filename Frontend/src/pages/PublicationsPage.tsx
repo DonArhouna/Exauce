@@ -103,7 +103,7 @@ export default function PublicationsPage() {
   };
 
   return (
-    <Page title={`${t('nav.publications')} — EXAUCE Audit & Conseils`}>
+    <Page pageKey="publications" title={`${t('nav.publications')} — EXAUCE Audit & Conseils`}>
       <PageHero
         title={t('nav.publications')}
         intro={t('publications.introText')}

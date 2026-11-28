@@ -19,6 +19,7 @@ export default function PartnersPage() {
 
   return (
     <Page
+      pageKey="partners"
       title={t('partners.pageTitle')}
       description={t('partners.seoDescription')}
     >

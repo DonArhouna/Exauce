@@ -25,7 +25,7 @@ export default function ClientAreaPage() {
   };
 
   return (
-    <Page title={`${t('nav.clientArea')} — EXAUCE`}>
+    <Page pageKey="client_area" title={`${t('nav.clientArea')} — EXAUCE`}>
       <PageHero
         title={t('nav.clientArea')}
         intro={t('clientArea.subtitle')}

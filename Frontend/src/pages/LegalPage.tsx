@@ -20,7 +20,7 @@ export default function LegalPage() {
   ];
 
   return (
-    <Page title={`${t('legal.mentions')} — EXAUCE Audit & Conseils`}>
+    <Page pageKey="legal_notice" title={`${t('legal.mentions')} — EXAUCE Audit & Conseils`}>
       <PageHero title={t('legal.mentions')} crumbs={[{ label: t('legal.mentions') }]} />
 
       <section className="py-section-sm md:py-section">

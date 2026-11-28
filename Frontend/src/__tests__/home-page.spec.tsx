@@ -162,6 +162,7 @@ describe('Page d’accueil - lecture API avec repli sur les locales', () => {
       title: { value: '', is_fallback: false },
       titles: { fr: '', en: '' },
       seo_title: { fr: 'SEO API de l’accueil', en: 'API home SEO' },
+      seo_description: { fr: 'Description SEO API', en: 'API SEO description' },
       sections: [],
     });
     render(
@@ -175,6 +176,15 @@ describe('Page d’accueil - lecture API avec repli sur les locales', () => {
     );
 
     await waitFor(() => expect(document.title).toBe('SEO API de l’accueil'));
+    expect(
+      document.head.querySelector('meta[name="description"]')?.getAttribute('content'),
+    ).toBe('Description SEO API');
+    expect(
+      document.head.querySelector('meta[property="og:title"]')?.getAttribute('content'),
+    ).toBe('SEO API de l’accueil');
+    expect(
+      document.head.querySelector('meta[property="og:description"]')?.getAttribute('content'),
+    ).toBe('Description SEO API');
   });
 
   it('garde les locales pour une section absente de la réponse', async () => {

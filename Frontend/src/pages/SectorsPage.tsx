@@ -32,7 +32,7 @@ export default function SectorsPage() {
   }, [secteurSlug, l, location]);
 
   return (
-    <Page title={`${t('nav.sectors')} — EXAUCE Audit & Conseils`}>
+    <Page pageKey="sectors" title={`${t('nav.sectors')} — EXAUCE Audit & Conseils`}>
       <PageHero
         title={t('nav.sectors')}
         intro={t('services.indexText')}

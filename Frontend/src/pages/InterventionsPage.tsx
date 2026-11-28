@@ -31,7 +31,7 @@ export default function InterventionsPage() {
   }, [typeSlug, location]);
 
   return (
-    <Page title={`${t('nav.interventions')} — EXAUCE Audit & Conseils`}>
+    <Page pageKey="interventions" title={`${t('nav.interventions')} — EXAUCE Audit & Conseils`}>
       <PageHero
         title={t('nav.interventions')}
         intro={t('interventions.introText')}

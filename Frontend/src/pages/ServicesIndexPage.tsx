@@ -35,7 +35,7 @@ function ServicesIndex() {
   const audit = SERVICES[1];
 
   return (
-    <Page title={`${t('nav.services')} — EXAUCE Audit & Conseils`}>
+    <Page pageKey="services" title={`${t('nav.services')} — EXAUCE Audit & Conseils`}>
       <PageHero title={t('nav.services')} intro={t('services.indexText')} crumbs={[{ label: t('nav.services') }]} />
       <section className="py-section-sm md:py-section">
         <div className="mx-auto grid max-w-6xl gap-8 px-5 sm:px-8 md:grid-cols-2">

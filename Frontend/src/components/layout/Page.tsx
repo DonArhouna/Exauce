@@ -1,22 +1,38 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useParams } from 'react-router-dom';
 import { Lang } from '@/types/content';
 import { translatePath } from '@/lib/routes';
 import { isLang } from '@/i18n';
+import { fetchPage } from '@/services/api/api';
+
+function firstNonEmpty(...values: (string | undefined | null)[]): string | undefined {
+  return values.find((value): value is string => typeof value === 'string' && value.trim() !== '');
+}
 
 /**
  * Enveloppe de page : SEO de base par page (title, meta description,
  * hreflang FR/EN/x-default, Open Graph) + rendu enfants.
+ *
+ * Avec `pageKey`, `GET /pages/{key}` fournit `seo_title` / `seo_description`
+ * (version publiée, langue demandée) qui remplacent le titre et la description
+ * ; à défaut, les locales passées par la page restent utilisées.
+ *
+ * Limite assumée : ces balises sont posées **côté client**. Un robot qui
+ * n'exécute pas JavaScript ne les voit pas — le prérendu relève du chantier
+ * du pipeline de publication.
  */
 export function Page({
   title,
   description,
+  pageKey,
   noindex = false,
   children,
 }: {
   title: string;
   description?: string;
+  /** Clé de la page éditoriale (`GET /pages/{key}`) pour le SEO publié. */
+  pageKey?: string;
   /** Page technique (404…) : exclue de l'indexation, sans canonical ni hreflang. */
   noindex?: boolean;
   children: React.ReactNode;
@@ -25,9 +41,28 @@ export function Page({
   const location = useLocation();
   const { lang: langParam } = useParams();
   const lang: Lang = isLang(langParam) ? langParam : 'fr';
+  const [remoteSeo, setRemoteSeo] = useState<{ title?: string; description?: string }>({});
 
   useEffect(() => {
-    document.title = title;
+    if (!pageKey) return;
+    let cancelled = false;
+    fetchPage(pageKey, lang).then((page) => {
+      if (cancelled || !page) return;
+      setRemoteSeo({
+        title: firstNonEmpty(page.seo_title?.[lang], page.titles?.[lang], page.title?.value),
+        description: firstNonEmpty(page.seo_description?.[lang]),
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pageKey, lang]);
+
+  const effectiveTitle = remoteSeo.title ?? title;
+  const effectiveDescription = remoteSeo.description ?? description;
+
+  useEffect(() => {
+    document.title = effectiveTitle;
     document.documentElement.lang = i18n.language;
 
     const setMeta = (key: string, content: string, attr: 'name' | 'property' = 'name') => {
@@ -40,11 +75,11 @@ export function Page({
       el.content = content;
     };
 
-    setMeta('description', description ?? title);
+    setMeta('description', effectiveDescription ?? effectiveTitle);
 
     // Open Graph
-    setMeta('og:title', title, 'property');
-    setMeta('og:description', description ?? title, 'property');
+    setMeta('og:title', effectiveTitle, 'property');
+    setMeta('og:description', effectiveDescription ?? effectiveTitle, 'property');
     setMeta('og:type', 'website', 'property');
     setMeta('og:locale', lang === 'en' ? 'en_GB' : 'fr_FR', 'property');
     setMeta('og:alternate_locale', lang === 'en' ? 'fr_FR' : 'en_GB', 'property');
@@ -97,7 +132,7 @@ export function Page({
       document.head.appendChild(canonicalEl);
     }
     canonicalEl.href = `${origin}${location.pathname}`;
-  }, [title, description, noindex, i18n.language, location.pathname, lang]);
+  }, [effectiveTitle, effectiveDescription, noindex, i18n.language, location.pathname, lang]);
 
   return <>{children}</>;
 }

@@ -16,7 +16,7 @@ export default function AboutPage() {
   ];
 
   return (
-    <Page title={`${t('about.introKicker')} — EXAUCE Audit & Conseils`}>
+    <Page pageKey="about" title={`${t('about.introKicker')} — EXAUCE Audit & Conseils`}>
       <PageHero
         title={t('about.introKicker')}
         intro={t('home.aboutText')}

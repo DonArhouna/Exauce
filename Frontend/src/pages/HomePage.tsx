@@ -43,16 +43,16 @@ export default function HomePage() {
     };
   }, [l]);
 
-  // Titre éditorial de l'API (titre de page, sinon SEO), avec repli locales.
-  // Le seed ne renseigne pas `pages.title` : sans ce chaînon, le titre du
-  // document deviendrait vide dès que l'API répond.
-  const apiTitle =
-    firstNonEmpty(page?.titles?.[l], page?.title?.value, page?.seo_title?.[l]) ??
-    t('meta.homeTitle');
   const sections = pageSections(page, l);
 
+  // `Page` lit `seo_title` / `seo_description` publiés pour le titre, la meta
+  // description et Open Graph ; les locales restent le repli.
   return (
-    <Page title={apiTitle}>
+    <Page
+      pageKey="home"
+      title={t('meta.homeTitle')}
+      description={t('meta.homeDescription')}
+    >
       <OrganizationJsonLd
         name={ORGANIZATION.name}
         email={ORGANIZATION.email}
@@ -61,7 +61,9 @@ export default function HomePage() {
         city={ORGANIZATION.city}
       />
 
-      {page && (
+      {/* Badge de provenance : outil de développement uniquement, absent du
+          bundle de production (`import.meta.env.DEV` est faux au build). */}
+      {import.meta.env.DEV && page && (
         <ApiProvenance revision={page.revision} status={page.status} />
       )}
 
@@ -93,10 +95,6 @@ export default function HomePage() {
       <ContactCtaSection content={sections.cta} />
     </Page>
   );
-}
-
-function firstNonEmpty(...values: (string | undefined)[]): string | undefined {
-  return values.find((value): value is string => typeof value === 'string' && value.trim() !== '');
 }
 
 function ApiProvenance({

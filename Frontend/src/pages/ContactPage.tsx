@@ -96,6 +96,7 @@ export default function ContactPage() {
 
   return (
     <Page
+      pageKey="contact"
       title={`${t('nav.contact')} — EXAUCE Audit & Conseils`}
       description={t('contact.introText')}
     >

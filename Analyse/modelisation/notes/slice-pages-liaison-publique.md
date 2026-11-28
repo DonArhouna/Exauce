@@ -84,8 +84,12 @@ Vite Frontend `5173` + Vite Backoffice `5174` en mode `http`.
    sert que si la langue demandée n'a **jamais** été publiée. Migration
    `published_data_translations` (reprise des lignes déjà publiées) ; test
    `test_public_serves_last_published_until_republish`.
-2. **SEO.** `seo_description` n'alimente encore aucun `meta` ; `seo_title` n'est
-   consommé que par l'accueil, via le titre passé à `Page.tsx`.
+2. **SEO — branché le 2026-11-28.** `Page` accepte `pageKey` : `seo_title`
+   alimente `<title>` et `og:title`, `seo_description` alimente
+   `meta[name=description]` et `og:description`, sur les dix pages publiques
+   adossées à `GET /pages/{key}` ; les locales restent le repli. **Limite
+   assumée** : les balises sont posées côté client, un robot sans JavaScript
+   ne les voit pas — le prérendu relève du pipeline de publication.
 3. **Partenaires.** `Frontend/src/App.tsx` expose `/fr/partenaires` et
    `/fr/partners` via `PartnersPage` ; la route publique `GET /partners` existe
    et masque les traductions non publiées, mais la page lit toujours les
@@ -98,9 +102,9 @@ Vite Frontend `5173` + Vite Backoffice `5174` en mode `http`.
    existantes (brouillon et version publiée séparément). Le lecteur public
    accepte encore l'ancienne forme objet pour une réponse non migrée. Garde-fou :
    `test_db_section_list_fields_are_lists` (tout champ `array` du schéma).
-6. **Badge de provenance.** Le badge « Contenu éditorial depuis l'API ·
-   révision N · statut » est conservé pour ne pas modifier le rendu visible ; à
-   retirer avant mise en production.
+6. **Badge de provenance — réglé le 2026-11-28.** Le badge « Contenu
+   éditorial depuis l'API · révision N · statut » est rendu uniquement si
+   `import.meta.env.DEV` : il disparaît du bundle de production.
 
 ## Tests
 
