@@ -1,4 +1,4 @@
-import { Publication, PublicationCategory } from '@/types/content';
+import { Partner, Publication, PublicationCategory } from '@/types/content';
 import type { components } from './generated/schema';
 import { API_URL } from './client';
 import { PUBLICATIONS_MOCK } from '@/data/content.data';
@@ -88,6 +88,48 @@ export async function fetchPage(
     );
     if (!response.ok) return null;
     return (await response.json()) as PageDetail;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Référentiels publics — lecture sur l'API avec repli sur content.data.ts.
+ */
+
+interface PartnerApiItem {
+  id: string;
+  code: string | null;
+  logo_media_id: string | null;
+  website_url: string | null;
+  position: number;
+  is_active: boolean;
+  translations: Record<string, { name: string; description: string | null }>;
+}
+
+function mapPartner(item: PartnerApiItem): Partner {
+  const fr = item.translations.fr ?? { name: '', description: '' };
+  const en = item.translations.en ?? { name: '', description: '' };
+  return {
+    id: item.id,
+    logo: item.logo_media_id ? `/medias/${item.logo_media_id}` : '',
+    alt: { fr: fr.name, en: en.name },
+    name: fr.name,
+    description: { fr: fr.description ?? '', en: en.description ?? '' },
+    url: item.website_url ?? undefined,
+  };
+}
+
+/** GET /partners - partenaires actifs, repli sur PARTNERS_MOCK. */
+export async function fetchPartners(lang: string = 'fr'): Promise<Partner[] | null> {
+  try {
+    const response = await fetch(
+      `${API_URL}/v1/partners?lang=${encodeURIComponent(lang)}`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as { items: PartnerApiItem[] };
+    return data.items.map((item) => mapPartner(item));
   } catch {
     return null;
   }
