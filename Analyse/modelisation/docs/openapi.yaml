@@ -1807,7 +1807,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: {$ref: '#/components/schemas/Office'}
+                items: {$ref: '#/components/schemas/AdminOffice'}
     post:
       operationId: adminCreateOffice
       tags: [admin-settings]
@@ -2647,6 +2647,7 @@ components:
             - SECTION_MEDIA_ALT_MISSING
             - MEDIA_IN_USE
             - POSITION_CONFLICT
+            - HEADQUARTERS_PROTECTED
         detail: {type: string}
         correlation_id: {type: string}
         errors:
@@ -2837,9 +2838,37 @@ components:
           items: {type: string}
         city: {type: string}
 
+    AdminOfficeTranslation:
+      type: object
+      required: [name, city]
+      properties:
+        name: {type: string, maxLength: 120}
+        city: {type: string, maxLength: 120}
+        address_lines:
+          type: array
+          items: {type: string}
+
+    AdminOffice:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        position: {type: integer}
+        is_headquarters: {type: boolean}
+        is_active: {type: boolean}
+        phone_fixed: {type: string, nullable: true}
+        phone_mobile: {type: string, nullable: true}
+        email: {type: string, nullable: true}
+        map_url: {type: string, nullable: true}
+        translations:
+          type: object
+          properties:
+            fr: {$ref: '#/components/schemas/AdminOfficeTranslation'}
+            en: {$ref: '#/components/schemas/AdminOfficeTranslation'}
+
     OfficeUpsert:
       type: object
-      required: [code]
+      required: [code, translations]
       properties:
         code: {type: string}
         is_headquarters: {type: boolean}
@@ -2850,6 +2879,12 @@ components:
         email: {type: string, nullable: true}
         map_url: {type: string, nullable: true}
         media_id: {type: string, format: uuid, nullable: true}
+        translations:
+          type: object
+          required: [fr]
+          properties:
+            fr: {$ref: '#/components/schemas/AdminOfficeTranslation'}
+            en: {$ref: '#/components/schemas/AdminOfficeTranslation'}
 
     TeamMember:
       type: object

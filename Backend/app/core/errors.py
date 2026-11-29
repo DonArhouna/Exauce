@@ -42,6 +42,7 @@ ERROR_CODES = frozenset(
         "SECTION_TYPE_NOT_EDITABLE",
         "SECTION_MEDIA_ALT_MISSING",
         "POSITION_CONFLICT",
+        "HEADQUARTERS_PROTECTED",
         "RATE_LIMITED",
         "IDEMPOTENT_REPLAY_CONFLICT",
         "UPLOAD_REJECTED",
@@ -84,6 +85,10 @@ _TITLES: dict[str, dict[str, str]] = {
     "POSITION_CONFLICT": {
         "fr": "Position déjà occupée",
         "en": "Position already taken",
+    },
+    "HEADQUARTERS_PROTECTED": {
+        "fr": "Siège protégé : désignez un successeur",
+        "en": "Headquarters protected: designate a successor",
     },
     "CONFLICT": {"fr": "Conflit d'état", "en": "State conflict"},
     "RATE_LIMITED": {"fr": "Trop de requêtes", "en": "Too many requests"},

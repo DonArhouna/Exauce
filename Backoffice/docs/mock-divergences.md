@@ -90,16 +90,16 @@ Le mock couvre les cinq endpoints du contrat (`GET /admin/leads`,
 Ces écarts n'empêchent pas la démonstration : le mock est l'autorité locale et
 l'écran n'appelle que ces cinq routes.
 
-## 6. Écran « Bureaux »
+## 6. Écran « Bureaux » — couvert par le Backend (2026-11-29)
 
-| # | Écart | Ce que fait le mock | Proposition de contrat |
-|---|---|---|---|
-| 1 | `Office` ne porte aucun texte bilingue, `OfficeUpsert` non plus | `GET /admin/offices` renvoie `translations.{fr,en}.{name,city,address_lines}` et l'écriture l'accepte | soit ajouter ces champs à `OfficeUpsert` par langue, soit passer par `PUT /admin/content/office/{id}/translation/{lang}` comme pour les sections |
-| 2 | `GET /admin/offices` renvoie un tableau sans `position` | le mock renvoie `{ items }` trié par `position` et expose `position` sur chaque bureau | nommer l'enveloppe et exposer `position` en lecture |
-| 3 | Aucune règle sur le siège | un seul bureau `is_headquarters` ; désigner un siège le retire des autres ; supprimer le siège renvoie `409 HEADQUARTERS_PROTECTED` | documenter l'unicité du siège et l'erreur de suppression |
-| 4 | Pas de code d'erreur de doublon | création ou renommage avec un code existant → `409 OFFICE_CODE_TAKEN` | ajouter le code à `Problem.code` |
+Les quatre écarts sont levés et l'écran fonctionne en mode `http` :
 
-Sans réponse du Backend, le mock reste l'autorité locale pour ces quatre points.
+- le contrat porte `AdminOffice` (avec `position` et `translations.{fr,en}.{name,city,address_lines}`) et `OfficeUpsert.translations` (FR requis, EN repli sur FR) ;
+- `GET /admin/offices` renvoie un **tableau** trié par `position` — le mock et l'écran ne l'enveloppent plus dans `{ items }` ;
+- un seul siège : en désigner un le retire des autres ; supprimer le siège renvoie `400 HEADQUARTERS_PROTECTED` ;
+- un code déjà pris renvoie `409 CONFLICT`.
+
+Ces contenus n'ont pas de workflow : une écriture est publiée immédiatement (`data` et `published_data`), et le public ne lit que la version publiée. Vérifié en HTTP réel : création, modification et suppression visibles côté public FR/EN (`tmp/e2e_offices.py`).
 
 ## 7. Contenu des pages (étape 2)
 

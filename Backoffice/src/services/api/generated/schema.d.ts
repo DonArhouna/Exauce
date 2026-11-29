@@ -1823,7 +1823,7 @@ export interface components {
              * @description Code d'erreur stable
              * @enum {string}
              */
-            code: "VALIDATION_ERROR" | "UNKNOWN_LANG" | "CONTENT_NOT_FOUND" | "REDIRECTED" | "UNAUTHENTICATED" | "SESSION_EXPIRED" | "MFA_REQUIRED" | "FORBIDDEN" | "CSRF_TOKEN_MISSING" | "CSRF_TOKEN_MISMATCH" | "NOT_PERMITTED_LANG" | "INVALID_TRANSITION" | "CONFLICT" | "RATE_LIMITED" | "IDEMPOTENT_REPLAY_CONFLICT" | "UPLOAD_REJECTED" | "IDOR_BLOCKED" | "TOKEN_EXPIRED" | "NOT_IMPLEMENTED" | "SERVER_ERROR" | "MFA_ALREADY_ENABLED" | "MFA_ENROLLMENT_REQUIRED" | "MFA_CODE_INVALID" | "RECOVERY_CODE_INVALID" | "AUTO_APPROVAL_FORBIDDEN" | "SECTION_TYPE_NOT_EDITABLE" | "SECTION_MEDIA_ALT_MISSING" | "MEDIA_IN_USE" | "POSITION_CONFLICT";
+            code: "VALIDATION_ERROR" | "UNKNOWN_LANG" | "CONTENT_NOT_FOUND" | "REDIRECTED" | "UNAUTHENTICATED" | "SESSION_EXPIRED" | "MFA_REQUIRED" | "FORBIDDEN" | "CSRF_TOKEN_MISSING" | "CSRF_TOKEN_MISMATCH" | "NOT_PERMITTED_LANG" | "INVALID_TRANSITION" | "CONFLICT" | "RATE_LIMITED" | "IDEMPOTENT_REPLAY_CONFLICT" | "UPLOAD_REJECTED" | "IDOR_BLOCKED" | "TOKEN_EXPIRED" | "NOT_IMPLEMENTED" | "SERVER_ERROR" | "MFA_ALREADY_ENABLED" | "MFA_ENROLLMENT_REQUIRED" | "MFA_CODE_INVALID" | "RECOVERY_CODE_INVALID" | "AUTO_APPROVAL_FORBIDDEN" | "SECTION_TYPE_NOT_EDITABLE" | "SECTION_MEDIA_ALT_MISSING" | "MEDIA_IN_USE" | "POSITION_CONFLICT" | "HEADQUARTERS_PROTECTED";
             detail?: string;
             correlation_id?: string;
             errors?: {
@@ -1974,6 +1974,27 @@ export interface components {
             address_lines?: string[];
             city?: string;
         };
+        AdminOfficeTranslation: {
+            name: string;
+            city: string;
+            address_lines?: string[];
+        };
+        AdminOffice: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            position?: number;
+            is_headquarters?: boolean;
+            is_active?: boolean;
+            phone_fixed?: string | null;
+            phone_mobile?: string | null;
+            email?: string | null;
+            map_url?: string | null;
+            translations?: {
+                fr?: components["schemas"]["AdminOfficeTranslation"];
+                en?: components["schemas"]["AdminOfficeTranslation"];
+            };
+        };
         OfficeUpsert: {
             code: string;
             is_headquarters?: boolean;
@@ -1985,6 +2006,10 @@ export interface components {
             map_url?: string | null;
             /** Format: uuid */
             media_id?: string | null;
+            translations: {
+                fr: components["schemas"]["AdminOfficeTranslation"];
+                en?: components["schemas"]["AdminOfficeTranslation"];
+            };
         };
         TeamMember: {
             /** Format: uuid */
@@ -4851,7 +4876,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Office"][];
+                    "application/json": components["schemas"]["AdminOffice"][];
                 };
             };
         };

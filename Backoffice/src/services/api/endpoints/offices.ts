@@ -1,9 +1,9 @@
 import { apiRequest } from '../client';
-import type { AdminOffice, OfficeList, OfficeWrite } from '../types';
+import type { AdminOffice, OfficeWrite } from '../types';
 
-/** `GET /admin/offices` — bureaux triés par position. */
-export async function listOffices(): Promise<OfficeList> {
-  return apiRequest<OfficeList>('/admin/offices');
+/** `GET /admin/offices` — bureaux triés par position (tableau, cf. contrat). */
+export async function listOffices(): Promise<AdminOffice[]> {
+  return apiRequest<AdminOffice[]>('/admin/offices');
 }
 
 /** `POST /admin/offices` — création d'un bureau. */

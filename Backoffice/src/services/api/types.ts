@@ -215,7 +215,3 @@ export interface OfficeWrite {
   translations: Record<ContentLang, OfficeTranslation>;
 }
 
-/** Réponse de `GET /admin/offices` dans le mock (le contrat renvoie un tableau). */
-export interface OfficeList {
-  items: AdminOffice[];
-}

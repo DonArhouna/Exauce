@@ -373,7 +373,7 @@ export default function PageEditPage() {
           )}
         </section>
 
-        {previewOpen ? <PagePreview page={page} types={types} lang={lang} offices={officesQuery.data?.items} /> : null}
+        {previewOpen ? <PagePreview page={page} types={types} lang={lang} offices={officesQuery.data} /> : null}
       </div>
 
       <ConfirmDialog

@@ -132,7 +132,7 @@ export default function OfficesPage() {
   const [toDelete, setToDelete] = useState<AdminOffice | null>(null);
 
   const list = useQuery({ queryKey: ['offices'], queryFn: listOffices });
-  const offices = useMemo(() => list.data?.items ?? [], [list.data]);
+  const offices = useMemo(() => list.data ?? [], [list.data]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['offices'] });
 

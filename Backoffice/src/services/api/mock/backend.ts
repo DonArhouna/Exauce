@@ -835,7 +835,7 @@ export async function mockRequest(request: MockRequest): Promise<MockResponse> {
   if (request.method === 'GET' && request.path === '/admin/offices') {
     const guard = requirePages('offices', 'view');
     if ('status' in guard) return guard;
-    return { status: 200, body: { items: listOffices() } };
+    return { status: 200, body: listOffices() };
   }
   if (request.method === 'POST' && request.path === '/admin/offices') return officesCreate(request);
 
