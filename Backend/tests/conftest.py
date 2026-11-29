@@ -9,10 +9,13 @@ comme les tests de seed.
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import AsyncExitStack
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -73,6 +76,73 @@ def pytest_configure(config: pytest.Config) -> None:
     """
     os.environ.setdefault("EXAUCE_OUTBOX_DISPATCH_ENABLED", "false")
     get_settings.cache_clear()
+
+
+# ------------------------------------------------------- journal des passages --
+#
+# Chaque exécution complète laisse un fichier JSON dans `Backend/test-runs/`
+# (ou dans `EXAUCE_TEST_RUN_DIR`) : horodatage, issue, compteurs et, pour
+# chaque échec, le nom du test et son message. Les tests instables se
+# diagnostiquent ainsi sur des traces conservées, pas sur un terminal perdu.
+
+_RUN_STARTED = datetime.now(UTC)
+_OUTCOMES = {"passed": 0, "failed": 0, "skipped": 0}
+_FAILURES: list[dict[str, str]] = []
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Compte les issues et conserve nom + message de chaque échec."""
+    if report.when == "call":
+        if report.passed:
+            _OUTCOMES["passed"] += 1
+        elif report.failed:
+            _OUTCOMES["failed"] += 1
+        elif report.skipped:
+            _OUTCOMES["skipped"] += 1
+    elif report.skipped:
+        _OUTCOMES["skipped"] += 1
+    if report.failed:
+        _FAILURES.append(
+            {
+                "nodeid": report.nodeid,
+                "when": report.when,
+                "message": report.longreprtext[-4000:],
+            }
+        )
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """Écrit le passage complet (une ligne d'historique + un fichier détaillé)."""
+    finished = datetime.now(UTC)
+    run_dir = Path(
+        os.environ.get(
+            "EXAUCE_TEST_RUN_DIR", str(Path(__file__).resolve().parents[1] / "test-runs")
+        )
+    )
+    stamp = _RUN_STARTED.strftime("%Y%m%dT%H%M%SZ")
+    record = {
+        "suite": "backend",
+        "started_at": _RUN_STARTED.isoformat(),
+        "finished_at": finished.isoformat(),
+        "duration_seconds": round((finished - _RUN_STARTED).total_seconds(), 3),
+        "exitstatus": int(exitstatus),
+        "collected": int(getattr(session, "testscollected", 0)),
+        "outcomes": dict(_OUTCOMES),
+        "failures": list(_FAILURES),
+    }
+    try:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        detail = run_dir / f"backend-{stamp}.json"
+        detail.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        summary = {
+            key: record[key]
+            for key in ("suite", "started_at", "exitstatus", "collected", "outcomes")
+        }
+        summary["failures"] = [failure["nodeid"] for failure in _FAILURES]
+        with (run_dir / "history.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(summary, ensure_ascii=False) + "\n")
+    except OSError as exc:  # noqa: BLE001 — un disque plein ne masque pas le résultat des tests
+        print(f"journal des tests non écrit ({exc.__class__.__name__}: {exc})")
 
 
 def login_admin(client: TestClient, email: str, password: str = AUTH_PASSWORD) -> str:
