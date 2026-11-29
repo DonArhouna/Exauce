@@ -3170,7 +3170,6 @@ components:
         slug: {type: string}
         title: {type: string}
         intro: {type: string, nullable: true}
-        approved: {type: boolean}
         subcategories:
           type: array
           items: {$ref: '#/components/schemas/Sector'}

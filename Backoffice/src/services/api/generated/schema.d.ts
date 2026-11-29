@@ -2176,7 +2176,6 @@ export interface components {
             slug?: string;
             title?: string;
             intro?: string | null;
-            approved?: boolean;
             subcategories?: components["schemas"]["Sector"][];
         };
         AdminSector: {
