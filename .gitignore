@@ -20,8 +20,8 @@ __pycache__/
 # Tests / couverture
 coverage/
 .vitest/
-# Journal local des passages de tests (scripts/run-tests.sh)
-/test-runs/
+# Journal local des passages de tests (scripts/run-tests.sh, hook pytest)
+test-runs/
 
 # Logs et fichiers temporaires
 *.log
