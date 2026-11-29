@@ -74,6 +74,22 @@ Vite Frontend `5173` + Vite Backoffice `5174` en mode `http`.
    Expertise comptable, audit et conseil à Dakar » (le `seo_title` publié de la
    page, non le titre local).
 
+### Deuxième passage : accueil EN et services EN (API réelle, 2026-11-28)
+
+Même parcours, cette fois en anglais et sur deux pages, contre l'API réelle :
+le fondateur édite et publie, `demo-reviewer` approuve (l'auto-approbation est
+refusée : `AUTO_APPROVAL_FORBIDDEN`).
+
+| Page | Section / champ | Vérifications |
+| --- | --- | --- |
+| `home` | `hero.brand_line1` | brouillon invisible au public → publier → `GET /pages/home?lang=en` sert le marqueur → restaurer et republier |
+| `services` | `modes.title` | idem sur `GET /pages/services?lang=en` |
+
+Après l'essai, la base de dev a été remise à l'état du seed : hero FR
+`EXAUCE`, toutes les pages en révision 1, comptes sans mot de passe, sessions,
+tentatives et audit purgés. Le premier passage FR ci-dessus est l'historique de
+la mise au point, pas l'état courant.
+
 ## Écarts constatés
 
 1. **Fenêtre entre édition et republication — résolue le 2026-11-28.**
