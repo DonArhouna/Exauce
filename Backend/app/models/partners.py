@@ -10,7 +10,16 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import Boolean, ForeignKey, Index, SmallInteger, String, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,12 +27,27 @@ from app.models.base import Base, Timestamped, UUIDPk
 
 
 class Partner(UUIDPk, Timestamped, Base):
-    """Partenaire affiché sur `/partenaires` (FR) et `/partners` (EN)."""
+    """Partenaire affiché sur `/partenaires` (FR) et `/partners` (EN).
+
+    Depuis le 2026-11-29, ce référentiel suit le workflow du module `pages` :
+    `status`, `revision` et `submitted_by` portent l'état éditorial. `name`
+    reste la copie française du nom (compatibilité des lectures existantes) ;
+    les textes bilingues vivent dans `entity_translations`.
+    """
 
     __tablename__ = "partners"
 
     source_key: Mapped[str | None] = mapped_column(String(60))
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="draft", server_default="draft"
+    )
+    revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    submitted_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
     logo_media_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("medias.id", ondelete="RESTRICT")
     )
@@ -32,6 +56,10 @@ class Partner(UUIDPk, Timestamped, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft','in_review','approved','published')",
+            name="ck_partners_status",
+        ),
         Index(
             "uq_partners_source_key",
             "source_key",

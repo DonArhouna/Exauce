@@ -815,7 +815,12 @@ def _build_partners() -> list[dict[str, Any]]:
                 lang: {
                     "slug": None,
                     "status": "published",
-                    "data": {"description": partner["description"][lang]},
+                    # Le nom vit aussi dans la traduction : le public ne lit
+                    # que `published_data` (workflow du 2026-11-29).
+                    "data": {
+                        "name": partner["name"],
+                        "description": partner["description"][lang],
+                    },
                 }
                 for lang in LANGS
             },

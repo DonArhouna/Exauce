@@ -319,6 +319,9 @@ async def sectors(session: AsyncSession, *, lang: str, default_lang: str) -> lis
         entity_ids=[item.id for item in items],
         langs=(lang, default_lang),
     )
+    # Seuls les secteurs ayant au moins une version publiée sortent du public :
+    # `approved` est un indicateur du cabinet, pas un critère de visibilité.
+    items = [item for item in items if _published(translations.get(item.id, {}))]
     by_id: dict[uuid.UUID, dict[str, Any]] = {}
     for item in items:
         chosen, is_fallback = _pick(translations.get(item.id, {}), lang, default_lang)
@@ -358,6 +361,7 @@ async def intervention_types(
         entity_ids=[item.id for item in items],
         langs=(lang, default_lang),
     )
+    items = [item for item in items if _published(translations.get(item.id, {}))]
     result: list[dict[str, Any]] = []
     for item in items:
         chosen, _ = _pick(translations.get(item.id, {}), lang, default_lang)
@@ -687,7 +691,9 @@ async def partners_list(session: AsyncSession, *, lang: str, default_lang: str) 
                 "is_fallback": fallback,
                 "translations": {
                     code: {
-                        "name": partner.name,
+                        # Le nom publié fait foi ; la colonne `name` n'est
+                        # qu'un repli pour les lignes antérieures au workflow.
+                        "name": _text(translation, "name") or partner.name,
                         "description": _text(translation, "description") or None,
                     }
                     for code, translation in by_lang.items()

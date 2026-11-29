@@ -1700,6 +1700,10 @@ paths:
       operationId: adminListSectors
       tags: [admin-content]
       summary: Liste complète des secteurs et sous-catégories (EF-104)
+      description: |
+        Tous les secteurs et sous-catégories, brouillons compris, triés par
+        `position`. `approved` est l'indicateur de validation du cabinet : il
+        est visible ici, mais **ne filtre pas** l'API publique.
       x-permission: [pages, view, default]
       responses:
         '200':
@@ -1708,11 +1712,16 @@ paths:
             application/json:
               schema:
                 type: array
-                items: {$ref: '#/components/schemas/Sector'}
+                items: {$ref: '#/components/schemas/AdminSector'}
+        '403': {$ref: '#/components/responses/Eproblem'}
     post:
       operationId: adminCreateSector
       tags: [admin-content]
-      summary: Création d'un secteur ou sous-catégorie
+      summary: Création d'un secteur ou d'une sous-catégorie (brouillon)
+      description: |
+        Le `kind` est figé après création. `approved=true` exige
+        `pages:publish` ; sinon `403 FORBIDDEN`. Le brouillon suit le workflow
+        des pages avant d'être visible publiquement.
       requestBody:
         required: true
         content:
@@ -1720,13 +1729,24 @@ paths:
             schema: {$ref: '#/components/schemas/SectorUpsert'}
       x-permission: [pages, create, default]
       responses:
-        '201': {description: 'Secteur créé'}
+        '201':
+          description: 'Secteur créé (brouillon)'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSector'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /admin/sectors/{id}:
     patch:
       operationId: adminUpdateSector
       tags: [admin-content]
       summary: Mise à jour d'un secteur (validation approuvée par le cabinet)
+      description: |
+        Met à jour le brouillon ; le public garde la dernière version publiée.
+        Changer `kind` renvoie `422 VALIDATION_ERROR`. Passer `approved` à
+        `true` exige `pages:publish`.
       parameters:
         - name: id
           in: path
@@ -1736,18 +1756,22 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                approved: {type: boolean}
-                position: {type: integer}
+            schema: {$ref: '#/components/schemas/SectorUpsert'}
       x-permission: [pages, edit, default]
       responses:
-        '200': {description: 'Mis à jour'}
+        '200':
+          description: 'Brouillon mis à jour'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSector'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '404': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
     delete:
       operationId: adminDeleteSector
       tags: [admin-content]
-      summary: Suppression d'un secteur
+      summary: Suppression d'un secteur (refusée s'il a des sous-catégories)
       parameters:
         - name: id
           in: path
@@ -1756,27 +1780,14 @@ paths:
       x-permission: [pages, delete, default]
       responses:
         '204': {description: 'Supprimé'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
 
-  /admin/intervention-types:
-    get:
-      operationId: adminListInterventionTypes
+  /admin/sectors/{id}/submit-review:
+    post:
+      operationId: adminSubmitSectorReview
       tags: [admin-content]
-      summary: Liste des modes d'intervention (EF-103)
-      x-permission: [pages, view, default]
-      responses:
-        '200':
-          description: Liste
-          content:
-            application/json:
-              schema:
-                type: array
-                items: {$ref: '#/components/schemas/InterventionType'}
-
-  /admin/intervention-types/{id}:
-    patch:
-      operationId: adminUpdateInterventionType
-      tags: [admin-content]
-      summary: Mise à jour d'un type d'intervention
+      summary: Soumet le brouillon d'un secteur à relecture
       parameters:
         - name: id
           in: path
@@ -1786,13 +1797,240 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                sort_order: {type: integer}
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
       x-permission: [pages, edit, default]
       responses:
-        '200': {description: 'Mis à jour'}
+        '200':
+          description: Secteur en relecture
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSector'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/sectors/{id}/approve:
+    post:
+      operationId: adminApproveSector
+      tags: [admin-content]
+      summary: Approuve un secteur en relecture (sans auto-approbation)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, review, default]
+      responses:
+        '200':
+          description: Secteur approuvé
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSector'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/sectors/{id}/reject:
+    post:
+      operationId: adminRejectSector
+      tags: [admin-content]
+      summary: Renvoie un secteur en brouillon (motif obligatoire)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, review, default]
+      responses:
+        '200':
+          description: Secteur renvoyé en brouillon
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSector'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/sectors/{id}/publish:
+    post:
+      operationId: adminPublishSector
+      tags: [admin-content]
+      summary: Publie un secteur approuvé (copie `data` dans `published_data`)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, publish, default]
+      responses:
+        '200':
+          description: Secteur publié
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminSector'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/intervention-types:
+    get:
+      operationId: adminListInterventionTypes
+      tags: [admin-content]
+      summary: Liste des modes d'intervention (EF-103)
+      description: |
+        Liste fermée du site (récurrentes / ponctuelles) : l'ordre et les
+        textes sont modifiables, la création et la suppression ne le sont pas.
+        Brouillons compris ; le public ne lit que `published_data`.
+      x-permission: [pages, view, default]
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/AdminInterventionType'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/intervention-types/{id}:
+    patch:
+      operationId: adminUpdateInterventionType
+      tags: [admin-content]
+      summary: Mise à jour d'un type d'intervention (ordre et textes, brouillon)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InterventionTypeUpsert'}
+      x-permission: [pages, edit, default]
+      responses:
+        '200':
+          description: 'Brouillon mis à jour'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminInterventionType'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '404': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/intervention-types/{id}/submit-review:
+    post:
+      operationId: adminSubmitInterventionTypeReview
+      tags: [admin-content]
+      summary: Soumet le brouillon d'un type d'intervention à relecture
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, edit, default]
+      responses:
+        '200':
+          description: Type d'intervention en relecture
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminInterventionType'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/intervention-types/{id}/approve:
+    post:
+      operationId: adminApproveInterventionType
+      tags: [admin-content]
+      summary: Approuve un type d'intervention en relecture (sans auto-approbation)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, review, default]
+      responses:
+        '200':
+          description: Type d'intervention approuvé
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminInterventionType'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/intervention-types/{id}/reject:
+    post:
+      operationId: adminRejectInterventionType
+      tags: [admin-content]
+      summary: Renvoie un type d'intervention en brouillon (motif obligatoire)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, review, default]
+      responses:
+        '200':
+          description: Type d'intervention renvoyé en brouillon
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminInterventionType'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/intervention-types/{id}/publish:
+    post:
+      operationId: adminPublishInterventionType
+      tags: [admin-content]
+      summary: Publie un type d'intervention approuvé (copie `data` dans `published_data`)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, publish, default]
+      responses:
+        '200':
+          description: Type d'intervention publié
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminInterventionType'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
 
   /admin/offices:
     get:
@@ -1858,6 +2096,10 @@ paths:
       operationId: adminListTeam
       tags: [admin-settings]
       summary: Gestion des membres de l'équipe et fondateur (EF-107)
+      description: |
+        Module réservé à `admin` : une écriture est publiée immédiatement
+        (`data` et `published_data`). `position` ordonne les fiches ; le
+        fondateur vient en tête.
       x-permission: [team, view, default]
       responses:
         '200':
@@ -1866,11 +2108,15 @@ paths:
             application/json:
               schema:
                 type: array
-                items: {$ref: '#/components/schemas/TeamMember'}
+                items: {$ref: '#/components/schemas/AdminTeamMember'}
+        '403': {$ref: '#/components/responses/Eproblem'}
     post:
       operationId: adminCreateTeamMember
       tags: [admin-settings]
-      summary: Ajout d'un membre d'équipe
+      summary: Ajout d'un membre d'équipe (publié immédiatement)
+      description: |
+        `translations.fr` est requis ; `translations.en` absent reprend le
+        français. Désigner un fondateur le retire des autres fiches.
       requestBody:
         required: true
         content:
@@ -1878,13 +2124,20 @@ paths:
             schema: {$ref: '#/components/schemas/TeamMemberUpsert'}
       x-permission: [team, create, default]
       responses:
-        '201': {description: 'Membre créé'}
+        '201':
+          description: 'Membre créé'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTeamMember'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
 
   /admin/team/{id}:
     patch:
       operationId: adminUpdateTeamMember
       tags: [admin-settings]
-      summary: Mise à jour d'un membre d'équipe
+      summary: Mise à jour d'un membre d'équipe (publiée immédiatement)
       parameters:
         - name: id
           in: path
@@ -1897,7 +2150,15 @@ paths:
             schema: {$ref: '#/components/schemas/TeamMemberUpsert'}
       x-permission: [team, edit, default]
       responses:
-        '200': {description: 'Mis à jour'}
+        '200':
+          description: 'Mis à jour'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTeamMember'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '404': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
     delete:
       operationId: adminDeleteTeamMember
       tags: [admin-settings]
@@ -1910,7 +2171,13 @@ paths:
       x-permission: [team, delete, default]
       responses:
         '204': {description: 'Supprimé'}
-        '400': {$ref: '#/components/responses/Eproblem'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '404': {$ref: '#/components/responses/Eproblem'}
+        '409':
+          description: 'Fondateur protégé (`FOUNDER_PROTECTED`)'
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
 
   /admin/settings:
     get:
@@ -2132,9 +2399,11 @@ paths:
       tags: [admin-content]
       summary: Partenaires, tous statuts, dans l'ordre d'affichage
       description: |
-        Les partenaires alimentent le bloc « partenaires » de l'accueil. La
-        permission est celle des pages (`pages:view`) : ils font partie du
-        contenu éditorial, pas d'un module séparé.
+        Les partenaires alimentent le bloc « partenaires » de l'accueil et la
+        page Partenaires. La permission est celle des pages (`pages:view`) :
+        ils font partie du contenu éditorial, pas d'un module séparé.
+        Liste complète, brouillons compris ; `published_langs` indique les
+        langues effectivement servies par l'API publique.
       x-permission: [pages, view, default]
       responses:
         '200':
@@ -2142,15 +2411,18 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PartnerList'}
+        '403': {$ref: '#/components/responses/Eproblem'}
     post:
       operationId: adminCreatePartner
       tags: [admin-content]
-      summary: Crée un partenaire
+      summary: Crée un partenaire (brouillon)
       description: |
         `code` est un identifiant stable unique : un doublon renvoie `409
         CONFLICT`. `position` situe le partenaire dans le bloc ; `translations`
         porte le nom et la description par langue (`fr`, `en`).
-        La publication du partenaire suit celle de la page d'accueil.
+        La création écrit un **brouillon** : le workflow des pages s'applique
+        (`submit-review` → `approve` → `publish`) et le public ne lit que la
+        dernière version publiée.
       requestBody:
         required: true
         content:
@@ -2159,10 +2431,10 @@ paths:
       x-permission: [pages, edit, default]
       responses:
         '201':
-          description: Partenaire créé
+          description: Partenaire créé (brouillon)
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Partner'}
+              schema: {$ref: '#/components/schemas/AdminPartner'}
         '403': {$ref: '#/components/responses/Eproblem'}
         '409': {$ref: '#/components/responses/Eproblem'}
         '422': {$ref: '#/components/responses/Eproblem'}
@@ -2171,10 +2443,11 @@ paths:
     patch:
       operationId: adminUpdatePartner
       tags: [admin-content]
-      summary: Modifie un partenaire (nom, logo, lien, ordre, activation)
+      summary: Modifie un partenaire (nom, lien, ordre, activation)
       description: |
-        Mise à jour partielle : seuls les champs fournis changent. Le logo doit
-        être un média du dossier `images` (`422 VALIDATION_ERROR` sinon).
+        Met à jour le brouillon ; la version publique ne change qu'à la
+        publication. Le logo doit être un média du dossier `images`
+        (`422 VALIDATION_ERROR` sinon).
       parameters:
         - name: id
           in: path
@@ -2191,7 +2464,7 @@ paths:
           description: Partenaire mis à jour
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/Partner'}
+              schema: {$ref: '#/components/schemas/AdminPartner'}
         '403': {$ref: '#/components/responses/Eproblem'}
         '404': {$ref: '#/components/responses/Eproblem'}
         '409': {$ref: '#/components/responses/Eproblem'}
@@ -2201,8 +2474,8 @@ paths:
       tags: [admin-content]
       summary: Supprime un partenaire
       description: |
-        Suppression logique, réservée à `pages:delete` (admin) : un rédacteur
-        désactive le partenaire (`is_active=false`) au lieu de le supprimer.
+        Suppression réservée à `pages:delete` (admin) : un rédacteur désactive
+        le partenaire (`is_active=false`) au lieu de le supprimer.
       parameters:
         - name: id
           in: path
@@ -2213,6 +2486,107 @@ paths:
         '204': {description: 'Partenaire supprimé'}
         '403': {$ref: '#/components/responses/Eproblem'}
         '404': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/partners/{id}/submit-review:
+    post:
+      operationId: adminSubmitPartnerReview
+      tags: [admin-content]
+      summary: Soumet le brouillon d'un partenaire à relecture
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, edit, default]
+      responses:
+        '200':
+          description: Partenaire en relecture
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminPartner'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/partners/{id}/approve:
+    post:
+      operationId: adminApprovePartner
+      tags: [admin-content]
+      summary: Approuve un partenaire en relecture (sans auto-approbation)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, review, default]
+      responses:
+        '200':
+          description: Partenaire approuvé
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminPartner'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/partners/{id}/reject:
+    post:
+      operationId: adminRejectPartner
+      tags: [admin-content]
+      summary: Renvoie un partenaire en brouillon (motif obligatoire)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, review, default]
+      responses:
+        '200':
+          description: Partenaire renvoyé en brouillon
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminPartner'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
+
+  /admin/partners/{id}/publish:
+    post:
+      operationId: adminPublishPartner
+      tags: [admin-content]
+      summary: Publie un partenaire approuvé (copie `data` dans `published_data`)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PageTransitionRequest'}
+      x-permission: [pages, publish, default]
+      responses:
+        '200':
+          description: Partenaire publié
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminPartner'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
 
   /admin/redirects:
     get:
@@ -2648,6 +3022,7 @@ components:
             - MEDIA_IN_USE
             - POSITION_CONFLICT
             - HEADQUARTERS_PROTECTED
+            - FOUNDER_PROTECTED
         detail: {type: string}
         correlation_id: {type: string}
         errors:
@@ -2800,15 +3175,48 @@ components:
           type: array
           items: {$ref: '#/components/schemas/Sector'}
 
-    SectorUpsert:
+    AdminSector:
       type: object
-      required: [code, kind]
       properties:
+        id: {type: string, format: uuid}
         code: {type: string}
         kind: {type: string, enum: [sector, subcategory]}
         parent_id: {type: string, format: uuid, nullable: true}
         position: {type: integer}
         approved: {type: boolean}
+        status: {type: string, enum: [draft, in_review, approved, published]}
+        revision: {type: integer}
+        published_langs:
+          type: array
+          items: {type: string}
+        translations:
+          type: object
+          properties:
+            fr: {$ref: '#/components/schemas/SectorTranslationInput'}
+            en: {$ref: '#/components/schemas/SectorTranslationInput'}
+
+    SectorTranslationInput:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, maxLength: 160}
+        intro: {type: string, maxLength: 4000, nullable: true}
+
+    SectorUpsert:
+      type: object
+      required: [code, kind, translations]
+      properties:
+        code: {type: string, maxLength: 60}
+        kind: {type: string, enum: [sector, subcategory]}
+        parent_id: {type: string, format: uuid, nullable: true}
+        position: {type: integer, minimum: 0}
+        approved: {type: boolean, default: false}
+        translations:
+          type: object
+          required: [fr]
+          properties:
+            fr: {$ref: '#/components/schemas/SectorTranslationInput'}
+            en: {$ref: '#/components/schemas/SectorTranslationInput'}
 
     InterventionType:
       type: object
@@ -2820,6 +3228,42 @@ components:
         intro: {type: string}
         signature: {type: string}
         sort_order: {type: integer}
+
+    AdminInterventionType:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        sort_order: {type: integer}
+        status: {type: string, enum: [draft, in_review, approved, published]}
+        revision: {type: integer}
+        published_langs:
+          type: array
+          items: {type: string}
+        translations:
+          type: object
+          properties:
+            fr: {$ref: '#/components/schemas/InterventionTranslationInput'}
+            en: {$ref: '#/components/schemas/InterventionTranslationInput'}
+
+    InterventionTranslationInput:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, maxLength: 120}
+        intro: {type: string, maxLength: 4000, nullable: true}
+        signature: {type: string, maxLength: 500, nullable: true}
+
+    InterventionTypeUpsert:
+      type: object
+      required: [translations]
+      properties:
+        sort_order: {type: integer, minimum: 0}
+        translations:
+          type: object
+          properties:
+            fr: {$ref: '#/components/schemas/InterventionTranslationInput'}
+            en: {$ref: '#/components/schemas/InterventionTranslationInput'}
 
     Office:
       type: object
@@ -2900,17 +3344,47 @@ components:
         email: {type: string, nullable: true}
         linkedin_url: {type: string, nullable: true}
 
-    TeamMemberUpsert:
+    AdminTeamMember:
       type: object
-      required: [code]
       properties:
+        id: {type: string, format: uuid}
         code: {type: string}
+        position: {type: integer}
         is_founder: {type: boolean}
         is_active: {type: boolean}
-        position: {type: integer}
+        email: {type: string, nullable: true}
+        linkedin_url: {type: string, nullable: true}
+        translations:
+          type: object
+          properties:
+            fr: {$ref: '#/components/schemas/TeamTranslationInput'}
+            en: {$ref: '#/components/schemas/TeamTranslationInput'}
+
+    TeamTranslationInput:
+      type: object
+      required: [full_name, role]
+      properties:
+        full_name: {type: string, maxLength: 120}
+        role: {type: string, maxLength: 160}
+        bio: {type: string, maxLength: 2000, nullable: true}
+
+    TeamMemberUpsert:
+      type: object
+      required: [code, translations]
+      properties:
+        code: {type: string, maxLength: 40}
+        is_founder: {type: boolean}
+        is_active: {type: boolean}
+        position: {type: integer, minimum: 1}
         media_id: {type: string, format: uuid, nullable: true}
         email: {type: string, nullable: true}
         linkedin_url: {type: string, nullable: true}
+        translations:
+          type: object
+          required: [fr]
+          properties:
+            fr: {$ref: '#/components/schemas/TeamTranslationInput'}
+            en: {$ref: '#/components/schemas/TeamTranslationInput'}
 
     PublicationSummary:
       type: object
@@ -3345,22 +3819,48 @@ components:
               name: {type: string}
               description: {type: string, nullable: true}
 
+    AdminPartner:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string, nullable: true, description: Identifiant stable (null si non renseigné).}
+        logo_media_id: {type: string, format: uuid, nullable: true}
+        website_url: {type: string, nullable: true}
+        position: {type: integer}
+        is_active: {type: boolean}
+        status: {type: string, enum: [draft, in_review, approved, published]}
+        revision: {type: integer}
+        published_langs:
+          type: array
+          items: {type: string}
+        translations:
+          type: object
+          properties:
+            fr: {$ref: '#/components/schemas/PartnerTranslationInput'}
+            en: {$ref: '#/components/schemas/PartnerTranslationInput'}
+
+    PartnerTranslationInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 120}
+        description: {type: string, maxLength: 1000, nullable: true}
+
     PartnerUpsert:
       type: object
       required: [translations]
       properties:
-        code: {type: string}
+        code: {type: string, maxLength: 60, nullable: true}
         logo_media_id: {type: string, format: uuid, nullable: true}
-        website_url: {type: string, format: uri, nullable: true}
+        website_url: {type: string, maxLength: 500, nullable: true}
         position: {type: integer, minimum: 0}
         is_active: {type: boolean, default: true}
         translations:
           type: object
-          additionalProperties:
-            type: object
-            properties:
-              name: {type: string}
-              description: {type: string, nullable: true}
+          required: [fr]
+          properties:
+            fr: {$ref: '#/components/schemas/PartnerTranslationInput'}
+            en: {$ref: '#/components/schemas/PartnerTranslationInput'}
 
     PartnerList:
       type: object
@@ -3368,7 +3868,7 @@ components:
       properties:
         items:
           type: array
-          items: {$ref: '#/components/schemas/Partner'}
+          items: {$ref: '#/components/schemas/AdminPartner'}
 
     # ── Médias d'une publication ──
     PublicationMedia:

@@ -145,24 +145,39 @@ est le groupe Paramètres `contact` (avec schéma contractuel explicite) ou fair
 
 ## 10. Référentiels éditoriaux (partenaires, équipe, secteurs, interventions)
 
-Écrans livrés en mode mock (écran réel + seeds du site public). Points où le
-contrat ne porte pas assez pour l'écran :
+**Corrigé le 2026-11-29** : les écrans annoncés ici n'existaient pas. Ils sont
+désormais livrés en mode réel (contrat `openapi.yaml` étendu, types
+régénérés) et le mock ne sert plus qu'au développement hors ligne
+(`src/services/api/mock/editorial.ts`).
 
-| # | Écart | Ce que fait le mock | Proposition de contrat |
-|---|---|---|---|
-| 1 | `TeamMemberUpsert` ne porte pas `full_name`, `role`, `bio` | l'écriture accepte les trois champs ; le statut `is_founder` est unique (désignation exclusive) et la suppression du fondateur renvoie `409` | ajouter les textes d'équipe à l'upsert (non traduits) et documenter la protection du fondateur |
-| 2 | `SectorUpsert`/PATCH ne portent pas les titres ni l'intro | le mock accepte `translations.{fr,en}.{title,intro}` ; les titres EN vides retombent sur le FR | exposer les textes bilingues des secteurs (à l'image de `Partner.translations` ou des content translations) |
-| 3 | `PATCH /admin/intervention-types/{id}` n'accepte que `sort_order` | le mock accepte en plus les textes bilingues (`title`, `intro`) | étendre le corps de PATCH aux traductions, ou fournir un endpoint dédié |
-| 4 | `Partner.logo_media_id` reste à lier à la médiathèque | champ conservé mais non éditable dans l'écran (pas de sélecteur en v1) | MediaPicker sur l'écran Partenaires une fois la médiathèque branchée |
-| 5 | `kind` d'un secteur figé après création | l'écran désactive champ et parent à l'édition ; re-création seulement | documenter l'immutabilité de `kind` |
-| 6 | Seeds : 8 partenaires grecs (Alpha … Theta), 3 secteurs / 9 sous-catégories, fondateur `Assane KANE`, 2 types d'intervention | alignés sur `Frontend/src/data/content.data.ts` | reprendre le même jeu dans le seed Backend |
+Écrans livrés, tous branchés dans `src/app/router.tsx` :
 
-Terminaison après relecture:
-- Permissions appliquées à l'écran : `pages:view/edit/create/delete`
-  (partenaires, secteurs, interventions), `team:view/create/edit/delete`
-  (équipe), conformes à `x-permission` par opération du contrat.
-  Notamment `POST /admin/partners` exige `pages:edit` (et non `pages:create`),
-  conformément au contrat.
+| Écran | Route | Permissions |
+|---|---|---|
+| Équipe | `/equipe` | `team:view/create/edit/delete` |
+| Partenaires | `/partenaires` | `pages:view/create/edit/delete` + workflow (`edit`/`review`/`publish`) |
+| Secteurs | `/secteurs` | idem + `approved` réservé à `pages:publish` |
+| Types d'intervention | `/interventions` | idem, liste fermée (ni création ni suppression) |
+
+Écarts de contrat antérieurs, maintenant résolus :
+
+| # | Écart | Résolution |
+|---|---|---|
+| 1 | `TeamMemberUpsert` ne portait pas `full_name`, `role`, `bio` | `TeamMemberWrite.translations.{fr,en}` dans le contrat ; fondateur unique, suppression protégée (`409 FOUNDER_PROTECTED`) |
+| 2 | `SectorUpsert`/PATCH ne portaient pas les titres ni l'intro | `SectorWrite.translations.{fr,en}.{title,intro}` |
+| 3 | `PATCH /admin/intervention-types/{id}` n'acceptait que `sort_order` | accepte aussi `translations.{fr,en}.{title,intro,signature}` |
+| 4 | `Partner.logo_media_id` à lier à la médiathèque | média **gelé** : champ conservé, non éditable (pas de sélecteur en v1) |
+| 5 | `kind` d'un secteur figé après création | documenté et appliqué : `kind`/`parent_id` figés à l'édition |
+| 6 | Seeds : 8 partenaires, 3 secteurs / 9 sous-catégories, fondateur `Assane KANE`, 2 types d'intervention | alignés entre le seed Backend et `Frontend/src/data/content.data.ts` |
+
+Workflow : partenaires, secteurs et types d'intervention suivent le module
+`pages` (editor écrit, reviewer approuve, admin publie) ; seuls les bureaux et
+l'équipe, réservés à l'admin, publient immédiatement (cf.
+`Analyse/modelisation/notes/modules-sans-workflow.md`).
+
+Le mode mock reproduit ces règles (statuts, refus de publication pour
+`editor`, `approved` réservé à `pages:publish`, fondateur protégé) mais reste
+une **illustration** : seule l'API réelle fait foi (RBAC, audit, révisions).
 
 ## 11. Publications
 

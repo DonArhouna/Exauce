@@ -43,6 +43,7 @@ ERROR_CODES = frozenset(
         "SECTION_MEDIA_ALT_MISSING",
         "POSITION_CONFLICT",
         "HEADQUARTERS_PROTECTED",
+        "FOUNDER_PROTECTED",
         "RATE_LIMITED",
         "IDEMPOTENT_REPLAY_CONFLICT",
         "UPLOAD_REJECTED",
@@ -89,6 +90,10 @@ _TITLES: dict[str, dict[str, str]] = {
     "HEADQUARTERS_PROTECTED": {
         "fr": "Siège protégé : désignez un successeur",
         "en": "Headquarters protected: designate a successor",
+    },
+    "FOUNDER_PROTECTED": {
+        "fr": "Fondateur protégé : désignez d'abord un autre fondateur",
+        "en": "Founder protected: designate another founder first",
     },
     "CONFLICT": {"fr": "Conflit d'état", "en": "State conflict"},
     "RATE_LIMITED": {"fr": "Trop de requêtes", "en": "Too many requests"},

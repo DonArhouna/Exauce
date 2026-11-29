@@ -122,23 +122,36 @@ def test_invalid_payload_is_refused(client: TestClient, auth_env) -> None:  # no
 
 
 def test_headquarters_is_unique_and_protected(client: TestClient, auth_env) -> None:  # noqa: ANN001
+    """Un seul siège ; supprimer le siège est refusé (400).
+
+    Le siège du seed est restauré à la fin : `/settings/public` lit les
+    coordonnées de contact sur le siège, et un run sans siège les viderait
+    pour les tests suivants.
+    """
     login_admin(client, ROOT)
     csrf = _csrf(client)
+    seeded_hq = next((item for item in client.get(OFFICES).json() if item["is_headquarters"]), None)
     first = client.post(OFFICES, json=_payload(_code(), is_headquarters=True), headers=csrf).json()
     second = client.post(OFFICES, json=_payload(_code(), is_headquarters=True), headers=csrf).json()
 
-    offices = {item["id"]: item for item in client.get(OFFICES).json()}
-    assert offices[first["id"]]["is_headquarters"] is False
-    assert offices[second["id"]]["is_headquarters"] is True
+    try:
+        offices = {item["id"]: item for item in client.get(OFFICES).json()}
+        assert offices[first["id"]]["is_headquarters"] is False
+        assert offices[second["id"]]["is_headquarters"] is True
 
-    refused = client.delete(f"{OFFICES}/{second['id']}", headers=csrf)
-    assert refused.status_code == 400
-    assert refused.json()["code"] == "HEADQUARTERS_PROTECTED"
+        refused = client.delete(f"{OFFICES}/{second['id']}", headers=csrf)
+        assert refused.status_code == 400
+        assert refused.json()["code"] == "HEADQUARTERS_PROTECTED"
 
-    client.patch(
-        f"{OFFICES}/{second['id']}",
-        json=_payload(second["code"], is_headquarters=False),
-        headers=csrf,
-    )
-    assert client.delete(f"{OFFICES}/{second['id']}", headers=csrf).status_code == 204
-    assert client.delete(f"{OFFICES}/{first['id']}", headers=csrf).status_code == 204
+        client.patch(
+            f"{OFFICES}/{second['id']}",
+            json=_payload(second["code"], is_headquarters=False),
+            headers=csrf,
+        )
+        assert client.delete(f"{OFFICES}/{second['id']}", headers=csrf).status_code == 204
+        assert client.delete(f"{OFFICES}/{first['id']}", headers=csrf).status_code == 204
+    finally:
+        if seeded_hq is not None:
+            restored = {key: value for key, value in seeded_hq.items() if key != "id"}
+            restored["is_headquarters"] = True
+            client.patch(f"{OFFICES}/{seeded_hq['id']}", json=restored, headers=csrf)

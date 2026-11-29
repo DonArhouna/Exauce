@@ -8,8 +8,12 @@ import ForgotPasswordPage from '@/features/auth/pages/ForgotPasswordPage';
 import LoginPage from '@/features/auth/pages/LoginPage';
 import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage';
 import DashboardPage from '@/features/dashboard/pages/DashboardPage';
+import InterventionsPage from '@/features/interventions/InterventionsPage';
 import LeadsPage from '@/features/leads/LeadsPage';
 import OfficesPage from '@/features/offices/OfficesPage';
+import PartnersPage from '@/features/partners/PartnersPage';
+import SectorsPage from '@/features/sectors/SectorsPage';
+import TeamPage from '@/features/team/TeamPage';
 import PageEditPage from '@/features/pages/PageEditPage';
 import PagesListPage from '@/features/pages/PagesListPage';
 import { DASHBOARD_PATH } from '@/lib/navigation';
@@ -64,12 +68,48 @@ export function AppRoutes() {
               </RequirePermission>
             }
           />
+          <Route
+            path="/equipe"
+            element={
+              <RequirePermission module="team" action="view">
+                <TeamPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/partenaires"
+            element={
+              <RequirePermission module="pages" action="view">
+                <PartnersPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/secteurs"
+            element={
+              <RequirePermission module="pages" action="view">
+                <SectorsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/interventions"
+            element={
+              <RequirePermission module="pages" action="view">
+                <InterventionsPage />
+              </RequirePermission>
+            }
+          />
           {NAV_ITEMS.filter(
             (item) =>
               item.path !== DASHBOARD_PATH &&
               item.path !== '/pages' &&
               item.path !== '/demandes' &&
-              item.path !== '/bureaux',
+              item.path !== '/bureaux' &&
+              item.path !== '/equipe' &&
+              item.path !== '/partenaires' &&
+              item.path !== '/secteurs' &&
+              item.path !== '/interventions',
           ).map((item) => (
             <Route
               key={item.path}

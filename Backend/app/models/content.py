@@ -165,15 +165,33 @@ class PageSection(UUIDPk, Timestamped, Base):
 
 
 class InterventionType(UUIDPk, Base):
-    """Type d'intervention (2 types éditables) — §2.2."""
+    """Type d'intervention (2 types éditables) — §2.2.
+
+    Depuis le 2026-11-29, ce référentiel suit le workflow du module `pages`
+    (brouillon → relecture → publication) : `status`, `revision` et
+    `submitted_by` portent cet état.
+    """
 
     __tablename__ = "intervention_types"
 
     code: Mapped[str] = mapped_column(String(20), nullable=False)
     source_key: Mapped[str | None] = mapped_column(String(40))
     sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default=WorkflowStatus.DRAFT.value, server_default="draft"
+    )
+    revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    submitted_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
 
     __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft','in_review','approved','published')",
+            name="ck_intervention_types_status",
+        ),
         UniqueConstraint("code", name="uq_intervention_types_code"),
         Index(
             "uq_intervention_types_source_key",
@@ -185,7 +203,11 @@ class InterventionType(UUIDPk, Base):
 
 
 class Sector(UUIDPk, Timestamped, Base):
-    """Univers (sector) ou sous-catégorie (subcategory) — 3 secteurs + 9 sous-catégories."""
+    """Univers (sector) ou sous-catégorie (subcategory) — 3 secteurs + 9 sous-catégories.
+
+    `approved` reste un indicateur de validation du cabinet (visible en admin,
+    il ne filtre pas l'API publique) ; le passer à `true` exige `pages:publish`.
+    """
 
     __tablename__ = "sectors"
 
@@ -197,10 +219,23 @@ class Sector(UUIDPk, Timestamped, Base):
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default=WorkflowStatus.DRAFT.value, server_default="draft"
+    )
+    revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    submitted_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
 
     __table_args__ = (
         UniqueConstraint("code", name="uq_sectors_code"),
         CheckConstraint("kind IN ('sector','subcategory')", name="ck_sectors_kind"),
+        CheckConstraint(
+            "status IN ('draft','in_review','approved','published')",
+            name="ck_sectors_status",
+        ),
         Index(
             "uq_sectors_source_key",
             "source_key",

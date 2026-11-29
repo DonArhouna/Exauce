@@ -1231,10 +1231,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liste complète des secteurs et sous-catégories (EF-104) */
+        /**
+         * Liste complète des secteurs et sous-catégories (EF-104)
+         * @description Tous les secteurs et sous-catégories, brouillons compris, triés par
+         *     `position`. `approved` est l'indicateur de validation du cabinet : il
+         *     est visible ici, mais **ne filtre pas** l'API publique.
+         */
         get: operations["adminListSectors"];
         put?: never;
-        /** Création d'un secteur ou sous-catégorie */
+        /**
+         * Création d'un secteur ou d'une sous-catégorie (brouillon)
+         * @description Le `kind` est figé après création. `approved=true` exige
+         *     `pages:publish` ; sinon `403 FORBIDDEN`. Le brouillon suit le workflow
+         *     des pages avant d'être visible publiquement.
+         */
         post: operations["adminCreateSector"];
         delete?: never;
         options?: never;
@@ -1252,12 +1262,85 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Suppression d'un secteur */
+        /** Suppression d'un secteur (refusée s'il a des sous-catégories) */
         delete: operations["adminDeleteSector"];
         options?: never;
         head?: never;
-        /** Mise à jour d'un secteur (validation approuvée par le cabinet) */
+        /**
+         * Mise à jour d'un secteur (validation approuvée par le cabinet)
+         * @description Met à jour le brouillon ; le public garde la dernière version publiée.
+         *     Changer `kind` renvoie `422 VALIDATION_ERROR`. Passer `approved` à
+         *     `true` exige `pages:publish`.
+         */
         patch: operations["adminUpdateSector"];
+        trace?: never;
+    };
+    "/admin/sectors/{id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Soumet le brouillon d'un secteur à relecture */
+        post: operations["adminSubmitSectorReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/sectors/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approuve un secteur en relecture (sans auto-approbation) */
+        post: operations["adminApproveSector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/sectors/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renvoie un secteur en brouillon (motif obligatoire) */
+        post: operations["adminRejectSector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/sectors/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publie un secteur approuvé (copie `data` dans `published_data`) */
+        post: operations["adminPublishSector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/intervention-types": {
@@ -1267,7 +1350,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liste des modes d'intervention (EF-103) */
+        /**
+         * Liste des modes d'intervention (EF-103)
+         * @description Liste fermée du site (récurrentes / ponctuelles) : l'ordre et les
+         *     textes sont modifiables, la création et la suppression ne le sont pas.
+         *     Brouillons compris ; le public ne lit que `published_data`.
+         */
         get: operations["adminListInterventionTypes"];
         put?: never;
         post?: never;
@@ -1290,8 +1378,76 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Mise à jour d'un type d'intervention */
+        /** Mise à jour d'un type d'intervention (ordre et textes, brouillon) */
         patch: operations["adminUpdateInterventionType"];
+        trace?: never;
+    };
+    "/admin/intervention-types/{id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Soumet le brouillon d'un type d'intervention à relecture */
+        post: operations["adminSubmitInterventionTypeReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/intervention-types/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approuve un type d'intervention en relecture (sans auto-approbation) */
+        post: operations["adminApproveInterventionType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/intervention-types/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renvoie un type d'intervention en brouillon (motif obligatoire) */
+        post: operations["adminRejectInterventionType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/intervention-types/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publie un type d'intervention approuvé (copie `data` dans `published_data`) */
+        post: operations["adminPublishInterventionType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/offices": {
@@ -1337,10 +1493,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Gestion des membres de l'équipe et fondateur (EF-107) */
+        /**
+         * Gestion des membres de l'équipe et fondateur (EF-107)
+         * @description Module réservé à `admin` : une écriture est publiée immédiatement
+         *     (`data` et `published_data`). `position` ordonne les fiches ; le
+         *     fondateur vient en tête.
+         */
         get: operations["adminListTeam"];
         put?: never;
-        /** Ajout d'un membre d'équipe */
+        /**
+         * Ajout d'un membre d'équipe (publié immédiatement)
+         * @description `translations.fr` est requis ; `translations.en` absent reprend le
+         *     français. Désigner un fondateur le retire des autres fiches.
+         */
         post: operations["adminCreateTeamMember"];
         delete?: never;
         options?: never;
@@ -1362,7 +1527,7 @@ export interface paths {
         delete: operations["adminDeleteTeamMember"];
         options?: never;
         head?: never;
-        /** Mise à jour d'un membre d'équipe */
+        /** Mise à jour d'un membre d'équipe (publiée immédiatement) */
         patch: operations["adminUpdateTeamMember"];
         trace?: never;
     };
@@ -1517,18 +1682,22 @@ export interface paths {
         };
         /**
          * Partenaires, tous statuts, dans l'ordre d'affichage
-         * @description Les partenaires alimentent le bloc « partenaires » de l'accueil. La
-         *     permission est celle des pages (`pages:view`) : ils font partie du
-         *     contenu éditorial, pas d'un module séparé.
+         * @description Les partenaires alimentent le bloc « partenaires » de l'accueil et la
+         *     page Partenaires. La permission est celle des pages (`pages:view`) :
+         *     ils font partie du contenu éditorial, pas d'un module séparé.
+         *     Liste complète, brouillons compris ; `published_langs` indique les
+         *     langues effectivement servies par l'API publique.
          */
         get: operations["adminListPartners"];
         put?: never;
         /**
-         * Crée un partenaire
+         * Crée un partenaire (brouillon)
          * @description `code` est un identifiant stable unique : un doublon renvoie `409
          *     CONFLICT`. `position` situe le partenaire dans le bloc ; `translations`
          *     porte le nom et la description par langue (`fr`, `en`).
-         *     La publication du partenaire suit celle de la page d'accueil.
+         *     La création écrit un **brouillon** : le workflow des pages s'applique
+         *     (`submit-review` → `approve` → `publish`) et le public ne lit que la
+         *     dernière version publiée.
          */
         post: operations["adminCreatePartner"];
         delete?: never;
@@ -1549,18 +1718,87 @@ export interface paths {
         post?: never;
         /**
          * Supprime un partenaire
-         * @description Suppression logique, réservée à `pages:delete` (admin) : un rédacteur
-         *     désactive le partenaire (`is_active=false`) au lieu de le supprimer.
+         * @description Suppression réservée à `pages:delete` (admin) : un rédacteur désactive
+         *     le partenaire (`is_active=false`) au lieu de le supprimer.
          */
         delete: operations["adminDeletePartner"];
         options?: never;
         head?: never;
         /**
-         * Modifie un partenaire (nom, logo, lien, ordre, activation)
-         * @description Mise à jour partielle : seuls les champs fournis changent. Le logo doit
-         *     être un média du dossier `images` (`422 VALIDATION_ERROR` sinon).
+         * Modifie un partenaire (nom, lien, ordre, activation)
+         * @description Met à jour le brouillon ; la version publique ne change qu'à la
+         *     publication. Le logo doit être un média du dossier `images`
+         *     (`422 VALIDATION_ERROR` sinon).
          */
         patch: operations["adminUpdatePartner"];
+        trace?: never;
+    };
+    "/admin/partners/{id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Soumet le brouillon d'un partenaire à relecture */
+        post: operations["adminSubmitPartnerReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/partners/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approuve un partenaire en relecture (sans auto-approbation) */
+        post: operations["adminApprovePartner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/partners/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renvoie un partenaire en brouillon (motif obligatoire) */
+        post: operations["adminRejectPartner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/partners/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publie un partenaire approuvé (copie `data` dans `published_data`) */
+        post: operations["adminPublishPartner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/redirects": {
@@ -1823,7 +2061,7 @@ export interface components {
              * @description Code d'erreur stable
              * @enum {string}
              */
-            code: "VALIDATION_ERROR" | "UNKNOWN_LANG" | "CONTENT_NOT_FOUND" | "REDIRECTED" | "UNAUTHENTICATED" | "SESSION_EXPIRED" | "MFA_REQUIRED" | "FORBIDDEN" | "CSRF_TOKEN_MISSING" | "CSRF_TOKEN_MISMATCH" | "NOT_PERMITTED_LANG" | "INVALID_TRANSITION" | "CONFLICT" | "RATE_LIMITED" | "IDEMPOTENT_REPLAY_CONFLICT" | "UPLOAD_REJECTED" | "IDOR_BLOCKED" | "TOKEN_EXPIRED" | "NOT_IMPLEMENTED" | "SERVER_ERROR" | "MFA_ALREADY_ENABLED" | "MFA_ENROLLMENT_REQUIRED" | "MFA_CODE_INVALID" | "RECOVERY_CODE_INVALID" | "AUTO_APPROVAL_FORBIDDEN" | "SECTION_TYPE_NOT_EDITABLE" | "SECTION_MEDIA_ALT_MISSING" | "MEDIA_IN_USE" | "POSITION_CONFLICT" | "HEADQUARTERS_PROTECTED";
+            code: "VALIDATION_ERROR" | "UNKNOWN_LANG" | "CONTENT_NOT_FOUND" | "REDIRECTED" | "UNAUTHENTICATED" | "SESSION_EXPIRED" | "MFA_REQUIRED" | "FORBIDDEN" | "CSRF_TOKEN_MISSING" | "CSRF_TOKEN_MISMATCH" | "NOT_PERMITTED_LANG" | "INVALID_TRANSITION" | "CONFLICT" | "RATE_LIMITED" | "IDEMPOTENT_REPLAY_CONFLICT" | "UPLOAD_REJECTED" | "IDOR_BLOCKED" | "TOKEN_EXPIRED" | "NOT_IMPLEMENTED" | "SERVER_ERROR" | "MFA_ALREADY_ENABLED" | "MFA_ENROLLMENT_REQUIRED" | "MFA_CODE_INVALID" | "RECOVERY_CODE_INVALID" | "AUTO_APPROVAL_FORBIDDEN" | "SECTION_TYPE_NOT_EDITABLE" | "SECTION_MEDIA_ALT_MISSING" | "MEDIA_IN_USE" | "POSITION_CONFLICT" | "HEADQUARTERS_PROTECTED" | "FOUNDER_PROTECTED";
             detail?: string;
             correlation_id?: string;
             errors?: {
@@ -1941,6 +2179,29 @@ export interface components {
             approved?: boolean;
             subcategories?: components["schemas"]["Sector"][];
         };
+        AdminSector: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            /** @enum {string} */
+            kind?: "sector" | "subcategory";
+            /** Format: uuid */
+            parent_id?: string | null;
+            position?: number;
+            approved?: boolean;
+            /** @enum {string} */
+            status?: "draft" | "in_review" | "approved" | "published";
+            revision?: number;
+            published_langs?: string[];
+            translations?: {
+                fr?: components["schemas"]["SectorTranslationInput"];
+                en?: components["schemas"]["SectorTranslationInput"];
+            };
+        };
+        SectorTranslationInput: {
+            title: string;
+            intro?: string | null;
+        };
         SectorUpsert: {
             code: string;
             /** @enum {string} */
@@ -1948,7 +2209,12 @@ export interface components {
             /** Format: uuid */
             parent_id?: string | null;
             position?: number;
-            approved?: boolean;
+            /** @default false */
+            approved: boolean;
+            translations: {
+                fr: components["schemas"]["SectorTranslationInput"];
+                en?: components["schemas"]["SectorTranslationInput"];
+            };
         };
         InterventionType: {
             /** Format: uuid */
@@ -1959,6 +2225,32 @@ export interface components {
             intro?: string;
             signature?: string;
             sort_order?: number;
+        };
+        AdminInterventionType: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            sort_order?: number;
+            /** @enum {string} */
+            status?: "draft" | "in_review" | "approved" | "published";
+            revision?: number;
+            published_langs?: string[];
+            translations?: {
+                fr?: components["schemas"]["InterventionTranslationInput"];
+                en?: components["schemas"]["InterventionTranslationInput"];
+            };
+        };
+        InterventionTranslationInput: {
+            title: string;
+            intro?: string | null;
+            signature?: string | null;
+        };
+        InterventionTypeUpsert: {
+            sort_order?: number;
+            translations: {
+                fr?: components["schemas"]["InterventionTranslationInput"];
+                en?: components["schemas"]["InterventionTranslationInput"];
+            };
         };
         Office: {
             /** Format: uuid */
@@ -2024,6 +2316,25 @@ export interface components {
             email?: string | null;
             linkedin_url?: string | null;
         };
+        AdminTeamMember: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            position?: number;
+            is_founder?: boolean;
+            is_active?: boolean;
+            email?: string | null;
+            linkedin_url?: string | null;
+            translations?: {
+                fr?: components["schemas"]["TeamTranslationInput"];
+                en?: components["schemas"]["TeamTranslationInput"];
+            };
+        };
+        TeamTranslationInput: {
+            full_name: string;
+            role: string;
+            bio?: string | null;
+        };
         TeamMemberUpsert: {
             code: string;
             is_founder?: boolean;
@@ -2033,6 +2344,10 @@ export interface components {
             media_id?: string | null;
             email?: string | null;
             linkedin_url?: string | null;
+            translations: {
+                fr: components["schemas"]["TeamTranslationInput"];
+                en?: components["schemas"]["TeamTranslationInput"];
+            };
         };
         PublicationSummary: {
             /** Format: uuid */
@@ -2393,24 +2708,44 @@ export interface components {
                 };
             };
         };
-        PartnerUpsert: {
-            code?: string;
+        AdminPartner: {
+            /** Format: uuid */
+            id?: string;
+            /** @description Identifiant stable (null si non renseigné). */
+            code?: string | null;
             /** Format: uuid */
             logo_media_id?: string | null;
-            /** Format: uri */
+            website_url?: string | null;
+            position?: number;
+            is_active?: boolean;
+            /** @enum {string} */
+            status?: "draft" | "in_review" | "approved" | "published";
+            revision?: number;
+            published_langs?: string[];
+            translations?: {
+                fr?: components["schemas"]["PartnerTranslationInput"];
+                en?: components["schemas"]["PartnerTranslationInput"];
+            };
+        };
+        PartnerTranslationInput: {
+            name: string;
+            description?: string | null;
+        };
+        PartnerUpsert: {
+            code?: string | null;
+            /** Format: uuid */
+            logo_media_id?: string | null;
             website_url?: string | null;
             position?: number;
             /** @default true */
             is_active: boolean;
             translations: {
-                [key: string]: {
-                    name?: string;
-                    description?: string | null;
-                };
+                fr: components["schemas"]["PartnerTranslationInput"];
+                en?: components["schemas"]["PartnerTranslationInput"];
             };
         };
         PartnerList: {
-            items: components["schemas"]["Partner"][];
+            items: components["schemas"]["AdminPartner"][];
         };
         /**
          * @description Média attaché à une publication. `cover_media_id` et `media_count` de
@@ -4741,9 +5076,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Sector"][];
+                    "application/json": components["schemas"]["AdminSector"][];
                 };
             };
+            403: components["responses"]["Eproblem"];
         };
     };
     adminCreateSector: {
@@ -4759,13 +5095,18 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Secteur créé */
+            /** @description Secteur créé (brouillon) */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminSector"];
+                };
             };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     adminDeleteSector: {
@@ -4786,6 +5127,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
         };
     };
     adminUpdateSector: {
@@ -4799,20 +5142,136 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    approved?: boolean;
-                    position?: number;
-                };
+                "application/json": components["schemas"]["SectorUpsert"];
             };
         };
         responses: {
-            /** @description Mis à jour */
+            /** @description Brouillon mis à jour */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminSector"];
+                };
             };
+            403: components["responses"]["Eproblem"];
+            404: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
+        };
+    };
+    adminSubmitSectorReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Secteur en relecture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSector"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+        };
+    };
+    adminApproveSector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Secteur approuvé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSector"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+        };
+    };
+    adminRejectSector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Secteur renvoyé en brouillon */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSector"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
+        };
+    };
+    adminPublishSector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Secteur publié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSector"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
         };
     };
     adminListInterventionTypes: {
@@ -4830,9 +5289,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InterventionType"][];
+                    "application/json": components["schemas"]["AdminInterventionType"][];
                 };
             };
+            403: components["responses"]["Eproblem"];
         };
     };
     adminUpdateInterventionType: {
@@ -4846,19 +5306,136 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    sort_order?: number;
-                };
+                "application/json": components["schemas"]["InterventionTypeUpsert"];
             };
         };
         responses: {
-            /** @description Mis à jour */
+            /** @description Brouillon mis à jour */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminInterventionType"];
+                };
             };
+            403: components["responses"]["Eproblem"];
+            404: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
+        };
+    };
+    adminSubmitInterventionTypeReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Type d'intervention en relecture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInterventionType"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+        };
+    };
+    adminApproveInterventionType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Type d'intervention approuvé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInterventionType"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+        };
+    };
+    adminRejectInterventionType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Type d'intervention renvoyé en brouillon */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInterventionType"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
+        };
+    };
+    adminPublishInterventionType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Type d'intervention publié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInterventionType"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
         };
     };
     adminListOffices: {
@@ -4963,9 +5540,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TeamMember"][];
+                    "application/json": components["schemas"]["AdminTeamMember"][];
                 };
             };
+            403: components["responses"]["Eproblem"];
         };
     };
     adminCreateTeamMember: {
@@ -4986,8 +5564,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminTeamMember"];
+                };
             };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     adminDeleteTeamMember: {
@@ -5008,7 +5591,17 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["Eproblem"];
+            403: components["responses"]["Eproblem"];
+            404: components["responses"]["Eproblem"];
+            /** @description Fondateur protégé (`FOUNDER_PROTECTED`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     adminUpdateTeamMember: {
@@ -5031,8 +5624,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminTeamMember"];
+                };
             };
+            403: components["responses"]["Eproblem"];
+            404: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
         };
     };
     adminListSettings: {
@@ -5279,6 +5878,7 @@ export interface operations {
                     "application/json": components["schemas"]["PartnerList"];
                 };
             };
+            403: components["responses"]["Eproblem"];
         };
     };
     adminCreatePartner: {
@@ -5294,13 +5894,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Partenaire créé */
+            /** @description Partenaire créé (brouillon) */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Partner"];
+                    "application/json": components["schemas"]["AdminPartner"];
                 };
             };
             403: components["responses"]["Eproblem"];
@@ -5351,13 +5951,126 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Partner"];
+                    "application/json": components["schemas"]["AdminPartner"];
                 };
             };
             403: components["responses"]["Eproblem"];
             404: components["responses"]["Eproblem"];
             409: components["responses"]["Eproblem"];
             422: components["responses"]["Eproblem"];
+        };
+    };
+    adminSubmitPartnerReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Partenaire en relecture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPartner"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+        };
+    };
+    adminApprovePartner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Partenaire approuvé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPartner"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+        };
+    };
+    adminRejectPartner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Partenaire renvoyé en brouillon */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPartner"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
+        };
+    };
+    adminPublishPartner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Partenaire publié */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPartner"];
+                };
+            };
+            403: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
         };
     };
     adminListRedirects: {

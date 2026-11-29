@@ -658,5 +658,169 @@
       "title": "No office yet",
       "description": "Create the first office to publish it on the site."
     }
+  },
+  "partners": {
+    "title": "Partners",
+    "subtitle": "Partner organisations of the firm. Bilingual texts; the writer drafts, the reviewer approves, the admin publishes.",
+    "create": "New partner",
+    "loadError": "Unable to load partners.",
+    "active": "Active",
+    "inactive": "Inactive",
+    "saved": "Partner created.",
+    "updated": "Partner updated.",
+    "error": "Saving failed.",
+    "columns": {
+      "partner": "Partner (FR)",
+      "nameEn": "Name (EN)",
+      "position": "Order",
+      "status": "Status"
+    },
+    "fields": {
+      "code": "Code",
+      "position": "Order",
+      "website": "Website",
+      "name": "Name",
+      "description": "Description",
+      "descriptionHint": "Short description shown on the site’s partners page.",
+      "active": "Show on the site"
+    },
+    "formHint": "The FR name is required; an empty EN version falls back to FR.",
+    "createTitle": "New partner",
+    "editTitle": "Edit partner",
+    "editOpen": "Edit partner {{name}}",
+    "delete": {
+      "open": "Delete partner {{name}}",
+      "title": "Delete this partner?",
+      "description": "{{name}} will disappear from the site partners page.",
+      "done": "Partner deleted.",
+      "error": "Delete failed."
+    },
+    "empty": {
+      "title": "No partner",
+      "description": "Add the first partner to display it on the site."
+    }
+  },
+  "team": {
+    "title": "Team",
+    "subtitle": "Firm members displayed on the page. Name, role and biography are entered in French and English; each write is published immediately.",
+    "create": "Add member",
+    "loadError": "Unable to load the team.",
+    "saved": "Member added.",
+    "updated": "Member updated.",
+    "error": "Saving failed.",
+    "founder": "Founder",
+    "active": "Shown",
+    "inactive": "Hidden",
+    "columns": {
+      "member": "Member",
+      "role": "Role",
+      "position": "Order",
+      "status": "Status"
+    },
+    "fields": {
+      "code": "Code",
+      "position": "Order",
+      "name": "Display name",
+      "role": "Role",
+      "bio": "Biography",
+      "bioHint": "Background and role of the member, shown on the site’s team page.",
+      "email": "Professional email",
+      "linkedin": "LinkedIn profile",
+      "active": "Show on the site",
+      "founder": "Founding member"
+    },
+    "formHint": "One founder only: ticking the status removes it from other members.",
+    "createTitle": "Add member",
+    "editTitle": "Edit member",
+    "editOpen": "Edit member {{name}}",
+    "delete": {
+      "open": "Delete member {{name}}",
+      "title": "Delete this member?",
+      "description": "{{name}} will disappear from the team page. The founder cannot be deleted.",
+      "done": "Member deleted.",
+      "error": "Delete failed (the founder is protected)."
+    },
+    "empty": {
+      "title": "Empty team",
+      "description": "Add the firm's founder to display them on the site."
+    }
+  },
+  "sectors": {
+    "title": "Sectors",
+    "subtitle": "Target clientele: sectors and subcategories. “Approved” is a firm indicator; it does not gate publication, which follows the pages workflow.",
+    "create": "New sector",
+    "loadError": "Unable to load sectors.",
+    "saved": "Sector saved.",
+    "updated": "Sector updated.",
+    "error": "Saving failed.",
+    "approved": "Approved",
+    "draft": "Pending",
+    "kindSector": "Sector",
+    "kindSubcategory": "Subcategory",
+    "addSubcategory": "Add subcategory",
+    "columns": {
+      "sector": "Sector",
+      "position": "Order",
+      "status": "Approval"
+    },
+    "fields": {
+      "code": "Code",
+      "kind": "Type",
+      "parent": "Parent sector",
+      "position": "Order",
+      "title": "Title",
+      "intro": "Introduction",
+      "approved": "Approved by the firm"
+    },
+    "formHint": "FR title required; an empty EN title falls back to FR. The type is fixed after creation.",
+    "createTitle": "New sector",
+    "editTitle": "Edit sector",
+    "editOpen": "Edit {{name}}",
+    "delete": {
+      "open": "Delete {{name}}",
+      "title": "Delete this sector?",
+      "description": "{{name}} will disappear from the clientele page. Delete its subcategories first.",
+      "done": "Sector deleted.",
+      "error": "Delete failed."
+    },
+    "empty": {
+      "title": "No sector",
+      "description": "Create the Public, Private and Non-Governmental sectors."
+    }
+  },
+  "interventions": {
+    "title": "Engagement types",
+    "subtitle": "Closed list per the contract: recurring and one-off. Order and bilingual texts are editable; publication follows the pages workflow.",
+    "loadError": "Unable to load engagement types.",
+    "saved": "Engagement type saved.",
+    "error": "Saving failed.",
+    "readOnly": "Your role only allows reading.",
+    "empty": "No engagement type.",
+    "fields": {
+      "title": "Title",
+      "intro": "Introduction",
+      "introHint": "Two or three sentences shown under the title on the public site.",
+      "order": "Order",
+      "signature": "Signature"
+    }
+  },
+  "contentStatus": {
+    "draft": "Draft",
+    "in_review": "In review",
+    "approved": "Approved",
+    "published": "Published"
+  },
+  "contentWorkflow": {
+    "submit": "Submit for review",
+    "approve": "Approve",
+    "reject": "Reject",
+    "publish": "Publish",
+    "none": "No action available for this status and your rights.",
+    "error": "The action failed.",
+    "autoApproval": "You cannot approve your own submission.",
+    "comment": "Rejection reason",
+    "commentRequired": "A reason is required.",
+    "rejectTitle": "Reject the content",
+    "rejectDescription": "The reason is sent to the writer."
   }
 }

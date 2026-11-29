@@ -350,6 +350,8 @@ async def run_seed(
                 "parent_id": sector_ids[parent_code] if parent_code else None,
                 "position": sector["position"],
                 "approved": sector["approved"],
+                # State du workflow : le seed republie (rejeu idempotent).
+                "status": "published",
             },
             entity="sectors",
             stats=stats,
@@ -362,7 +364,11 @@ async def run_seed(
             session,
             InterventionType,
             key={"source_key": itype["source_key"]},
-            attrs={"code": itype["code"], "sort_order": itype["sort_order"]},
+            attrs={
+                "code": itype["code"],
+                "sort_order": itype["sort_order"],
+                "status": "published",
+            },
             entity="intervention_types",
             stats=stats,
         )
@@ -427,6 +433,7 @@ async def run_seed(
                 "website_url": partner["website_url"],
                 "position": partner["position"],
                 "is_active": partner["is_active"],
+                "status": "published",
             },
             entity="partners",
             stats=stats,

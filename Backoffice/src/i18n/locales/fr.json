@@ -658,5 +658,169 @@
       "title": "Aucun bureau",
       "description": "Créez le premier bureau pour l'afficher sur le site."
     }
+  },
+  "partners": {
+    "title": "Partenaires",
+    "subtitle": "Organisations partenaires du cabinet. Textes bilingues ; l’éditeur écrit un brouillon, le relecteur approuve, l’admin publie.",
+    "create": "Nouveau partenaire",
+    "loadError": "Impossible de charger les partenaires.",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "saved": "Partenaire créé.",
+    "updated": "Partenaire mis à jour.",
+    "error": "L’enregistrement a échoué.",
+    "columns": {
+      "partner": "Partenaire (FR)",
+      "nameEn": "Nom (EN)",
+      "position": "Ordre",
+      "status": "Statut"
+    },
+    "fields": {
+      "code": "Code",
+      "position": "Ordre",
+      "website": "Site web",
+      "name": "Nom",
+      "description": "Description",
+      "descriptionHint": "Description courte affichée sur la page partenaires du site.",
+      "active": "Afficher sur le site"
+    },
+    "formHint": "Le nom FR est obligatoire ; la version EN vide reprend le FR.",
+    "createTitle": "Nouveau partenaire",
+    "editTitle": "Modifier le partenaire",
+    "editOpen": "Modifier le partenaire {{name}}",
+    "delete": {
+      "open": "Supprimer le partenaire {{name}}",
+      "title": "Supprimer ce partenaire ?",
+      "description": "{{name}} disparaîtra de la page partenaires du site.",
+      "done": "Partenaire supprimé.",
+      "error": "La suppression a échoué."
+    },
+    "empty": {
+      "title": "Aucun partenaire",
+      "description": "Ajoutez le premier partenaire pour l’afficher sur le site."
+    }
+  },
+  "team": {
+    "title": "Équipe",
+    "subtitle": "Membres du cabinet affichés sur la page. Nom, rôle et biographie se saisissent en français et en anglais ; une écriture est publiée immédiatement.",
+    "create": "Ajouter un membre",
+    "loadError": "Impossible de charger l’équipe.",
+    "saved": "Membre ajouté.",
+    "updated": "Membre mis à jour.",
+    "error": "L’enregistrement a échoué.",
+    "founder": "Fondateur",
+    "active": "Affiché",
+    "inactive": "Masqué",
+    "columns": {
+      "member": "Membre",
+      "role": "Rôle",
+      "position": "Ordre",
+      "status": "Statut"
+    },
+    "fields": {
+      "code": "Code",
+      "position": "Ordre",
+      "name": "Nom affiché",
+      "role": "Rôle",
+      "bio": "Biographie",
+      "bioHint": "Parcours et rôle du membre, affichés sur la page équipe du site.",
+      "email": "E-mail professionnel",
+      "linkedin": "Profil LinkedIn",
+      "active": "Afficher sur le site",
+      "founder": "Membre fondateur"
+    },
+    "formHint": "Un seul fondateur : cocher le statut le retire des autres membres.",
+    "createTitle": "Ajouter un membre",
+    "editTitle": "Modifier le membre",
+    "editOpen": "Modifier le membre {{name}}",
+    "delete": {
+      "open": "Supprimer le membre {{name}}",
+      "title": "Supprimer ce membre ?",
+      "description": "{{name}} disparaîtra de la page équipe. Le fondateur ne peut pas être supprimé.",
+      "done": "Membre supprimé.",
+      "error": "La suppression a échoué (le fondateur est protégé)."
+    },
+    "empty": {
+      "title": "Équipe vide",
+      "description": "Ajoutez le fondateur du cabinet pour l’afficher sur le site."
+    }
+  },
+  "sectors": {
+    "title": "Secteurs",
+    "subtitle": "Clientèle cible : secteurs et sous-catégories. « Validé » est un indicateur du cabinet ; il ne conditionne pas la publication, qui suit le workflow des pages.",
+    "create": "Nouveau secteur",
+    "loadError": "Impossible de charger les secteurs.",
+    "saved": "Secteur enregistré.",
+    "updated": "Secteur mis à jour.",
+    "error": "L’enregistrement a échoué.",
+    "approved": "Validé",
+    "draft": "En attente",
+    "kindSector": "Secteur",
+    "kindSubcategory": "Sous-catégorie",
+    "addSubcategory": "Ajouter une sous-catégorie",
+    "columns": {
+      "sector": "Secteur",
+      "position": "Ordre",
+      "status": "Validation"
+    },
+    "fields": {
+      "code": "Code",
+      "kind": "Type",
+      "parent": "Secteur parent",
+      "position": "Ordre",
+      "title": "Titre",
+      "intro": "Introduction",
+      "approved": "Validé par le cabinet"
+    },
+    "formHint": "Titre FR obligatoire ; le titre EN vide reprend le FR. Le type est figé après création.",
+    "createTitle": "Nouveau secteur",
+    "editTitle": "Modifier le secteur",
+    "editOpen": "Modifier {{name}}",
+    "delete": {
+      "open": "Supprimer {{name}}",
+      "title": "Supprimer ce secteur ?",
+      "description": "{{name}} disparaîtra de la page clientèle. Supprimez d’abord ses sous-catégories.",
+      "done": "Secteur supprimé.",
+      "error": "La suppression a échoué."
+    },
+    "empty": {
+      "title": "Aucun secteur",
+      "description": "Créez les secteurs Public, Privé et Non-gouvernemental."
+    }
+  },
+  "interventions": {
+    "title": "Types d’intervention",
+    "subtitle": "Liste fermée du contrat : récurrentes et ponctuelles. L’ordre et les textes bilingues sont modifiables ; la publication suit le workflow des pages.",
+    "loadError": "Impossible de charger les types d’intervention.",
+    "saved": "Type d’intervention enregistré.",
+    "error": "L’enregistrement a échoué.",
+    "readOnly": "Votre rôle ne permet que la lecture.",
+    "empty": "Aucun type d’intervention.",
+    "fields": {
+      "title": "Titre",
+      "intro": "Introduction",
+      "introHint": "Deux ou trois phrases affichées sous le titre sur le site public.",
+      "order": "Ordre",
+      "signature": "Signature"
+    }
+  },
+  "contentStatus": {
+    "draft": "Brouillon",
+    "in_review": "En relecture",
+    "approved": "Approuvé",
+    "published": "Publié"
+  },
+  "contentWorkflow": {
+    "submit": "Soumettre à relecture",
+    "approve": "Approuver",
+    "reject": "Rejeter",
+    "publish": "Publier",
+    "none": "Aucune action disponible pour ce statut et vos droits.",
+    "error": "L’action a échoué.",
+    "autoApproval": "Vous ne pouvez pas approuver votre propre soumission.",
+    "comment": "Motif du rejet",
+    "commentRequired": "Le motif est obligatoire.",
+    "rejectTitle": "Rejeter le contenu",
+    "rejectDescription": "Le motif est transmis au rédacteur."
   }
 }

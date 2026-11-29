@@ -215,3 +215,120 @@ export interface OfficeWrite {
   translations: Record<ContentLang, OfficeTranslation>;
 }
 
+
+// ── Référentiels éditoriaux (workflow du module pages) ──────────
+/** Statuts du workflow éditorial (pages, partenaires, secteurs, interventions). */
+export type ContentStatus = 'draft' | 'in_review' | 'approved' | 'published';
+
+/** Textes bilingues d'un membre d'équipe. */
+export interface TeamTranslation {
+  full_name: string;
+  role: string;
+  bio: string | null;
+}
+
+/** Membre d'équipe en administration (module `team`, publication immédiate). */
+export interface AdminTeamMember {
+  id: string;
+  code: string;
+  position: number;
+  is_founder: boolean;
+  is_active: boolean;
+  email: string | null;
+  linkedin_url: string | null;
+  translations: Partial<Record<ContentLang, TeamTranslation>>;
+}
+
+export interface TeamMemberWrite {
+  code: string;
+  position?: number;
+  is_founder?: boolean;
+  is_active?: boolean;
+  email?: string | null;
+  linkedin_url?: string | null;
+  translations: Partial<Record<ContentLang, TeamTranslation>>;
+}
+
+/** Nom et description bilingues d'un partenaire. */
+export interface PartnerTranslation {
+  name: string;
+  description: string | null;
+}
+
+export interface AdminPartner {
+  id: string;
+  code: string | null;
+  logo_media_id: string | null;
+  website_url: string | null;
+  position: number;
+  is_active: boolean;
+  status: ContentStatus;
+  revision: number;
+  published_langs: string[];
+  translations: Partial<Record<ContentLang, PartnerTranslation>>;
+}
+
+export interface PartnerWrite {
+  code?: string | null;
+  website_url?: string | null;
+  position?: number;
+  is_active?: boolean;
+  translations: Partial<Record<ContentLang, PartnerTranslation>>;
+}
+
+/** Liste des partenaires (`GET /admin/partners`). */
+export interface PartnerList {
+  items: AdminPartner[];
+}
+
+/** Titre et introduction bilingues d'un secteur. */
+export interface SectorTranslation {
+  title: string;
+  intro: string | null;
+}
+
+export type SectorKind = 'sector' | 'subcategory';
+
+export interface AdminSector {
+  id: string;
+  code: string;
+  kind: SectorKind;
+  parent_id: string | null;
+  position: number;
+  approved: boolean;
+  status: ContentStatus;
+  revision: number;
+  published_langs: string[];
+  translations: Partial<Record<ContentLang, SectorTranslation>>;
+}
+
+export interface SectorWrite {
+  code: string;
+  kind: SectorKind;
+  parent_id: string | null;
+  position?: number;
+  approved?: boolean;
+  translations: Partial<Record<ContentLang, SectorTranslation>>;
+}
+
+/** Textes bilingues d'un type d'intervention. */
+export interface InterventionTranslation {
+  title: string;
+  intro: string | null;
+  signature: string | null;
+}
+
+export interface AdminIntervention {
+  id: string;
+  code: string;
+  sort_order: number;
+  status: ContentStatus;
+  revision: number;
+  published_langs: string[];
+  translations: Partial<Record<ContentLang, InterventionTranslation>>;
+}
+
+export interface InterventionWrite {
+  sort_order?: number;
+  translations: Partial<Record<ContentLang, InterventionTranslation>>;
+}

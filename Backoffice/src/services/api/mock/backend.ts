@@ -58,6 +58,7 @@ import {
   updateLeadStatus,
 } from './leads';
 import { createOffice, deleteOffice, listOffices, updateOffice } from './offices';
+import { handleEditorial } from './editorial';
 
 export interface MockRequest {
   method: string;
@@ -795,6 +796,14 @@ export async function mockRequest(request: MockRequest): Promise<MockResponse> {
   if (route === 'POST /admin/publication-jobs') return triggerPublication(request);
   if (route === 'GET /admin/publication-jobs/current') return publicationStatus();
   if (route === 'GET /admin/pages') return pagesList();
+
+  const editorial = handleEditorial(request, {
+    problem,
+    requirePages,
+    requireSessionAndCsrf,
+  });
+  if (editorial) return editorial;
+
   if (route === 'GET /admin/section-types') return sectionTypes();
 
   const workflowMatch = request.path.match(
