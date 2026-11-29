@@ -101,3 +101,21 @@ UI, hors périmètre : recherche, sélecteur de langue, pagination, états de ch
 Les SEO renseignés reprennent les titres et descriptions des locales et composants Frontend ; toute nouvelle rédaction SEO est **à confirmer par le cabinet**. Le Frontend n’utilise pas encore ces valeurs provenant du Backoffice : `HomePage` ne transmet pas `meta.homeDescription` à `Page`, qui utilise alors le titre en repli, et les pages ne chargent pas les données d’administration. La valeur de locale home reste préremplie comme texte source, à confirmer par le cabinet avant branchement public. La route Partenaires n’existe pas dans `Frontend/src/App.tsx` ; ses valeurs SEO restent vides et le panneau indique le repli 404.
 
 Le mock contient **27 blocs** après migration des cinq `page_header` dans le panneau Page ; le seed Backend en compte encore **32**. Aucun fichier d'`Analyse/` n'est modifié.
+
+## 6. Bureaux - adresse et mentions légales (bloquants de mise en ligne)
+
+L'adresse postale complète du siège et les mentions légales ne sont pas
+encore confirmées par le cabinet : elles constituent des **bloquants de
+mise en ligne** du bureau public et de la page Mentions légales. Aucune
+valeur ne doit être affichée tant que le document source n'a pas été
+validé.
+
+- Provenance des coordonnées publiées : le document source de référence
+  est le dossier `Analyse/` (inventaire contenu / modélisation), qui n'est
+  pas modifiable ; les valeurs actuellement affichées dans le mock
+  proviennent de `Frontend/src/data/content.data.ts` et des locales, et
+  sont marquées « à confirmer ».
+- Tant que ces champs ne sont pas confirmés, le bureau public affiche
+  les coordonnées en texte d'attente (e-mail, téléphones) sans adresse
+  postale complète, et la page Mentions légales conserve son placeholder
+  « à confirmer ».
