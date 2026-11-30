@@ -65,7 +65,9 @@ def _transition(client: TestClient, sector_id: str, action: str, revision: int, 
 
 def _publish(client: TestClient, sector_id: str) -> None:
     login_admin(client, EDITOR)
-    submitted = _transition(client, sector_id, "submit-review", _sector(client, sector_id)["revision"])
+    submitted = _transition(
+        client, sector_id, "submit-review", _sector(client, sector_id)["revision"]
+    )
     assert submitted.status_code == 200, submitted.text
     login_admin(client, REVIEWER)
     approved = _transition(client, sector_id, "approve", _sector(client, sector_id)["revision"])

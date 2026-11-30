@@ -96,9 +96,7 @@ def _serialize(
 
 
 async def _detail(db: AsyncSession, item: InterventionType) -> dict[str, Any]:
-    translations = await load_translations(
-        db, entity_type="interventiontype", entity_ids=[item.id]
-    )
+    translations = await load_translations(db, entity_type="interventiontype", entity_ids=[item.id])
     return _serialize(item, translations.get(item.id, {}))
 
 

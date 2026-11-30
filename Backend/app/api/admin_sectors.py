@@ -185,9 +185,7 @@ async def list_sectors(
 ) -> list[dict[str, Any]]:
     """Secteurs et sous-catégories, brouillons compris, dans l'ordre d'affichage."""
     items = list(
-        (
-            await db.execute(select(Sector).order_by(Sector.position, Sector.code))
-        ).scalars()
+        (await db.execute(select(Sector).order_by(Sector.position, Sector.code))).scalars()
     )
     translations = await load_translations(
         db, entity_type="sector", entity_ids=[item.id for item in items]
@@ -231,9 +229,7 @@ async def create_sector(
             entity_id=item.id,
             lang=lang,
             data=translation.model_dump(),
-            slug=await unique_slug(
-                db, entity_type="sector", lang=lang, base=translation.title
-            ),
+            slug=await unique_slug(db, entity_type="sector", lang=lang, base=translation.title),
             published=False,
         )
     await audit(
@@ -317,7 +313,9 @@ async def delete_sector(
     """Supprime un secteur sans enfant (réservé à `pages:delete`)."""
     item = await _sector(db, sector_id)
     children = (
-        await db.execute(select(func.count()).select_from(Sector).where(Sector.parent_id == item.id))
+        await db.execute(
+            select(func.count()).select_from(Sector).where(Sector.parent_id == item.id)
+        )
     ).scalar_one()
     if children:
         raise ApiError(

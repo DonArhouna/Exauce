@@ -95,14 +95,10 @@ class PartnerWrite(BaseModel):
 
 
 def _published_langs(translations: dict[str, EntityTranslation]) -> list[str]:
-    return sorted(
-        lang for lang, row in translations.items() if row.published_data is not None
-    )
+    return sorted(lang for lang, row in translations.items() if row.published_data is not None)
 
 
-def _serialize(
-    partner: Partner, translations: dict[str, EntityTranslation]
-) -> dict[str, Any]:
+def _serialize(partner: Partner, translations: dict[str, EntityTranslation]) -> dict[str, Any]:
     payload: dict[str, Any] = {}
     for lang in LANGS:
         row = translations.get(lang)
@@ -126,9 +122,7 @@ def _serialize(
 
 
 async def _detail(db: AsyncSession, partner: Partner) -> dict[str, Any]:
-    translations = await load_translations(
-        db, entity_type="partner", entity_ids=[partner.id]
-    )
+    translations = await load_translations(db, entity_type="partner", entity_ids=[partner.id])
     return _serialize(partner, translations.get(partner.id, {}))
 
 
@@ -166,9 +160,7 @@ async def list_partners(
         db, entity_type="partner", entity_ids=[partner.id for partner in partners]
     )
     return {
-        "items": [
-            _serialize(partner, translations.get(partner.id, {})) for partner in partners
-        ]
+        "items": [_serialize(partner, translations.get(partner.id, {})) for partner in partners]
     }
 
 
@@ -208,9 +200,7 @@ async def create_partner(
             entity_id=partner.id,
             lang=lang,
             data=translation.model_dump(),
-            slug=await unique_slug(
-                db, entity_type="partner", lang=lang, base=translation.name
-            ),
+            slug=await unique_slug(db, entity_type="partner", lang=lang, base=translation.name),
             published=False,
         )
     await audit(

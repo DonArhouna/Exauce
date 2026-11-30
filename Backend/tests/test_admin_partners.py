@@ -106,7 +106,9 @@ def test_editor_cannot_publish_partner(client: TestClient, auth_env) -> None:  #
 def test_draft_is_invisible_until_published(client: TestClient, auth_env) -> None:  # noqa: ANN001
     login_admin(client, EDITOR)
     code = _code()
-    partner = client.post(PARTNERS, json=_payload(code, "Partenaire test"), headers=_csrf(client)).json()
+    partner = client.post(
+        PARTNERS, json=_payload(code, "Partenaire test"), headers=_csrf(client)
+    ).json()
     partner_id = partner["id"]
     try:
         assert _public_names(client, partner_id) == []
@@ -159,23 +161,25 @@ def test_duplicate_code_is_refused(client: TestClient, auth_env) -> None:  # noq
     client.delete(f"{PARTNERS}/{first.json()['id']}", headers=_csrf(client))
 
 
-async def test_writing_a_language_requires_its_permission(
-    client: TestClient, auth_env
-) -> None:  # noqa: ANN001
+async def test_writing_a_language_requires_its_permission(client: TestClient, auth_env) -> None:  # noqa: ANN001
     """Un compte limité au FR reçoit `403 NOT_PERMITTED_LANG` pour l'EN."""
     session = auth_env["session"]
     role = Role(code="test_lang_scoped", label="Test langue")
     session.add(role)
     await session.flush()
     permission = (
-        await session.execute(
-            select(Permission).where(
-                Permission.module == "pages",
-                Permission.action == "edit",
-                Permission.lang == "fr",
+        (
+            await session.execute(
+                select(Permission).where(
+                    Permission.module == "pages",
+                    Permission.action == "edit",
+                    Permission.lang == "fr",
+                )
             )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     assert permission is not None
     session.add(RolePermission(role_id=role.id, permission_id=permission.id))
     crm = (await session.execute(select(User).where(User.email == VIEWER))).scalar_one()
@@ -206,9 +210,7 @@ async def test_writing_a_language_requires_its_permission(
 
         allowed = client.patch(
             f"{PARTNERS}/{partner['id']}",
-            json=_payload(
-                partner["code"], "Titre FR", translations={"fr": {"name": "Titre FR"}}
-            ),
+            json=_payload(partner["code"], "Titre FR", translations={"fr": {"name": "Titre FR"}}),
             headers=_csrf(client),
         )
         assert allowed.status_code == 200, allowed.text

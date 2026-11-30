@@ -94,9 +94,7 @@ def test_missing_english_falls_back_to_french(client: TestClient, auth_env) -> N
     login_admin(client, ROOT)
     member = client.post(
         TEAM,
-        json=_payload(
-            _code(), translations={"fr": {"full_name": "FR seul", "role": "Rôle"}}
-        ),
+        json=_payload(_code(), translations={"fr": {"full_name": "FR seul", "role": "Rôle"}}),
         headers=_csrf(client),
     ).json()
     assert member["translations"]["en"]["full_name"] == "FR seul"
@@ -120,9 +118,7 @@ async def test_founder_is_unique_and_protected(client: TestClient, auth_env) -> 
     # Remise en état : la fiche de test perd le statut (index unique), puis le
     # fondateur du seed le reprend.
     await session.execute(
-        update(TeamMember)
-        .where(TeamMember.id == uuid.UUID(member["id"]))
-        .values(is_founder=False)
+        update(TeamMember).where(TeamMember.id == uuid.UUID(member["id"])).values(is_founder=False)
     )
     await session.execute(
         update(TeamMember).where(TeamMember.source_key == "fondateur").values(is_founder=True)

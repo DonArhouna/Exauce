@@ -93,9 +93,7 @@ class TeamWrite(BaseModel):
         return self
 
 
-def _serialize(
-    member: TeamMember, translations: dict[str, EntityTranslation]
-) -> dict[str, Any]:
+def _serialize(member: TeamMember, translations: dict[str, EntityTranslation]) -> dict[str, Any]:
     payload: dict[str, Any] = {}
     for lang in LANGS:
         row = translations.get(lang)
@@ -118,7 +116,7 @@ def _serialize(
 
 
 async def _detail(db: AsyncSession, member: TeamMember) -> dict[str, Any]:
-    translations = (await load_translations(db, entity_type="team_member", entity_ids=[member.id]))
+    translations = await load_translations(db, entity_type="team_member", entity_ids=[member.id])
     return _serialize(member, translations.get(member.id, {}))
 
 
