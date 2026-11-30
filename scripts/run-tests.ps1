@@ -40,12 +40,15 @@ if ($LASTEXITCODE -ne 0) { $backendFailed++ } else { Write-Host "mypy OK" -Foreg
 
 Write-Host "-- pytest (peut durer plusieurs minutes) --"
 $r = & $py -m pytest -p no:time_machine -q 2>&1 | Tee-Object -Variable pytestOut
-$last = $pytestOut[-1]
+$pytestExit = $LASTEXITCODE
+$last = ($pytestOut | Where-Object { $_ -match '\d+ (passed|failed)' } | Select-Object -Last 1)
+if ($pytestExit -ne 0) { $backendFailed++ }
 if ($last -match '(\d+) failed, (\d+) passed') {
     Write-Host "pytest : $($matches[1]) failed, $($matches[2]) passed" -ForegroundColor Yellow
-    if ($matches[1] -gt 0) { $backendFailed++ }
+} elseif ($last -match '(\d+) passed') {
+    Write-Host "pytest : $($matches[1]) passed" -ForegroundColor Green
 } else {
-    Write-Host "pytest : résultat non parseable" -ForegroundColor Red
+    Write-Host "pytest : résultat non parseable (code $pytestExit)" -ForegroundColor Red
     $backendFailed++
 }
 Pop-Location
@@ -65,15 +68,17 @@ if ($LASTEXITCODE -ne 0) { $frontendFailed++ } else { Write-Host "tsc OK" -Foreg
 
 Write-Host "-- test --"
 $r = cmd /c "npm run test 2>&1" | Tee-Object -Variable feTestOut
-$last = $feTestOut[-1]
-if ($last -match 'Tests\s+(\d+) failed\s+(\d+) passed') {
+$feExit = $LASTEXITCODE
+$last = ($feTestOut | Where-Object { $_ -match 'Tests\s+' } | Select-Object -Last 1)
+if ($feExit -ne 0) { $frontendFailed++ }
+if ($last -match 'Tests\s+(\d+) failed\s*\|?\s*(\d+) passed') {
     Write-Host "frontend tests : $($matches[1]) failed, $($matches[2]) passed" -ForegroundColor Yellow
-    if ($matches[1] -gt 0) { $frontendFailed++ }
-} elseif ($last -match 'Test Files\s+(\d+) failed') {
-    Write-Host "frontend tests : $($matches[1]) failed files" -ForegroundColor Yellow
-    $frontendFailed++
-} else {
+} elseif ($last -match 'Tests\s+(\d+) passed') {
+    Write-Host "frontend tests : $($matches[1]) passed" -ForegroundColor Green
+} elseif ($feExit -eq 0) {
     Write-Host "frontend tests OK (voir sortie)" -ForegroundColor Green
+} else {
+    Write-Host "frontend tests en échec (code $feExit)" -ForegroundColor Red
 }
 
 Write-Host "-- build --"
@@ -100,15 +105,17 @@ if ($LASTEXITCODE -ne 0) { $backofficeFailed++ } else { Write-Host "tsc OK" -For
 
 Write-Host "-- test --"
 $r = cmd /c "npm run test 2>&1" | Tee-Object -Variable boTestOut
-$last = $boTestOut[-1]
-if ($last -match 'Tests\s+(\d+) failed\s+(\d+) passed') {
+$boExit = $LASTEXITCODE
+$last = ($boTestOut | Where-Object { $_ -match 'Tests\s+' } | Select-Object -Last 1)
+if ($boExit -ne 0) { $backofficeFailed++ }
+if ($last -match 'Tests\s+(\d+) failed\s*\|?\s*(\d+) passed') {
     Write-Host "backoffice tests : $($matches[1]) failed, $($matches[2]) passed" -ForegroundColor Yellow
-    if ($matches[1] -gt 0) { $backofficeFailed++ }
-} elseif ($last -match 'Test Files\s+(\d+) failed') {
-    Write-Host "backoffice tests : $($matches[1]) failed files" -ForegroundColor Yellow
-    $backofficeFailed++
-} else {
+} elseif ($last -match 'Tests\s+(\d+) passed') {
+    Write-Host "backoffice tests : $($matches[1]) passed" -ForegroundColor Green
+} elseif ($boExit -eq 0) {
     Write-Host "backoffice tests OK (voir sortie)" -ForegroundColor Green
+} else {
+    Write-Host "backoffice tests en échec (code $boExit)" -ForegroundColor Red
 }
 
 Write-Host "-- build --"
@@ -123,11 +130,12 @@ Pop-Location
 # ------------------------------------------------------------- spectral -----
 Write-Host ""
 Write-Host "=== SPECTRAL (contrat OpenAPI) ===" -ForegroundColor Cyan
-if (Get-Command spectral -ErrorAction SilentlyContinue) {
-    $r = spectral validate Analyse/modelisation/docs/openapi.yaml 2>&1
-    if ($LASTEXITCODE -ne 0) { $spectralFailed++ } else { Write-Host "spectral OK (0 erreur)" -ForegroundColor Green }
+$r = cmd /c "npx --prefix Backoffice spectral lint Analyse/modelisation/docs/openapi.yaml --ruleset .spectral.yaml 2>&1"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "spectral lint en échec" -ForegroundColor Red
+    $spectralFailed++
 } else {
-    Write-Host "spectral CLI non installé : ignoré (à vérifier manuellement)" -ForegroundColor Yellow
+    Write-Host "spectral lint OK (0 erreur)" -ForegroundColor Green
 }
 
 # ------------------------------------------------------------ totaux --------

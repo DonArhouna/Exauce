@@ -14,6 +14,10 @@ htmlcov/
 .env.*
 !.env.example
 
+# Outils locaux de développement (seul le README est versionné)
+.dev/*
+!.dev/README.md
+
 # Fichiers de données
 *.db
 *.sqlite3
