@@ -39,7 +39,7 @@ $r = & $py -m mypy app 2>&1
 if ($LASTEXITCODE -ne 0) { $backendFailed++ } else { Write-Host "mypy OK" -ForegroundColor Green }
 
 Write-Host "-- pytest (peut durer plusieurs minutes) --"
-$r = & $py -m pytest -p no:time_machine -q 2>&1 | Tee-Object -Variable pytestOut
+$r = & $py -m pytest -p no:time_machine 2>&1 | Tee-Object -Variable pytestOut
 $pytestExit = $LASTEXITCODE
 $last = ($pytestOut | Where-Object { $_ -match '\d+ (passed|failed)' } | Select-Object -Last 1)
 if ($pytestExit -ne 0) { $backendFailed++ }

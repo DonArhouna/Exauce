@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Les tests rendent l'application entière ; 5 s est trop court sous Windows.
+    testTimeout: 15000,
     setupFiles: ['./src/__tests__/setup.ts'],
     restoreMocks: true,
   },

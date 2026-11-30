@@ -176,8 +176,11 @@ describe('Redirections d’anciennes URLs', () => {
     );
 
     // Vérifie que le contenu de Contact (fusionné) est affiché
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Nos implantations/i })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { level: 2, name: /Nos implantations/i })).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
   });
 });
