@@ -9,6 +9,7 @@ import type {
   PublicationVideoMedia,
   Sector,
   ServiceFamily,
+  TeamMember,
 } from '@/types/content';
 
 /**
@@ -835,7 +836,20 @@ export const PUBLICATIONS_MOCK: Publication[] = [
 ];
 
 
-// TODO API: remplacer PARTNERS_MOCK par GET /partners
+/** ÉQUIPE — fondateur publié (docx) ; repli de `GET /team`. */
+export const TEAM_MOCK: TeamMember[] = [
+  {
+    id: 'fondateur',
+    isFounder: true,
+    fullName: { fr: 'Assane KANE', en: 'Assane KANE' },
+    role: {
+      fr: 'Expert-Comptable et Financier Diplômé — Fondateur',
+      en: 'Qualified Chartered Accountant and Finance Professional — Founder',
+    },
+  },
+];
+
+/** Repli local de `GET /partners` quand l'API est indisponible. */
 export const PARTNERS_MOCK: Partner[] = [
   {
     id: 'partner-1',

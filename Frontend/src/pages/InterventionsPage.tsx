@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CalendarCheck, Zap, ArrowRight } from 'lucide-react';
@@ -7,7 +7,8 @@ import { PageHero } from '@/components/layout/PageHero';
 import { Reveal } from '@/components/ui/Reveal';
 import { SpeedLines } from '@/components/ui/SpeedLines';
 import { INTERVENTIONS } from '@/data/content.data';
-import type { Lang } from '@/types/content';
+import { fetchInterventions } from '@/services/api/api';
+import type { InterventionType, Lang } from '@/types/content';
 import { cn } from '@/lib/utils';
 
 /**
@@ -20,6 +21,17 @@ export default function InterventionsPage() {
   const l = lang as Lang;
   const { t } = useTranslation();
   const location = useLocation();
+  const [interventions, setInterventions] = useState<InterventionType[]>(INTERVENTIONS);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchInterventions().then((data) => {
+      if (!cancelled && data) setInterventions(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // /interventions/recurrentes → ancre fluide au chargement
   useEffect(() => {
@@ -41,7 +53,7 @@ export default function InterventionsPage() {
       {/* ── Volets ───────────────────────────────── */}
       <section className="py-section-sm md:py-section">
         <div className="mx-auto max-w-6xl space-y-8 px-5 sm:px-8">
-          {INTERVENTIONS.map((item, i) => {
+          {interventions.map((item, i) => {
             const Icon = i === 0 ? CalendarCheck : Zap;
             const dark = i === 0;
             return (

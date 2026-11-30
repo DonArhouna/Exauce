@@ -5,21 +5,27 @@ la base locale de développement a servi à l'aller-retour décrit plus bas.
 
 ## Ce qui est branché
 
-Le Frontend consomme `GET /api/v1/pages/{key}` sur **l'accueil uniquement**
+Le Frontend consomme `GET /api/v1/pages/{key}` sur **l'accueil**
 (`HomePage.tsx` → `fetchPage`, indexé par `services/api/pageSections.ts`). Le
 titre, le SEO et les dix blocs de l'accueil viennent de l'API quand elle répond.
 
-Toutes les autres pages publiques (services, interventions, secteurs,
-publications, à propos, contact, espace client, mentions légales, partenaires)
-lisent encore `i18n` et `Frontend/src/data/content.data.ts`. En cas d'échec
-réseau ou HTTP, `fetchPage` renvoie `null` et l'accueil bascule en silence sur
-les locales : aucun écran d'erreur n'est ajouté. Champ par champ, chaque
-composant de section retombe de la même façon sur sa clé `home.*` dès que la
-valeur publiée est absente.
+Les cinq référentiels structurés sont également lus sur l'API, avec repli
+sur `Frontend/src/data/content.data.ts` : secteurs (`GET /sectors`),
+interventions (`GET /intervention-types`), bureaux (`GET /offices`), équipe
+(`GET /team`) et partenaires (`GET /partners`). Pour les référentiels localisés,
+les deux langues sont demandées en parallèle afin de conserver un objet FR/EN
+identique aux mocks.
 
-Le Backend expose déjà les routes correspondantes (`GET /pages/{key}`,
-`GET /partners`, `GET /settings/public`) ; c'est le Frontend qui n'est pas
-encore branché, hors accueil.
+Les autres textes de ces pages (titres, intros, comparatif, CTA) lisent encore
+`i18n`. En cas d'échec réseau ou HTTP, chaque `fetch*` renvoie `null` et le
+composant conserve sa valeur de repli : aucun écran d'erreur n'est ajouté.
+Champ par champ, chaque composant de section retombe de la même façon sur sa
+clé `home.*` dès que la valeur publiée est absente.
+
+Le Backend expose les routes correspondantes (`GET /pages/{key}`,
+`GET /sectors`, `GET /intervention-types`, `GET /offices`, `GET /team`,
+`GET /partners`, `GET /settings/public`) ; les pages services, publications,
+à propos, espace client et mentions légales restent à brancher.
 
 ## Tableau par page
 
@@ -29,15 +35,19 @@ encore branché, hors accueil.
 | `home` | 10 blocs (hero, trust_bar, about_preview, domains_grid, audit_grid, interventions_grid, sectors_grid, stats, publications_grid, cta) | `home.*` (i18n) + `content.data.ts` | `PageDetail.sections[].data[lang]` | Branché (repli locales, champ par champ) |
 | `services` | Titre, nav, intro | `nav.services`, `services.indexText` | `title`, `nav_label`, `intro` | Non branché |
 | `services` | 4 blocs (page_header non rendu, domains_grid, audit_grid, modes) | `services.*` | `sections[].data[lang]` | Non branché |
-| `interventions` | Titre, intro, comparatif | `interventions.introText`, composants | `title`, `intro`, `sections[].data[lang]` | Non branché |
-| `sectors` | Titre, intro | `services.indexText` | `title`, `intro` | Non branché |
+| `interventions` | Titre, intro, comparatif | `interventions.introText`, composants | `title`, `intro`, `sections[].data[lang]` | Non branché (hors volets) |
+| `interventions` | Volets récurrentes / ponctuelles | `INTERVENTIONS` (`content.data.ts`) | `GET /intervention-types` | Branché (repli `INTERVENTIONS`) |
+| `sectors` | Titre, intro | `services.indexText` | `title`, `intro` | Non branché (hors univers) |
+| `sectors` | 3 univers + 9 sous-catégories | `SECTORS` (`content.data.ts`) | `GET /sectors` | Branché (repli `SECTORS`) |
 | `publications` | Titre, intro, grille | `publications.introText` | `title`, `intro`, sections | Non branché |
 | `about` | Titre, intro | `home.aboutText` | `title`, `intro` | Non branché |
 | `about` | 4 blocs (what_we_do, founder_card, steps, values_grid) | `about.*` | `sections[].data[lang]` | Non branché |
 | `contact` | Titre, intro | `contact.introText` | `title`, `intro` | Non branché |
 | `contact` | 2 blocs (contact_form, offices_grid) | `contact.*` | `sections[].data[lang]` | Non branché |
 | `client_area` | Titre, intro | `clientArea.subtitle` | `title`, `intro` | Non branché |
-| `partners` | Titre, bandeau et grille | `partners.*` (route `/fr/partenaires`) | `GET /partners` | Non branché (Backend prêt) |
+| `partners` | Titre, bandeau et grille | `partners.*` (route `/fr/partenaires`) | `GET /partners` | Branché (repli `PARTNERS_MOCK`) |
+| `contact` | Implantations | `OFFICES` (`content.data.ts`) | `GET /offices` | Branché (repli `OFFICES`) |
+| `about` | Carte fondateur (nom, rôle) | `home.founder`, `home.founderRole` | `GET /team` | Branché (repli `TEAM_MOCK`) |
 | `legal_notice` | Corps légal | `legal.bodyMentions` | `sections[].data[lang].body` | Non branché |
 | `not_found` | Titre, SEO | locales | `title`, `seo_*` | Non branché |
 | Toutes | `nav_label` | `nav.*` | `PageDetail.nav_label` | Non branché |
@@ -106,10 +116,10 @@ la mise au point, pas l'état courant.
    adossées à `GET /pages/{key}` ; les locales restent le repli. **Limite
    assumée** : les balises sont posées côté client, un robot sans JavaScript
    ne les voit pas — le prérendu relève du pipeline de publication.
-3. **Partenaires.** `Frontend/src/App.tsx` expose `/fr/partenaires` et
-   `/fr/partners` via `PartnersPage` ; la route publique `GET /partners` existe
-   et masque les traductions non publiées, mais la page lit toujours les
-   locales.
+3. **Partenaires — branchés le 2026-11-29.** `Frontend/src/App.tsx` expose
+   `/fr/partenaires` et `/fr/partners` via `PartnersPage` ; la page lit
+   `GET /partners`, qui masque les traductions non publiées, et retombe sur
+   `PARTNERS_MOCK` si l'API est injoignable.
 4. **Nav.** Aucune page ne lit `nav_label` depuis l'API ; la couverture
    publique de `Backoffice/docs/editorial-gaps.md` (0/82) reste à réactualiser.
 5. **Forme des listes — résolue le 2026-11-28.** Le seed produit des **listes
@@ -136,3 +146,8 @@ la mise au point, pas l'état courant.
   réaligne contenu, position et révision, sans aucun autre changement.
 - Frontend : `home-page.spec.tsx` couvre la lecture des sections, le repli sur
   réseau indisponible, le repli sur réponse HTTP en erreur et le titre SEO.
+- Frontend : `public-referentials-api.spec.tsx` rejoue les réponses réelles des
+  quatre référentiels hors partenaires (fixture `fixtures/public-referentials.json`) et vérifie
+  l'égalité avec `content.data.ts` : mêmes textes, même ordre, mêmes
+  sous-catégories ; le rendu des secteurs porte les numéros `01`/`02`/`03` et
+  `1.1` à `3.4` dans l'ordre.

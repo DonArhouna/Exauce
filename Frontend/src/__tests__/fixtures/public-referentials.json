@@ -1,0 +1,362 @@
+{
+  "sectors": {
+    "fr": [
+      {
+        "id": "965d5c2f-e12b-48d8-8e3e-b18b72ad92e3",
+        "code": "public",
+        "kind": "sector",
+        "slug": "public",
+        "title": "Public",
+        "intro": "Nous intervenons auprès des États et de leurs démembrements, ainsi que de toutes les entités à participation publique intégrale ou majoritaire. A EXAUCE, nous sommes toujours dans les dispositions de contribuer à la réalisation des politiques publiques.",
+        "approved": false,
+        "subcategories": [
+          {
+            "id": "543a062e-7965-47d2-abaa-4c3b051b24ce",
+            "code": "organisme-inter-gouvernemental",
+            "kind": "subcategory",
+            "slug": "organisme-inter-gouvernemental",
+            "title": "Organisme inter-gouvernemental",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "3efa1635-a2c1-4e5d-ad53-310819b24abb",
+            "code": "demembrement-etat",
+            "kind": "subcategory",
+            "slug": "demembrement-de-letat",
+            "title": "Démembrement de l'État",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "de4b937f-a207-454c-8be2-44a7a6326a6d",
+            "code": "entreprise-publique",
+            "kind": "subcategory",
+            "slug": "entreprise-publique",
+            "title": "Entreprise publique",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          }
+        ]
+      },
+      {
+        "id": "6225e93c-024b-4f1c-8eab-0aa50274807d",
+        "code": "prive",
+        "kind": "sector",
+        "slug": "prive",
+        "title": "Privé",
+        "intro": "Nous intervenons aux côtés de tous les agents économiques privés, à toutes les étapes, depuis la formalisation de l'idée de projet jusqu'à leur liquidation effective. A EXAUCE, nous nous tiendrons systématiquement aux côtés des acteurs du secteur privé dans la concrétisation de toutes leurs initiatives et œuvres.",
+        "approved": false,
+        "subcategories": [
+          {
+            "id": "47555c26-05c0-411d-94ca-2d42b0842e01",
+            "code": "personne-physique",
+            "kind": "subcategory",
+            "slug": "personne-physique",
+            "title": "Personne physique",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "3152f26a-9f48-4ea2-80ab-e0daf887ba61",
+            "code": "personne-morale",
+            "kind": "subcategory",
+            "slug": "personne-morale",
+            "title": "Personne morale",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          }
+        ]
+      },
+      {
+        "id": "76250a98-44d1-4b55-a251-27610cf4c636",
+        "code": "non-gouvernemental",
+        "kind": "sector",
+        "slug": "non-gouvernemental",
+        "title": "Non-gouvernemental",
+        "intro": "Nous rendons également service dans le cadre de toutes les initiatives et actions non-gouvernementales au profit des populations. EXAUCE est plus que jamais engagée à apporter sa contribution à toute initiative non-gouvernementale destinée au bien-être des populations.",
+        "approved": false,
+        "subcategories": [
+          {
+            "id": "86dcb1e7-4c05-4502-9a2a-e2e4a54fae02",
+            "code": "association",
+            "kind": "subcategory",
+            "slug": "association",
+            "title": "Association",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "5935ae7f-8a57-43bd-b815-fc163c91c84f",
+            "code": "ong",
+            "kind": "subcategory",
+            "slug": "organisation-non-gouvernementale",
+            "title": "Organisation non-gouvernementale",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "f3ee6819-0671-4bc0-8281-68fb4624b3d1",
+            "code": "organisation-societe-civile",
+            "kind": "subcategory",
+            "slug": "organisation-de-la-societe-civile",
+            "title": "Organisation de la société civile",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "49e291c3-62e8-4ef3-a0f1-4adcd2dc3cf8",
+            "code": "fondation",
+            "kind": "subcategory",
+            "slug": "fondation",
+            "title": "Fondation",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          }
+        ]
+      }
+    ],
+    "en": [
+      {
+        "id": "965d5c2f-e12b-48d8-8e3e-b18b72ad92e3",
+        "code": "public",
+        "kind": "sector",
+        "slug": "public",
+        "title": "Public",
+        "intro": "We work with states and their branches, as well as all entities with full or majority public participation. At EXAUCE, we are always ready to contribute to the realization of public policies.",
+        "approved": false,
+        "subcategories": [
+          {
+            "id": "543a062e-7965-47d2-abaa-4c3b051b24ce",
+            "code": "organisme-inter-gouvernemental",
+            "kind": "subcategory",
+            "slug": "inter-governmental-organization",
+            "title": "Inter-Governmental Organization",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "3efa1635-a2c1-4e5d-ad53-310819b24abb",
+            "code": "demembrement-etat",
+            "kind": "subcategory",
+            "slug": "branches-of-the-state",
+            "title": "Branches of the State",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "de4b937f-a207-454c-8be2-44a7a6326a6d",
+            "code": "entreprise-publique",
+            "kind": "subcategory",
+            "slug": "public-company",
+            "title": "Public Company",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          }
+        ]
+      },
+      {
+        "id": "6225e93c-024b-4f1c-8eab-0aa50274807d",
+        "code": "prive",
+        "kind": "sector",
+        "slug": "private",
+        "title": "Private",
+        "intro": "We work alongside all private economic agents, at all stages, from the formalization of the project idea to their effective liquidation. At EXAUCE, we will systematically stand alongside private sector actors in the realization of all their initiatives and actions.",
+        "approved": false,
+        "subcategories": [
+          {
+            "id": "47555c26-05c0-411d-94ca-2d42b0842e01",
+            "code": "personne-physique",
+            "kind": "subcategory",
+            "slug": "physical-person",
+            "title": "Physical Person",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "3152f26a-9f48-4ea2-80ab-e0daf887ba61",
+            "code": "personne-morale",
+            "kind": "subcategory",
+            "slug": "corporation",
+            "title": "Corporation",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          }
+        ]
+      },
+      {
+        "id": "76250a98-44d1-4b55-a251-27610cf4c636",
+        "code": "non-gouvernemental",
+        "kind": "sector",
+        "slug": "non-governmental",
+        "title": "Non-Governmental",
+        "intro": "We also provide services within the framework of all non-governmental initiatives and actions for the benefit of populations. EXAUCE is more than ever committed to bringing its contribution to any non-governmental initiative intended for the well-being of populations.",
+        "approved": false,
+        "subcategories": [
+          {
+            "id": "86dcb1e7-4c05-4502-9a2a-e2e4a54fae02",
+            "code": "association",
+            "kind": "subcategory",
+            "slug": "association",
+            "title": "Association",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "5935ae7f-8a57-43bd-b815-fc163c91c84f",
+            "code": "ong",
+            "kind": "subcategory",
+            "slug": "non-governmental-organization",
+            "title": "Non-Governmental Organization",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "f3ee6819-0671-4bc0-8281-68fb4624b3d1",
+            "code": "organisation-societe-civile",
+            "kind": "subcategory",
+            "slug": "civil-society-organization",
+            "title": "Civil-Society Organization",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          },
+          {
+            "id": "49e291c3-62e8-4ef3-a0f1-4adcd2dc3cf8",
+            "code": "fondation",
+            "kind": "subcategory",
+            "slug": "foundation",
+            "title": "Foundation",
+            "intro": null,
+            "approved": false,
+            "subcategories": []
+          }
+        ]
+      }
+    ]
+  },
+  "interventions": {
+    "fr": [
+      {
+        "id": "0c684831-b5d5-4884-b604-c611765992ab",
+        "code": "recurrentes",
+        "slug": "recurrentes",
+        "title": "Récurrentes",
+        "intro": "Nos interventions incluent des engagements récurrents auprès de nos clients afin de leur permettre de se focaliser au maximum sur ce qu'ils savent faire. Dans cette perspective, nous disposons de tout le nécessaire pour les besoins d'externalisation d'activités et de tâches, de façon intégrale ou partielle, relevant de toutes les fonctions clés d'une entité. A EXAUCE, nous adorons grandir avec nos clients.",
+        "signature": "A EXAUCE, nous adorons grandir avec nos clients.",
+        "sort_order": 1
+      },
+      {
+        "id": "2573213f-be08-4e00-8eae-3068f626bc6c",
+        "code": "ponctuelles",
+        "slug": "ponctuelles",
+        "title": "Ponctuelles",
+        "intro": "Nos interventions impliquent également des engagements ponctuels auprès de nos clients afin de leur permettre d'être dans les meilleures conditions pour une décision ou la résolution d'un problème spécifique et immédiat. Dans cette perspective, nous sommes suffisamment outillés, dans tous les aspects, pour une réactivité rapide et satisfaisante. A EXAUCE, nous adorons apporter notre contribution à l'atteinte des objectifs de nos clients.",
+        "signature": "A EXAUCE, nous adorons apporter notre contribution à l'atteinte des objectifs de nos clients.",
+        "sort_order": 2
+      }
+    ],
+    "en": [
+      {
+        "id": "0c684831-b5d5-4884-b604-c611765992ab",
+        "code": "recurrentes",
+        "slug": "recurring",
+        "title": "Recurring",
+        "intro": "Our interventions include recurring engagements with our clients to allow them to focus as much as possible on what they know how to do. From this perspective, we have everything necessary to meet the needs of full or partial outsourcing of activities and tasks relating to all the key functions of an entity. At EXAUCE, we love growing with our clients.",
+        "signature": "At EXAUCE, we love growing with our clients.",
+        "sort_order": 1
+      },
+      {
+        "id": "2573213f-be08-4e00-8eae-3068f626bc6c",
+        "code": "ponctuelles",
+        "slug": "one-off",
+        "title": "One-off",
+        "intro": "Our interventions also involve one-off engagements with our clients to enable them to be in the best conditions for a specific and immediate decision or problem solving. From this perspective, we are sufficiently equipped, in all aspects, for rapid and satisfactory responsiveness. At EXAUCE, we love bringing our contribution to the achievement of our clients’ objectives.",
+        "signature": "At EXAUCE, we love bringing our contribution to the achievement of our clients’ objectives.",
+        "sort_order": 2
+      }
+    ]
+  },
+  "offices": {
+    "fr": [
+      {
+        "id": "bea5c9ae-610e-48f9-8dd3-a8c88040f22c",
+        "code": "HQ",
+        "is_headquarters": true,
+        "is_active": true,
+        "phone_fixed": "+221 33 814 51 24",
+        "phone_mobile": "+221 77 099 31 83",
+        "email": "contact@exauceac.com",
+        "map_url": null,
+        "name": "Siège — Dakar (Sénégal)",
+        "address_lines": [
+          "Dakar, Sénégal"
+        ],
+        "city": "Dakar"
+      }
+    ],
+    "en": [
+      {
+        "id": "bea5c9ae-610e-48f9-8dd3-a8c88040f22c",
+        "code": "HQ",
+        "is_headquarters": true,
+        "is_active": true,
+        "phone_fixed": "+221 33 814 51 24",
+        "phone_mobile": "+221 77 099 31 83",
+        "email": "contact@exauceac.com",
+        "map_url": null,
+        "name": "Head Office — Dakar (Senegal)",
+        "address_lines": [
+          "Dakar, Senegal"
+        ],
+        "city": "Dakar"
+      }
+    ]
+  },
+  "team": {
+    "fr": [
+      {
+        "id": "7ce172c6-b0e7-43c0-a680-163941a10b17",
+        "code": "fondateur",
+        "is_founder": true,
+        "is_active": true,
+        "full_name": "Assane KANE",
+        "role": "Expert-Comptable et Financier Diplômé — Fondateur",
+        "bio": null,
+        "photo_url": null,
+        "email": null,
+        "linkedin_url": null
+      }
+    ],
+    "en": [
+      {
+        "id": "7ce172c6-b0e7-43c0-a680-163941a10b17",
+        "code": "fondateur",
+        "is_founder": true,
+        "is_active": true,
+        "full_name": "Assane KANE",
+        "role": "Qualified Chartered Accountant and Finance Professional — Founder",
+        "bio": null,
+        "photo_url": null,
+        "email": null,
+        "linkedin_url": null
+      }
+    ]
+  }
+}

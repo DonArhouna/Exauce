@@ -157,7 +157,19 @@ export interface Location {
   email?: string;
 }
 
-/** Partenaire fictif — TODO API: remplacer par l'entité partner du backend. */
+/** Membre de l'équipe — fondateur compris, lu sur `GET /team`. */
+export interface TeamMember {
+  id: string;
+  isFounder: boolean;
+  fullName: LocalizedText;
+  role: LocalizedText;
+  bio?: LocalizedText;
+  photoUrl?: string;
+  email?: string;
+  linkedinUrl?: string;
+}
+
+/** Partenaire — repli local quand `GET /partners` est indisponible. */
 export interface Partner {
   id: string;
   name: string;              // nom générique fictif, ex. "Partenaire Alpha"

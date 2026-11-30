@@ -1,14 +1,34 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { Page } from '@/components/layout/Page';
 import { PageHero } from '@/components/layout/PageHero';
 import { Reveal } from '@/components/ui/Reveal';
 import { Section, Container } from '@/components/ui/Section';
 import { ContactCtaSection } from '@/components/sections/ContactCtaSection';
+import { TEAM_MOCK } from '@/data/content.data';
+import { fetchTeam } from '@/services/api/api';
+import type { Lang, TeamMember } from '@/types/content';
 
 /** À propos — contenu strictement issu du docx (aucune biographie inventée). */
 export default function AboutPage() {
   const { t } = useTranslation();
+  const { lang = 'fr' } = useParams();
+  const l = lang as Lang;
+  const [team, setTeam] = useState<TeamMember[]>(TEAM_MOCK);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTeam().then((data) => {
+      if (!cancelled && data) setTeam(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const founder = team.find((member) => member.isFounder);
   const howWeWork = [
     { title: t('about.howWork1Title'), text: t('about.howWork1Text') },
     { title: t('about.howWork2Title'), text: t('about.howWork2Text') },
@@ -45,8 +65,12 @@ export default function AboutPage() {
                 >
                   <span className="font-display text-3xl" aria-hidden="true">AK</span>
                 </div>
-                <p className="mt-6 font-display text-2xl">{t('home.founder')}</p>
-                <p className="mt-1 text-sm text-slate-500">{t('home.founderRole')}</p>
+                <p className="mt-6 font-display text-2xl">
+                  {founder?.fullName[l] ?? t('home.founder')}
+                </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  {founder?.role[l] ?? t('home.founderRole')}
+                </p>
               </figure>
               <p className="mt-5 text-sm text-slate-600">{t('about.founderBioComing')}</p>
             </article>

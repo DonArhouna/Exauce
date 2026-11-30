@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -18,9 +18,9 @@ import { Page } from '@/components/layout/Page';
 import { PageHero } from '@/components/layout/PageHero';
 import { Button } from '@/components/ui/Button';
 import { Reveal } from '@/components/ui/Reveal';
-import { sendContactMessage } from '@/services/api/api';
+import { sendContactMessage, fetchOffices } from '@/services/api/api';
 import { ORGANIZATION, OFFICES } from '@/data/content.data';
-import type { Lang } from '@/types/content';
+import type { Lang, Location } from '@/types/content';
 
 /** Schéma de validation côté client (Zod) incluant le champ honeypot anti-spam. */
 const schema = z.object({
@@ -41,6 +41,17 @@ export default function ContactPage() {
   const { t } = useTranslation();
   const { lang = 'fr' } = useParams();
   const l = lang as Lang;
+  const [offices, setOffices] = useState<Location[]>(OFFICES);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchOffices().then((data) => {
+      if (!cancelled && data) setOffices(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [sent, setSent] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -291,7 +302,7 @@ export default function ContactPage() {
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-2">
-            {OFFICES.map((office, i) => (
+            {offices.map((office, i) => (
               <Reveal key={office.id} delay={i * 0.08}>
                 <article className="rounded-card border border-ink/8 bg-white p-8 shadow-card">
                   <header className="flex items-start justify-between gap-4">
