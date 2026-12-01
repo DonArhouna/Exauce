@@ -873,7 +873,19 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Suppression logique d'un nœud (EF-508)
+         * @description Le nœud et sa descendance passent en `archived` : ils sortent du public
+         *     et de l'arbre d'administration, mais la ligne et ses versions restent en
+         *     base (`PATCH {is_active: true}` restaure le nœud).
+         *
+         *     Refusée si le nœud a des enfants, sauf `cascade=true` (réservé à un
+         *     administrateur), ou s'il est le dernier nœud publié de son niveau
+         *     (`LAST_NODE`). Un brouillon se supprime librement. Une famille ou un
+         *     domaine publié laisse une redirection 301 vers son parent.
+         *
+         */
+        delete: operations["adminDeleteNode"];
         options?: never;
         head?: never;
         /**
@@ -2104,7 +2116,7 @@ export interface components {
              * @description Code d'erreur stable
              * @enum {string}
              */
-            code: "VALIDATION_ERROR" | "UNKNOWN_LANG" | "CONTENT_NOT_FOUND" | "REDIRECTED" | "UNAUTHENTICATED" | "SESSION_EXPIRED" | "MFA_REQUIRED" | "FORBIDDEN" | "CSRF_TOKEN_MISSING" | "CSRF_TOKEN_MISMATCH" | "NOT_PERMITTED_LANG" | "INVALID_TRANSITION" | "CONFLICT" | "RATE_LIMITED" | "IDEMPOTENT_REPLAY_CONFLICT" | "UPLOAD_REJECTED" | "IDOR_BLOCKED" | "TOKEN_EXPIRED" | "NOT_IMPLEMENTED" | "SERVER_ERROR" | "MFA_ALREADY_ENABLED" | "MFA_ENROLLMENT_REQUIRED" | "MFA_CODE_INVALID" | "RECOVERY_CODE_INVALID" | "AUTO_APPROVAL_FORBIDDEN" | "SECTION_TYPE_NOT_EDITABLE" | "SECTION_MEDIA_ALT_MISSING" | "MEDIA_IN_USE" | "POSITION_CONFLICT" | "HEADQUARTERS_PROTECTED" | "FOUNDER_PROTECTED";
+            code: "VALIDATION_ERROR" | "UNKNOWN_LANG" | "CONTENT_NOT_FOUND" | "REDIRECTED" | "UNAUTHENTICATED" | "SESSION_EXPIRED" | "MFA_REQUIRED" | "FORBIDDEN" | "CSRF_TOKEN_MISSING" | "CSRF_TOKEN_MISMATCH" | "NOT_PERMITTED_LANG" | "INVALID_TRANSITION" | "CONFLICT" | "LAST_NODE" | "RATE_LIMITED" | "IDEMPOTENT_REPLAY_CONFLICT" | "UPLOAD_REJECTED" | "IDOR_BLOCKED" | "TOKEN_EXPIRED" | "NOT_IMPLEMENTED" | "SERVER_ERROR" | "MFA_ALREADY_ENABLED" | "MFA_ENROLLMENT_REQUIRED" | "MFA_CODE_INVALID" | "RECOVERY_CODE_INVALID" | "AUTO_APPROVAL_FORBIDDEN" | "SECTION_TYPE_NOT_EDITABLE" | "SECTION_MEDIA_ALT_MISSING" | "MEDIA_IN_USE" | "POSITION_CONFLICT" | "HEADQUARTERS_PROTECTED" | "FOUNDER_PROTECTED";
             detail?: string;
             correlation_id?: string;
             errors?: {
@@ -2150,6 +2162,7 @@ export interface components {
             slug?: string;
             title?: string;
             tagline?: string | null;
+            intro?: string | null;
             /** @description Clé stable d'ancrage public, dérivée du seed ; jamais modifiable. */
             source_key?: string | null;
             position?: number;
@@ -2176,6 +2189,7 @@ export interface components {
             id?: string;
             slug?: string;
             title?: string;
+            intro?: string | null;
             source_key?: string | null;
             position?: number;
             is_active?: boolean;
@@ -4501,6 +4515,32 @@ export interface operations {
                 content?: never;
             };
             403: components["responses"]["Eproblem"];
+        };
+    };
+    adminDeleteNode: {
+        parameters: {
+            query?: {
+                /** @description Archive aussi la descendance (administrateur uniquement). */
+                cascade?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nœud archivé */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Eproblem"];
+            404: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
         };
     };
     adminUpdateNode: {
