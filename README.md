@@ -35,6 +35,20 @@ La chaîne enchaîne Backend (ruff, mypy, pytest), Frontend et Backoffice
 trace dans `Backend/test-runs/` : `history.jsonl` (pytest) et
 `history-ui.jsonl` + `<suite>-<horodatage>.json` (Vitest).
 
+### Un état vert par commit
+
+Depuis le 2026-12-01, chaque commit doit laisser la chaîne verte (lint, tests,
+build, audit, Spectral). Deux commits antérieurs ne le font pas ; ils sont
+conservés tels quels, faute de réécrire un historique déjà publié :
+
+| Commit | Rouge parce que | Réparé par |
+|---|---|---|
+| `00a29e7` feat(arbre) | `ruff format --check` : un fichier de test non formaté | `a69ac78` |
+| `fa2a4a3` test | l'étape pytest échouait, `Tee-Object` sur un chemin contenant une tabulation | `a62f267` |
+
+Le tag `avant-restore-noeud` marque l'état vert de `a62f267`, avant la route de
+restauration `POST /admin/tree/{id}/restore`.
+
 ## Base de développement : revenir à l'état du seed
 
 Les demandes créées par les essais (formulaire de contact, tests de bout en
