@@ -1157,19 +1157,29 @@ paths:
     delete:
       operationId: adminDeleteNode
       tags: [admin-content]
-      summary: Suppression d'un nœud sans enfant (EF-508)
+      summary: Suppression logique d'un nœud (EF-508)
       description: |
-        Refusée si le nœud a des enfants, ou si sa suppression ferait
-        passer le nombre de nœuds publiés de son type sous le plancher de
-        parité (2 familles, 10 domaines, 20 groupes, 94 prestations).
+        Le nœud et sa descendance passent en `archived` : ils sortent du public
+        et de l'arbre d'administration, mais la ligne et ses versions restent en
+        base (`PATCH {is_active: true}` restaure le nœud).
+
+        Refusée si le nœud a des enfants, sauf `cascade=true` (réservé à un
+        administrateur), ou s'il est le dernier nœud publié de son niveau
+        (`LAST_NODE`). Un brouillon se supprime librement. Une famille ou un
+        domaine publié laisse une redirection 301 vers son parent.
       parameters:
         - name: id
           in: path
           required: true
           schema: {type: string, format: uuid}
+        - name: cascade
+          in: query
+          required: false
+          description: Archive aussi la descendance (administrateur uniquement).
+          schema: {type: boolean, default: false}
       x-permission: [tree, delete, default]
       responses:
-        '204': {description: 'Nœud supprimé'}
+        '204': {description: 'Nœud archivé'}
         '403': {$ref: '#/components/responses/Eproblem'}
         '404': {$ref: '#/components/responses/Eproblem'}
         '409': {$ref: '#/components/responses/Eproblem'}
@@ -3024,7 +3034,7 @@ components:
             - NOT_PERMITTED_LANG
             - INVALID_TRANSITION
             - CONFLICT
-            - PARITY_GUARD
+            - LAST_NODE
             - RATE_LIMITED
             - IDEMPOTENT_REPLAY_CONFLICT
             - UPLOAD_REJECTED
