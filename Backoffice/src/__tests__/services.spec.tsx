@@ -15,12 +15,14 @@ async function openServices([email, password]: readonly [string, string]) {
   return user;
 }
 
+// Borne locale à 20 s : ce fichier tourne à 3–5 s par test seul, mais dépasse
+// 5 s (défaut Vitest) quand les 90 tests du backoffice tournent ensemble.
 describe('écran Services (arbre des services)', () => {
   beforeEach(() => {
     resetMockBackend();
   });
 
-  it('affiche l’arbre semé : familles, domaines, groupes et prestations', async () => {
+  it('affiche l’arbre semé : familles, domaines, groupes et prestations', { timeout: 20000 }, async () => {
     await openServices(FOUNDER);
 
     expect(await screen.findByText('Accompagnement')).toBeInTheDocument();
@@ -35,7 +37,7 @@ describe('écran Services (arbre des services)', () => {
     expect(screen.getAllByText('Prestation').length).toBeGreaterThanOrEqual(90);
   });
 
-  it('basculer l’activation d’un domaine persiste côté mock', async () => {
+  it('basculer l’activation d’un domaine persiste côté mock', { timeout: 20000 }, async () => {
     const user = await openServices(FOUNDER);
 
     await user.click(await screen.findByRole('button', { name: /désactiver « gouvernance »/i }));
@@ -85,7 +87,7 @@ describe('écran Services (arbre des services)', () => {
     });
   });
 
-  it('déplace un domaine vers le bas (positions renormalisées)', async () => {
+  it('déplace un domaine vers le bas (positions renormalisées)', { timeout: 20000 }, async () => {
     const user = await openServices(FOUNDER);
 
     await user.click(
@@ -103,7 +105,7 @@ describe('écran Services (arbre des services)', () => {
     });
   });
 
-  it('éditeur (tree:view) : lecture seule, aucune action d’écriture', async () => {
+  it('éditeur (tree:view) : lecture seule, aucune action d’écriture', { timeout: 20000 }, async () => {
     await openServices(EDITOR);
 
     expect(await screen.findByText('Accompagnement')).toBeInTheDocument();
