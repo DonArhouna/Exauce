@@ -861,5 +861,52 @@
       "custom_label": "Bouton « Personnaliser »",
       "custom_text": "Texte de personnalisation"
     }
+  },
+  "tree": {
+    "title": "Arbre des services",
+    "subtitle": "Familles, domaines, groupes et prestations qui structurent la navigation publique du site.",
+    "loadError": "Impossible de charger l'arbre des services.",
+    "empty": {
+      "title": "Arbre vide",
+      "description": "Créez la première famille de services."
+    },
+    "createFamily": "Nouvelle famille",
+    "createTitle": "Nouveau nœud ({{type}})",
+    "addOne": "Ajouter sous « {{name}} »",
+    "rename": "Renommer « {{name}} »",
+    "renameTitle": "Renommer le nœud",
+    "moveUp": "Déplacer « {{name}} » vers le haut",
+    "moveDown": "Déplacer « {{name}} » vers le bas",
+    "activate": "Activer « {{name}} »",
+    "deactivate": "Désactiver « {{name}} »",
+    "inactive": "Inactif",
+    "fallback": "Repli FR",
+    "levels": {
+      "family": "Famille",
+      "domain": "Domaine",
+      "group": "Groupe",
+      "service": "Prestation"
+    },
+    "fields": {
+      "title": "Titre ({{lang}})",
+      "slug": "Slug ({{lang}})",
+      "slugHint": "Le slug peut rester vide : il est dérivé du titre. La clé publique (source_key) n'est jamais modifiable.",
+      "slugAdminOnly": "Ancre d'une famille ou d'un domaine : réservée aux administrateurs."
+    },
+    "delete": {
+      "open": "Supprimer « {{name}} »",
+      "title": "Supprimer ce nœud ?",
+      "description": "« {{name}} » quittera le site public et l'arbre d'administration.",
+      "hint": "La ligne et ses versions restent en base : le nœud est restaurable. Une famille ou un domaine publié laisse une redirection 301 vers son parent.",
+      "cascade": "Supprimer aussi ses enfants (administrateur).",
+      "done": "Nœud supprimé."
+    },
+    "toasts": {
+      "created": "Nœud créé.",
+      "updated": "Nœud mis à jour.",
+      "moved": "Nœud déplacé.",
+      "deleted": "Nœud supprimé.",
+      "error": "L'opération a échoué."
+    }
   }
 }

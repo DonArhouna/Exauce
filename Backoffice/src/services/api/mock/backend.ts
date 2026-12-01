@@ -6,6 +6,10 @@ import type {
   ContentLang,
   LeadListQuery,
   LeadStatus,
+  NodeMoveWrite,
+  NodePatchWrite,
+  NodeTranslationWrite,
+  NodeUpsert,
   OfficeWrite,
 } from '../types';
 import { isAcceptedMime, MAX_UPLOAD_BYTES } from '@/lib/media';
@@ -59,6 +63,16 @@ import {
 } from './leads';
 import { createOffice, deleteOffice, listOffices, updateOffice } from './offices';
 import { handleEditorial } from './editorial';
+import {
+  createTreeNode,
+  deleteTreeNode,
+  findTreeNode,
+  treeListPayload,
+  moveTreeNode,
+  putNodeTranslation,
+  updateTreeNode,
+  type TreeMutation,
+} from './tree';
 import { getMockSettings, listMockSettings, updateMockSettings } from './settings';
 
 export interface MockRequest {
@@ -823,6 +837,44 @@ function sectionTypes(): MockResponse {
   return { status: 200, body: { items: listSectionTypes() } };
 }
 
+
+/** Traduit un refus de mutation de l'arbre en réponse RFC 7807. */
+function treeFailure(result: Extract<TreeMutation, { ok: false }>): MockResponse {
+  if (result.code === 'not_found') return problem(404, 'CONTENT_NOT_FOUND', 'Nœud introuvable');
+  if (result.code === 'not_allowed') {
+    return problem(403, 'FORBIDDEN', 'Action réservée à un administrateur');
+  }
+  if (result.code === 'conflict') {
+    return problem(409, 'CONFLICT', 'Ce nœud a des enfants : confirmez la suppression en cascade.');
+  }
+  if (result.code === 'last_node') {
+    return problem(409, 'LAST_NODE', "C'est le dernier nœud publié de son niveau.");
+  }
+  const base = problem(422, 'VALIDATION_ERROR', 'Données invalides');
+  return {
+    ...base,
+    body: {
+      ...(base.body as Record<string, unknown>),
+      errors: [
+        { field: result.field ?? 'body', code: 'INVALID', message: 'Valeur refusée.' },
+      ],
+    },
+  };
+}
+
+function treeMutation(result: TreeMutation, created = false): MockResponse {
+  return result.ok ? { status: created ? 201 : 200, body: result.value } : treeFailure(result);
+}
+
+function treeGuard(action: string): MockResponse | null {
+  const guard = requirePages('tree', action);
+  return 'status' in guard ? guard : null;
+}
+
+function isTreeAdmin(account: MockAccount): boolean {
+  return (account.user.roles ?? []).some((role) => role === 'admin' || role === 'super_admin');
+}
+
 /** Routeur du backend mock : toute route non couverte renvoie 501. */
 export async function mockRequest(request: MockRequest): Promise<MockResponse> {
   await delay();
@@ -837,6 +889,78 @@ export async function mockRequest(request: MockRequest): Promise<MockResponse> {
   if (settingsGroupMatch && request.method === 'GET') return settingsGroup(settingsGroupMatch[1]);
   if (settingsGroupMatch && request.method === 'PUT') {
     return settingsPut(request, settingsGroupMatch[1]);
+  }
+
+  if (route === 'GET /admin/content/tree') {
+    const guard = treeGuard('view');
+    if (guard) return guard;
+    return { status: 200, body: treeListPayload() };
+  }
+  if (route === 'POST /admin/content/tree') {
+    const guard = treeGuard('create');
+    if (guard) return guard;
+    const failure = requireSessionAndCsrf(request);
+    if (failure) return failure;
+    return treeMutation(createTreeNode(request.body as NodeUpsert), true);
+  }
+
+  const treeMoveMatch = request.path.match(/^\/admin\/tree\/([^/]+)\/move$/);
+  if (treeMoveMatch && request.method === 'POST') {
+    const guard = treeGuard('move');
+    if (guard) return guard;
+    const failure = requireSessionAndCsrf(request);
+    if (failure) return failure;
+    return treeMutation(moveTreeNode(treeMoveMatch[1], request.body as NodeMoveWrite));
+  }
+
+  const treeTranslationMatch = request.path.match(
+    /^\/admin\/content\/node\/([^/]+)\/translation\/(fr|en)$/,
+  );
+  if (treeTranslationMatch && request.method === 'PUT') {
+    const guard = requirePages('tree', 'edit');
+    if ('status' in guard) return guard;
+    const failure = requireSessionAndCsrf(request);
+    if (failure) return failure;
+    const lang = treeTranslationMatch[2] as ContentLang;
+    const raw = (request.body ?? {}) as { data?: NodeTranslationWrite };
+    const body = raw.data ?? (raw as unknown as NodeTranslationWrite);
+    const node = findTreeNode(treeTranslationMatch[1]);
+    if (!node) return problem(404, 'CONTENT_NOT_FOUND', 'Nœud introuvable');
+    const requested = (body.slug ?? '').trim();
+    const current = node.translations?.[lang]?.slug ?? '';
+    if (
+      requested &&
+      requested !== current &&
+      (node.node_type === 'family' || node.node_type === 'domain') &&
+      !isTreeAdmin(guard.account)
+    ) {
+      return problem(
+        403,
+        'FORBIDDEN',
+        "Seul un administrateur peut changer l'ancre d'une famille ou d'un domaine",
+      );
+    }
+    return treeMutation(putNodeTranslation(treeTranslationMatch[1], lang, body));
+  }
+
+  const treeNodeMatch = request.path.match(/^\/admin\/tree\/([^/]+)$/);
+  if (treeNodeMatch && request.method === 'PATCH') {
+    const guard = treeGuard('move');
+    if (guard) return guard;
+    const failure = requireSessionAndCsrf(request);
+    if (failure) return failure;
+    return treeMutation(updateTreeNode(treeNodeMatch[1], request.body as NodePatchWrite));
+  }
+  if (treeNodeMatch && request.method === 'DELETE') {
+    const guard = requirePages('tree', 'delete');
+    if ('status' in guard) return guard;
+    const failure = requireSessionAndCsrf(request);
+    if (failure) return failure;
+    const cascade =
+      request.query.cascade === true || request.query.cascade === 'true';
+    return treeMutation(
+      deleteTreeNode(treeNodeMatch[1], { cascade, admin: isTreeAdmin(guard.account) }),
+    );
   }
 
   const editorial = handleEditorial(request, {

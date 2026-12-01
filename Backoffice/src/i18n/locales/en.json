@@ -861,5 +861,52 @@
       "custom_label": "“Customize” button",
       "custom_text": "Customization text"
     }
+  },
+  "tree": {
+    "title": "Services tree",
+    "subtitle": "Families, domains, groups and services that structure the public navigation.",
+    "loadError": "The services tree could not be loaded.",
+    "empty": {
+      "title": "Empty tree",
+      "description": "Create the first service family."
+    },
+    "createFamily": "New family",
+    "createTitle": "New node ({{type}})",
+    "addOne": "Add under “{{name}}”",
+    "rename": "Rename “{{name}}”",
+    "renameTitle": "Rename node",
+    "moveUp": "Move “{{name}}” up",
+    "moveDown": "Move “{{name}}” down",
+    "activate": "Activate “{{name}}”",
+    "deactivate": "Deactivate “{{name}}”",
+    "inactive": "Inactive",
+    "fallback": "FR fallback",
+    "levels": {
+      "family": "Family",
+      "domain": "Domain",
+      "group": "Group",
+      "service": "Service"
+    },
+    "fields": {
+      "title": "Title ({{lang}})",
+      "slug": "Slug ({{lang}})",
+      "slugHint": "The slug may stay empty: it is derived from the title. The public key (source_key) never changes.",
+      "slugAdminOnly": "Family or domain anchor: administrators only."
+    },
+    "delete": {
+      "open": "Delete “{{name}}”",
+      "title": "Delete this node?",
+      "description": "“{{name}}” will leave the public site and the administration tree.",
+      "hint": "The row and its versions stay in the database: the node can be restored. A published family or domain leaves a 301 redirect to its parent.",
+      "cascade": "Also delete its children (administrator).",
+      "done": "Node deleted."
+    },
+    "toasts": {
+      "created": "Node created.",
+      "updated": "Node updated.",
+      "moved": "Node moved.",
+      "deleted": "Node deleted.",
+      "error": "The operation failed."
+    }
   }
 }

@@ -332,3 +332,71 @@ export interface InterventionWrite {
   sort_order?: number;
   translations: Partial<Record<ContentLang, InterventionTranslation>>;
 }
+
+
+// ── Arbre des services (EF-508) ────────────────────────────────
+/** Niveaux de l'arbre, du plus haut au plus bas. */
+export type TreeNodeType = 'family' | 'domain' | 'group' | 'service';
+
+/** Traduction d'un nœud telle que servie par l'administration. */
+export interface NodeTranslation {
+  title: string;
+  slug: string;
+  status?: string;
+  has_published?: boolean;
+}
+
+/**
+ * Nœud d'administration. Le contrat nomme les enfants selon le niveau
+ * (`domains`, `groups`, `services`) ; `listTree` les uniformise en `children`.
+ */
+export interface AdminTreeNode {
+  id: string;
+  source_key: string | null;
+  node_type: TreeNodeType;
+  parent_id: string | null;
+  position: number;
+  /** Statut éditorial brut de l'API (`published`, `draft`…). */
+  status?: string;
+  is_active: boolean;
+  /** Vrai quand la langue d'édition retombe sur le FR. */
+  is_fallback?: boolean;
+  slug: string;
+  title: string;
+  tagline?: string | null;
+  intro?: string | null;
+  translations: Record<ContentLang, NodeTranslation>;
+  children: AdminTreeNode[];
+}
+
+export interface AdminTreePayload {
+  lang: ContentLang;
+  default_lang: ContentLang;
+  families: AdminTreeNode[];
+  orphans?: AdminTreeNode[];
+}
+
+export interface NodeUpsert {
+  node_type: TreeNodeType;
+  parent_id: string | null;
+  position?: number;
+  is_active?: boolean;
+  translations: Partial<Record<ContentLang, { title: string; slug?: string }>>;
+}
+
+export interface NodePatchWrite {
+  is_active?: boolean;
+  position?: number;
+}
+
+export interface NodeMoveWrite {
+  new_parent_id: string | null;
+  position?: number;
+}
+
+export interface NodeTranslationWrite {
+  title: string;
+  slug?: string;
+  tagline?: string | null;
+  intro?: string | null;
+}

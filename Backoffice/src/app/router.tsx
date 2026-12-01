@@ -15,6 +15,7 @@ import PartnersPage from '@/features/partners/PartnersPage';
 import SectorsPage from '@/features/sectors/SectorsPage';
 import TeamPage from '@/features/team/TeamPage';
 import SettingsPage from '@/features/settings/SettingsPage';
+import ServicesPage from '@/features/services/ServicesPage';
 import PageEditPage from '@/features/pages/PageEditPage';
 import PagesListPage from '@/features/pages/PagesListPage';
 import { DASHBOARD_PATH } from '@/lib/navigation';
@@ -102,6 +103,14 @@ export function AppRoutes() {
             }
           />
           <Route
+            path="/services"
+            element={
+              <RequirePermission module="tree" action="view">
+                <ServicesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
             path="/parametres"
             element={
               <RequirePermission module="settings" action="view">
@@ -118,6 +127,7 @@ export function AppRoutes() {
               item.path !== '/equipe' &&
               item.path !== '/partenaires' &&
               item.path !== '/secteurs' &&
+              item.path !== '/services' &&
               item.path !== '/interventions' &&
               item.path !== '/parametres',
           ).map((item) => (
