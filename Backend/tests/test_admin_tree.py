@@ -175,10 +175,7 @@ async def _reset_tree() -> None:
             )
             # Auto-référence `RESTRICT` : on détache avant d'effacer.
             await connection.execute(
-                text(
-                    "UPDATE content_nodes SET parent_id = NULL "
-                    "WHERE source_key LIKE 'admin-%'"
-                )
+                text("UPDATE content_nodes SET parent_id = NULL WHERE source_key LIKE 'admin-%'")
             )
             await connection.execute(
                 text("DELETE FROM content_nodes WHERE source_key LIKE 'admin-%'")
@@ -369,9 +366,7 @@ def test_suppression_en_cascade_reservee_a_un_administrateur(
     assert response.json()["code"] == "FORBIDDEN"
 
 
-def test_dernier_noeud_publie_de_son_niveau_refuse(
-    client: TestClient, clean_tree: None
-) -> None:
+def test_dernier_noeud_publie_de_son_niveau_refuse(client: TestClient, clean_tree: None) -> None:
     """Le dernier nœud publié d'un niveau ne peut pas être retiré (pas de type vide)."""
     login_admin(client, ADMIN)
     family = _create(client, "family", None, f"Famille {_title()}")
