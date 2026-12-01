@@ -53,7 +53,7 @@ class ContentNode(UUIDPk, Timestamped, Base):
             name="ck_content_nodes_node_type",
         ),
         CheckConstraint(
-            "status IN ('draft','in_review','published','stale')",
+            "status IN ('draft','in_review','published','stale','archived')",
             name="ck_content_nodes_status",
         ),
         Index("ix_content_nodes_parent_id_position", "parent_id", "position"),

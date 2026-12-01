@@ -6,8 +6,11 @@ Règles verrouillées ici :
   jamais accepté en entrée, jamais réécrit ;
 - le slug d'une famille ou d'un domaine ne change qu'avec un rôle `admin` ou
   `super_admin`, et l'ancienne ancre laisse une redirection 301 ;
-- la suppression est refusée dès qu'elle ferait passer un type **publié** sous
-  le plancher de parité 2 familles / 10 domaines / 20 groupes / 94 prestations ;
+- la suppression est **logique** (`status = 'archived'`) : refusée si le nœud
+  a des enfants (sauf cascade confirmée par un administrateur) ou s'il est le
+  dernier nœud publié de son niveau ; une famille ou un domaine publié laisse
+  une redirection 301 vers son parent, et le nœud reste restaurable
+  (`PATCH {is_active: true}`) avec ses versions ;
 - le public ne lit que `status = 'published'` (une désactivation retire le
   nœud et sa descendance de l'arbre public) ;
 - chaque écriture de traduction archive la version précédente dans
@@ -22,7 +25,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, require
@@ -46,8 +49,8 @@ router = APIRouter(prefix="/admin", tags=["admin-content"])
 
 MODULE = "tree"
 
-#: Plancher public : 2 familles, 10 domaines, 20 groupes, 94 prestations.
-PARITY: dict[str, int] = {"family": 2, "domain": 10, "group": 20, "service": 94}
+#: Types de nœuds ayant une URL publique (`/fr/services/...`).
+PUBLIC_TYPES = frozenset({"family", "domain"})
 
 #: Type de parent autorisé pour chaque niveau.
 PARENT_TYPE: dict[str, str | None] = {
@@ -186,10 +189,13 @@ async def _detail(db: AsyncSession, node: ContentNode) -> dict[str, Any]:
 
 
 async def _all_nodes(db: AsyncSession) -> list[ContentNode]:
+    """Nœuds vivants : les suppressions logiques (`archived`) sont exclues."""
     return list(
         (
             await db.execute(
-                select(ContentNode).order_by(ContentNode.position, ContentNode.source_key)
+                select(ContentNode)
+                .where(ContentNode.status != "archived")
+                .order_by(ContentNode.position, ContentNode.source_key)
             )
         ).scalars()
     )
@@ -291,6 +297,128 @@ async def _is_descendant(db: AsyncSession, candidate: uuid.UUID, ancestor: uuid.
     return False
 
 
+async def _subtree(db: AsyncSession, root_id: uuid.UUID) -> list[ContentNode]:
+    """Le nœud et tous ses descendants (ordre indifférent)."""
+    nodes = await _all_nodes(db)
+    by_id = {node.id: node for node in nodes}
+    children: dict[uuid.UUID | None, list[uuid.UUID]] = {}
+    for node in nodes:
+        children.setdefault(node.parent_id, []).append(node.id)
+    result: list[ContentNode] = []
+    seen: set[uuid.UUID] = set()
+    stack: list[uuid.UUID] = [root_id]
+    while stack:
+        current = stack.pop()
+        found = by_id.get(current)
+        if found is None or current in seen:
+            continue
+        seen.add(current)
+        result.append(found)
+        stack.extend(children.get(current, []))
+    return result
+
+
+async def _tree_state(
+    db: AsyncSession, lang: str
+) -> tuple[dict[uuid.UUID, ContentNode], dict[uuid.UUID, str]]:
+    """Nœuds vivants et ancre de chacun dans une langue."""
+    nodes = {node.id: node for node in await _all_nodes(db)}
+    rows = (
+        await db.execute(
+            select(EntityTranslation.entity_id, EntityTranslation.slug).where(
+                EntityTranslation.entity_type == "node",
+                EntityTranslation.lang == lang,
+                EntityTranslation.slug.is_not(None),
+            )
+        )
+    ).all()
+    return nodes, {entity_id: slug for entity_id, slug in rows if slug}
+
+
+def _path(
+    nodes: dict[uuid.UUID, ContentNode],
+    slugs: dict[uuid.UUID, str],
+    node_id: uuid.UUID,
+    lang: str,
+) -> str | None:
+    """`/<lang>/services/<famille>[/<domaine>]` ; `None` hors URL publique.
+
+    Une famille sans domaine a déjà une URL ; un domaine porte le slug de sa
+    famille dans la même langue. Les groupes et prestations n'ont pas d'URL.
+    """
+    chain: list[uuid.UUID] = []
+    current: uuid.UUID | None = node_id
+    while current is not None:
+        node = nodes.get(current)
+        if node is None or current in chain:
+            return None
+        chain.insert(0, current)
+        current = node.parent_id
+    if not chain or nodes[chain[0]].node_type != "family" or len(chain) > 2:
+        return None
+    parts: list[str] = []
+    for item in chain:
+        slug = slugs.get(item)
+        if not slug:
+            return None
+        parts.append(slug)
+    return f"/{lang}/services/{'/'.join(parts)}"
+
+
+async def _snapshot_paths(
+    db: AsyncSession, node_ids: list[uuid.UUID], langs: tuple[str, ...] = LANGS
+) -> dict[str, dict[uuid.UUID, str | None]]:
+    """Chemins publics avant mutation, par langue (`None` hors URL publique)."""
+    snapshot: dict[str, dict[uuid.UUID, str | None]] = {}
+    for lang in langs:
+        nodes, slugs = await _tree_state(db, lang)
+        snapshot[lang] = {node_id: _path(nodes, slugs, node_id, lang) for node_id in node_ids}
+    return snapshot
+
+
+async def _write_redirects(
+    db: AsyncSession,
+    *,
+    affected: list[uuid.UUID],
+    before: dict[str, dict[uuid.UUID, str | None]],
+) -> None:
+    """301 de chaque ancien chemin vers le nouveau (renommage, déplacement).
+
+    Une famille renommée redirige aussi ses domaines ; un domaine déplacé
+    redirige son ancienne URL vers celle de son nouveau parent. Une
+    redirection existante pour le même ancien chemin est réécrite.
+    """
+    for lang, previous in before.items():
+        nodes, slugs = await _tree_state(db, lang)
+        for node_id in affected:
+            old_path = previous.get(node_id)
+            new_path = _path(nodes, slugs, node_id, lang)
+            if not old_path or not new_path or old_path == new_path:
+                continue
+            existing = (
+                await db.execute(select(Redirect).where(Redirect.old_path == old_path))
+            ).scalar_one_or_none()
+            if existing is None:
+                db.add(
+                    Redirect(
+                        entity_type="node",
+                        entity_id=node_id,
+                        lang=lang,
+                        old_path=old_path,
+                        target_path=new_path,
+                        status_code=301,
+                        auto_generated=True,
+                    )
+                )
+                continue
+            existing.entity_type = "node"
+            existing.entity_id = node_id
+            existing.lang = lang
+            existing.target_path = new_path
+            existing.status_code = 301
+            existing.auto_generated = True
+
+
 @router.post("/content/tree", status_code=201)
 async def admin_create_node(
     payload: NodeUpsert,
@@ -390,6 +518,8 @@ async def admin_move_node(
             errors=[{"field": "new_parent_id", "code": "CYCLE", "message": "Cycle interdit."}],
         )
     await _check_parent(db, node.node_type, payload.new_parent_id)
+    subtree = [item.id for item in await _subtree(db, node.id)]
+    before_paths = await _snapshot_paths(db, subtree)
     before = {
         "parent_id": str(node.parent_id) if node.parent_id else None,
         "position": node.position,
@@ -397,6 +527,8 @@ async def admin_move_node(
     node.parent_id = payload.new_parent_id
     if payload.position is not None:
         node.position = payload.position
+    await db.flush()
+    await _write_redirects(db, affected=subtree, before=before_paths)
     await audit(
         db,
         request=request,
@@ -420,59 +552,95 @@ async def admin_delete_node(
     request: Request,
     ctx: Annotated[AuthContext, Depends(require(MODULE, "delete"))],
     db: Annotated[AsyncSession, Depends(get_session)],
+    cascade: bool = Query(default=False),
 ) -> None:
-    """Supprime un nœud sans enfant, sous plancher de parité pour le publié."""
+    """Suppression **logique** : `status = 'archived'`.
+
+    Refusée si le nœud a des enfants (sauf `cascade=true`, réservé aux
+    administrateurs) ou s'il est le dernier nœud **publié** de son niveau.
+    Un brouillon se supprime librement. Une famille ou un domaine publié
+    laisse une 301 vers son parent ; la ligne et ses versions restent en base,
+    donc `PATCH {is_active: true}` restaure le nœud.
+    """
     node = await _load_node(db, node_id)
-    children = (
-        await db.execute(
-            select(func.count()).select_from(ContentNode).where(ContentNode.parent_id == node.id)
+    if node.status == "archived":
+        raise ApiError(404, "CONTENT_NOT_FOUND", "Nœud introuvable.")
+    admin = bool(ADMIN_ROLES.intersection(ctx.role_codes))
+    subtree = await _subtree(db, node.id)
+    children = [item for item in subtree if item.id != node.id]
+    if children and not cascade:
+        raise ApiError(
+            409,
+            "CONFLICT",
+            "Ce nœud a des enfants : déplacez-les ou confirmez la suppression en cascade.",
         )
-    ).scalar_one()
-    if children:
-        raise ApiError(409, "CONFLICT", "Déplacez ou supprimez d'abord les nœuds enfants.")
-    if node.status == "published":
-        published = (
+    if children and not admin:
+        raise ApiError(
+            403,
+            "FORBIDDEN",
+            "La suppression en cascade est réservée à un administrateur.",
+        )
+
+    was_published = node.status == "published"
+    if was_published:
+        others = (
             await db.execute(
                 select(func.count())
                 .select_from(ContentNode)
                 .where(
                     ContentNode.node_type == node.node_type,
                     ContentNode.status == "published",
+                    ContentNode.id != node.id,
                 )
             )
         ).scalar_one()
-        floor = PARITY[node.node_type]
-        if int(published) - 1 < floor:
+        if int(others) == 0:
             raise ApiError(
                 409,
-                "PARITY_GUARD",
-                (
-                    f"Suppression refusée : le public doit conserver au moins "
-                    f"{floor} nœud(s) de type {node.node_type}."
-                ),
-                errors=[
-                    {
-                        "field": "id",
-                        "code": "PARITY_GUARD",
-                        "message": f"publiés={published}, plancher={floor}",
-                    }
-                ],
+                "LAST_NODE",
+                f"Suppression refusée : c'est le dernier nœud publié de niveau {node.node_type}.",
             )
-    await db.execute(
-        delete(EntityTranslation).where(
-            EntityTranslation.entity_type == "node",
-            EntityTranslation.entity_id == node.id,
-        )
-    )
-    # Les redirections 301 générées par les renommages suivent le nœud ; une
-    # redirection manuelle (auto_generated=False) est conservée.
-    await db.execute(
-        delete(Redirect).where(
-            Redirect.entity_type == "node",
-            Redirect.entity_id == node.id,
-            Redirect.auto_generated.is_(True),
-        )
-    )
+        if node.node_type in PUBLIC_TYPES and not admin:
+            raise ApiError(
+                403,
+                "FORBIDDEN",
+                "Seul un administrateur peut retirer une famille ou un domaine publié.",
+            )
+
+    # Chemins publics avant archivage : ils deviennent des 301 vers le parent.
+    before_paths = await _snapshot_paths(db, [node.id]) if was_published else {}
+    for item in subtree:
+        item.status = "archived"
+    await db.flush()
+    if was_published and node.node_type in PUBLIC_TYPES:
+        for lang, previous in before_paths.items():
+            nodes, slugs = await _tree_state(db, lang)
+            target = (
+                f"/{lang}/services"
+                if node.parent_id is None
+                else _path(nodes, slugs, node.parent_id, lang)
+            )
+            old_path = previous.get(node.id)
+            if not old_path or not target:
+                continue
+            existing = (
+                await db.execute(select(Redirect).where(Redirect.old_path == old_path))
+            ).scalar_one_or_none()
+            if existing is None:
+                db.add(
+                    Redirect(
+                        entity_type="node",
+                        entity_id=node.id,
+                        lang=lang,
+                        old_path=old_path,
+                        target_path=target,
+                        status_code=301,
+                        auto_generated=True,
+                    )
+                )
+            else:
+                existing.target_path = target
+
     await audit(
         db,
         request=request,
@@ -481,8 +649,8 @@ async def admin_delete_node(
         entity_type="node",
         entity_id=node.id,
         before={"source_key": node.source_key, "node_type": node.node_type},
+        after={"archived": True, "cascade": len(children)},
     )
-    await db.delete(node)
     await db.commit()
 
 
@@ -582,7 +750,7 @@ async def admin_put_node_translation(
     if (
         slug_changed
         and old_slug
-        and node.node_type in {"family", "domain"}
+        and node.node_type in PUBLIC_TYPES
         and not ADMIN_ROLES.intersection(ctx.role_codes)
     ):
         raise ApiError(
@@ -591,6 +759,11 @@ async def admin_put_node_translation(
             "Seul un administrateur peut changer l'ancre d'une famille ou d'un domaine.",
         )
 
+    # Une famille renommée déplace l'URL de tous ses domaines : on capture les
+    # chemins d'avant mutation, on écrit, puis on redirige chaque ancien chemin
+    # (une seule langue : celle de la traduction modifiée).
+    subtree = [item.id for item in await _subtree(db, node.id)] if slug_changed else []
+    before_paths = await _snapshot_paths(db, subtree, langs=(lang,)) if subtree else {}
     await _snapshot(db, node_id=node.id, lang=lang, author_id=ctx.user.id)
     await write_translation(
         db,
@@ -601,18 +774,9 @@ async def admin_put_node_translation(
         slug=requested_slug or None,
         published=False,
     )
-    if slug_changed and old_slug:
-        db.add(
-            Redirect(
-                entity_type="node",
-                entity_id=node.id,
-                lang=lang,
-                old_path=_public_path(lang=lang, slug=old_slug),
-                target_path=_public_path(lang=lang, slug=requested_slug),
-                status_code=301,
-                auto_generated=True,
-            )
-        )
+    if subtree:
+        await db.flush()
+        await _write_redirects(db, affected=subtree, before=before_paths)
     await audit(
         db,
         request=request,
@@ -625,12 +789,6 @@ async def admin_put_node_translation(
     )
     await db.commit()
     return await _detail(db, node)
-
-
-def _public_path(*, lang: str, slug: str) -> str:
-    """Chemin public d'un nœud (famille et domaine seulement)."""
-    prefix = "/fr/services" if lang == "fr" else "/en/services"
-    return f"{prefix}/{slug}"
 
 
 @router.get("/content/{node_type}/{node_id}/versions")
