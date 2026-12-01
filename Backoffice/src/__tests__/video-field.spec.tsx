@@ -21,7 +21,8 @@ describe('VideoField', () => {
     const user = userEvent.setup();
     render(<Harness />);
 
-    await user.type(screen.getByLabelText(/vidéo de présentation/i), 'https://example.com/video/42');
+    await user.click(screen.getByLabelText(/vidéo de présentation/i));
+    await user.paste('https://example.com/video/42');
 
     expect(screen.getByText(/seuls YouTube et Vimeo sont acceptés/i)).toBeInTheDocument();
     expect(screen.queryByTitle(/aperçu/i)).not.toBeInTheDocument();
@@ -31,10 +32,8 @@ describe('VideoField', () => {
     const user = userEvent.setup();
     render(<Harness />);
 
-    await user.type(
-      screen.getByLabelText(/vidéo de présentation/i),
-      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-    );
+    await user.click(screen.getByLabelText(/vidéo de présentation/i));
+    await user.paste('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 
     expect(screen.queryByText(/seuls YouTube et Vimeo sont acceptés/i)).not.toBeInTheDocument();
     const frame = screen.getByTitle(/aperçu youtube/i);
@@ -45,7 +44,8 @@ describe('VideoField', () => {
     const user = userEvent.setup();
     render(<Harness />);
 
-    await user.type(screen.getByLabelText(/vidéo de présentation/i), 'https://vimeo.com/76979871');
+    await user.click(screen.getByLabelText(/vidéo de présentation/i));
+    await user.paste('https://vimeo.com/76979871');
 
     expect(screen.getByTitle(/aperçu vimeo/i)).toHaveAttribute(
       'src',
@@ -57,8 +57,10 @@ describe('VideoField', () => {
     const user = userEvent.setup();
     render(<Harness />);
 
-    await user.type(screen.getByLabelText('Légende (Français)'), 'Présentation du cabinet');
-    await user.type(screen.getByLabelText('Transcription (Français)'), 'Nous accompagnons les PME.');
+    await user.click(screen.getByLabelText('Légende (Français)'));
+    await user.paste('Présentation du cabinet');
+    await user.click(screen.getByLabelText('Transcription (Français)'));
+    await user.paste('Nous accompagnons les PME.');
 
     const state = JSON.parse(screen.getByTestId('state').textContent ?? '{}') as VideoValue;
     expect(state.caption.fr).toBe('Présentation du cabinet');

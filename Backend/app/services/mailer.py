@@ -20,7 +20,11 @@ logger = logging.getLogger(__name__)
 
 def _send_sync(message: EmailMessage) -> None:
     settings = get_settings()
-    with smtplib.SMTP(settings.mailhog_host, settings.mailhog_port, timeout=10) as smtp:
+    with smtplib.SMTP(
+        settings.mailhog_host,
+        settings.mailhog_port,
+        timeout=settings.mailhog_timeout_seconds,
+    ) as smtp:
         smtp.send_message(message)
 
 

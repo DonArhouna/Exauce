@@ -9,6 +9,7 @@ import type {
 import { resetPages } from './pages';
 import { resetLeads } from './leads';
 import { resetOffices } from './offices';
+import { resetMockSettings } from './settings';
 
 export interface MockAccount {
   user: AdminSessionUser;
@@ -591,4 +592,5 @@ export function resetMockBackend(): void {
   resetPages();
   resetLeads();
   resetOffices();
+  resetMockSettings();
 }

@@ -17,12 +17,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from conftest import API_PREFIX, AUTH_PASSWORD, TOTP_SECRET, login_admin
+from conftest import API_PREFIX, TOTP_SECRET, auth_password_hash, login_admin
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import hash_password
 from app.models.auth import Permission, Role, RolePermission, User, UserRole
 from app.models.leads import AuditLog, Lead, Notification, OutboxEmail
 from app.services.leads import NOTIFICATION_TITLE, csv_cell, notify_lead_new
@@ -117,7 +116,7 @@ async def _status_only_user(session: AsyncSession) -> uuid.UUID:
     user = User(
         email="auth-status@exauceac.com",
         display_name="Statut seul",
-        password_hash=hash_password(AUTH_PASSWORD),
+        password_hash=auth_password_hash(),
         is_active=True,
         default_lang="fr",
     )

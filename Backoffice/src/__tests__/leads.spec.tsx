@@ -31,7 +31,8 @@ describe('demandes de contact', () => {
     const panel = await within(main).findByRole('region', { name: /détail de la demande/i });
     expect(await within(panel).findByText(/accompagnement comptable pour une PME/i)).toBeInTheDocument();
     expect(within(panel).getByText('Appeler avant vendredi pour qualifier le besoin.')).toBeInTheDocument();
-  });
+    // Mesuré à 5 901 ms sous charge ; le délai par défaut (5 s) est trop court.
+  }, 15000);
 
   it('filtre par statut et par recherche', async () => {
     const main = await openLeads();

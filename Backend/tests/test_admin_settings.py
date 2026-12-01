@@ -81,7 +81,12 @@ async def test_settings_get_group_and_404(client: TestClient, auth_env) -> None:
     assert contact.status_code == 200
     assert contact.json() == {
         "group_key": "contact",
-        "settings": {"lead_alert_recipients": []},
+        "settings": {
+            "lead_alert_recipients": [],
+            "email": "contact@exauceac.com",
+            "phone_fixed": "+221 33 814 51 24",
+            "phone_mobile": "+221 77 099 31 83",
+        },
     }
 
     seo = client.get(f"{SETTINGS}/seo")  # groupe du contrat, non semé

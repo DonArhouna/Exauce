@@ -1154,6 +1154,25 @@ paths:
         '409': {$ref: '#/components/responses/Eproblem'}
         '422': {$ref: '#/components/responses/Eproblem'}
 
+    delete:
+      operationId: adminDeleteNode
+      tags: [admin-content]
+      summary: Suppression d'un nœud sans enfant (EF-508)
+      description: |
+        Refusée si le nœud a des enfants, ou si sa suppression ferait
+        passer le nombre de nœuds publiés de son type sous le plancher de
+        parité (2 familles, 10 domaines, 20 groupes, 94 prestations).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      x-permission: [tree, delete, default]
+      responses:
+        '204': {description: 'Nœud supprimé'}
+        '403': {$ref: '#/components/responses/Eproblem'}
+        '404': {$ref: '#/components/responses/Eproblem'}
+        '409': {$ref: '#/components/responses/Eproblem'}
   /admin/tree/{id}/move:
     post:
       operationId: adminMoveNode
@@ -3005,6 +3024,7 @@ components:
             - NOT_PERMITTED_LANG
             - INVALID_TRANSITION
             - CONFLICT
+            - PARITY_GUARD
             - RATE_LIMITED
             - IDEMPOTENT_REPLAY_CONFLICT
             - UPLOAD_REJECTED
@@ -3083,6 +3103,7 @@ components:
         slug: {type: string}
         title: {type: string}
         tagline: {type: string, nullable: true}
+        intro: {type: string, nullable: true}
         source_key:
           type: string
           nullable: true
@@ -3117,6 +3138,7 @@ components:
         id: {type: string, format: uuid}
         slug: {type: string}
         title: {type: string}
+        intro: {type: string, nullable: true}
         source_key: {type: string, nullable: true}
         position: {type: integer}
         is_active: {type: boolean}

@@ -50,6 +50,8 @@ ACTIONS = frozenset(
         "tree.update",
         "tree.move",
         "tree.translation",
+        "tree.delete",
+        "tree.restore",
         "sector.create",
         "sector.update",
         "sector.delete",

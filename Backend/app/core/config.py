@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from urllib.parse import unquote, urlsplit
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_SECRET_KEY = "dev-only-insecure-secret-change-me-0123456789"
+DEV_INVITATION_SECRET_KEY = "dev-only-insecure-invitation-change-me-0123456789"
+DEV_DATABASE_PASSWORD = "exauce"
 
 
 class Settings(BaseSettings):
@@ -19,9 +24,11 @@ class Settings(BaseSettings):
     )
 
     env: str = "dev"
-    secret_key: str = "dev-only-insecure-secret-change-me-0123456789"
+    secret_key: str = DEV_SECRET_KEY
+    #: Clé distincte pour les invitations et réinitialisations signées.
+    invitation_secret_key: str = DEV_INVITATION_SECRET_KEY
 
-    database_url: str = "postgresql+asyncpg://exauce:exauce@localhost:5432/exauce"
+    database_url: str = f"postgresql+asyncpg://exauce:{DEV_DATABASE_PASSWORD}@localhost:5432/exauce"
     database_pool_size: int = 10
     database_max_overflow: int = 20
 
@@ -44,6 +51,9 @@ class Settings(BaseSettings):
 
     mailhog_host: str = "localhost"
     mailhog_port: int = 1025
+    #: Délai de connexion SMTP. En test, un MailHog absent coûtait 2 à 4 s par
+    #: envoi (refus de connexion Windows) ; la suite le ramène à 0,2 s.
+    mailhog_timeout_seconds: float = 5.0
     mail_from: str = "no-reply@exauceac.com"
 
     #: Dispatcher d'outbox (tranche 2) : désactivable en test/CI.
@@ -71,6 +81,30 @@ class Settings(BaseSettings):
         if value not in allowed:
             raise ValueError(f"EXAUCE_ENV doit valoir l'un de {sorted(allowed)}")
         return value
+
+    @model_validator(mode="after")
+    def _production_requires_real_secrets(self) -> Settings:
+        """Refuse de démarrer en production avec un secret ou mot de passe de dev."""
+        if self.env != "production":
+            return self
+        problems: list[str] = []
+        if not self.secret_key or self.secret_key == DEV_SECRET_KEY:
+            problems.append("EXAUCE_SECRET_KEY")
+        if (
+            not self.invitation_secret_key
+            or self.invitation_secret_key == DEV_INVITATION_SECRET_KEY
+        ):
+            problems.append("EXAUCE_INVITATION_SECRET_KEY")
+        password = unquote(urlsplit(self.database_url).password or "")
+        if not password or password in {DEV_DATABASE_PASSWORD, "change-me"}:
+            problems.append("EXAUCE_DATABASE_URL")
+        if problems:
+            raise ValueError(
+                "Configuration de production refusée : secrets par défaut ou absents ("
+                + ", ".join(problems)
+                + ")."
+            )
+        return self
 
 
 @lru_cache

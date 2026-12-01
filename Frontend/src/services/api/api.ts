@@ -5,6 +5,7 @@ import {
   Publication,
   PublicationCategory,
   Sector,
+  ServiceFamily,
   TeamMember,
 } from '@/types/content';
 import type { components } from './generated/schema';
@@ -52,20 +53,36 @@ export interface ContactResponse {
 }
 
 /**
- * Envoi du formulaire de contact — mock conforme au contrat OpenAPI (POST /contact - EF-301..303).
- * Valide le payload et l'en-tête Idempotency-Key avec réponse HTTP 202 simulée.
+ * Envoi réel du formulaire de contact (POST /contact - EF-301..303).
+ * Toute réponse autre que 202 ou tout corps invalide lève, pour que la page
+ * affiche l'erreur sans jamais feindre un succès.
  */
 export async function sendContactMessage(
   payload: ContactPayload,
   options?: { idempotencyKey?: string },
 ): Promise<ContactResponse> {
-  void payload;
-  void options;
-  await new Promise((r) => setTimeout(r, 600));
-  return {
-    id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'c0a80101-0000-4000-8000-000000000001',
-    status: 'new',
-  };
+  const idempotencyKey =
+    options?.idempotencyKey ??
+    (typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : 'c0a80101-0000-4000-8000-000000000001');
+  const response = await fetch(`${API_URL}/v1/contact`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (response.status !== 202) {
+    throw new Error(`contact: HTTP ${response.status}`);
+  }
+  const body = (await response.json()) as Partial<ContactResponse>;
+  if (!body.id || body.status !== 'new') {
+    throw new Error('contact: réponse invalide');
+  }
+  return { id: body.id, status: 'new' };
 }
 
 /**
@@ -322,3 +339,104 @@ export async function fetchPartners(lang: string = 'fr'): Promise<Partner[] | nu
     return null;
   }
 }
+
+/* ── Arbre des services (lecture publique, repli SERVICES) ──────── */
+
+interface ServiceItemApi {
+  id: string;
+  source_key?: string | null;
+  slug: string | null;
+  title: string | null;
+  is_fallback: boolean;
+}
+
+interface ServiceGroupApi {
+  id: string;
+  source_key?: string | null;
+  slug: string | null;
+  title: string | null;
+  intro: string | null;
+  is_fallback: boolean;
+  services: ServiceItemApi[];
+}
+
+interface ServiceDomainApi {
+  id: string;
+  source_key?: string | null;
+  slug: string | null;
+  title: string | null;
+  intro: string | null;
+  is_fallback: boolean;
+  groups: ServiceGroupApi[];
+}
+
+interface ServiceFamilyApi {
+  id: string;
+  source_key?: string | null;
+  slug: string | null;
+  title: string | null;
+  tagline: string | null;
+  intro: string | null;
+  is_fallback: boolean;
+  domains: ServiceDomainApi[];
+}
+
+interface ServicesTreeApi {
+  families: ServiceFamilyApi[];
+}
+
+/** Un texte localisé : la langue demandée, sinon le repli renvoyé par l'API. */
+function localizedText(fr: string | null, en: string | null): { fr: string; en: string } {
+  return { fr: fr ?? '', en: en ?? fr ?? '' };
+}
+
+/**
+ * GET /services-tree — 2 familles → 10 domaines → 20 groupes → 94 prestations.
+ * FR et EN sont lus en parallèle pour reconstruire les objets bilingues des
+ * pages. `null` (réseau ou contrat invalide) laisse l'appelant sur SERVICES.
+ */
+export async function fetchServicesTree(): Promise<ServiceFamily[] | null> {
+  const [fr, en] = await Promise.all([
+    fetchPublicJson<ServicesTreeApi>('services-tree', 'fr'),
+    fetchPublicJson<ServicesTreeApi>('services-tree', 'en'),
+  ]);
+  if (!fr || !en || !Array.isArray(fr.families) || fr.families.length === 0) return null;
+  const enFamilies = new Map(en.families.map((family) => [family.id, family]));
+
+  return fr.families.map((family) => {
+    const familyEn = enFamilies.get(family.id);
+    const enDomains = new Map((familyEn?.domains ?? []).map((domain) => [domain.id, domain]));
+    return {
+      id: family.source_key ?? family.slug ?? family.id,
+      slug: localizedText(family.slug, familyEn?.slug ?? family.slug),
+      title: localizedText(family.title, familyEn?.title ?? family.title),
+      tagline: localizedText(family.tagline, familyEn?.tagline ?? family.tagline),
+      intro: localizedText(family.intro, familyEn?.intro ?? family.intro),
+      domains: family.domains.map((domain) => {
+        const domainEn = enDomains.get(domain.id);
+        const enGroups = new Map((domainEn?.groups ?? []).map((group) => [group.id, group]));
+        return {
+          id: domain.source_key ?? domain.slug ?? domain.id,
+          slug: localizedText(domain.slug, domainEn?.slug ?? domain.slug),
+          title: localizedText(domain.title, domainEn?.title ?? domain.title),
+          intro: localizedText(domain.intro, domainEn?.intro ?? domain.intro),
+          groups: domain.groups.map((group) => {
+            const groupEn = enGroups.get(group.id);
+            const enItems = new Map((groupEn?.services ?? []).map((item) => [item.id, item]));
+            return {
+              id: group.source_key ?? group.slug ?? group.id,
+              slug: localizedText(group.slug, groupEn?.slug ?? group.slug),
+              title: localizedText(group.title, groupEn?.title ?? group.title),
+              intro: localizedText(group.intro, groupEn?.intro ?? group.intro),
+              items: group.services.map((item) => {
+                const itemEn = enItems.get(item.id);
+                return localizedText(item.title, itemEn?.title ?? item.title);
+              }),
+            };
+          }),
+        };
+      }),
+    };
+  });
+}
+

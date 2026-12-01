@@ -18,7 +18,9 @@ export function renderApp(path = '/connexion') {
 /** Se connecte avec les champs du formulaire de connexion. */
 export async function signIn(email: string, password: string) {
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText(/adresse e-mail/i), email);
+  // Route lazy : le délai par défaut (1 s) ne suffit pas sous charge.
+  const emailField = await screen.findByLabelText(/adresse e-mail/i, {}, { timeout: 5000 });
+  await user.type(emailField, email);
   await user.type(screen.getByLabelText(/^mot de passe/i), password);
   await user.click(screen.getByRole('button', { name: /se connecter/i }));
   return user;

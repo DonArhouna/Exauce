@@ -157,7 +157,7 @@ async def _nodes(
         await session.execute(
             select(ContentNode)
             .where(ContentNode.status == "published")
-            .order_by(ContentNode.position)
+            .order_by(ContentNode.position, ContentNode.source_key)
         )
     ).scalars()
     nodes = list(rows)
@@ -168,11 +168,42 @@ async def _nodes(
         langs=(lang, default_lang),
     )
 
+    # Un parent désactivé (statut ≠ publié) retire toute sa descendance : sans
+    # ce filtre, un enfant publié dont le parent ne l'est plus remonterait
+    # comme racine de l'arbre public.
+    graph = {
+        row.id: (row.parent_id, row.status)
+        for row in (
+            await session.execute(select(ContentNode.id, ContentNode.parent_id, ContentNode.status))
+        ).all()
+    }
+    visible_cache: dict[uuid.UUID, bool] = {}
+
+    def _visible(node_id: uuid.UUID) -> bool:
+        if node_id in visible_cache:
+            return visible_cache[node_id]
+        chain: list[uuid.UUID] = []
+        current: uuid.UUID | None = node_id
+        result = True
+        while current is not None:
+            parent, status = graph.get(current, (None, None))
+            if status != "published" or current in chain:
+                result = False
+                break
+            chain.append(current)
+            current = parent
+        for item in chain:
+            visible_cache[item] = result
+        return result
+
+    nodes = [node for node in nodes if _visible(node.id)]
+
     by_id: dict[uuid.UUID, dict[str, Any]] = {}
     for node in nodes:
         chosen, is_fallback = _pick(translations.get(node.id, {}), lang, default_lang)
         by_id[node.id] = {
             "id": node.id,
+            "source_key": node.source_key,
             "node_type": node.node_type,
             "parent_id": node.parent_id,
             "position": node.position,
@@ -201,6 +232,7 @@ async def _nodes(
 def _prestation(node: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": node["id"],
+        "source_key": node["source_key"],
         "slug": node["slug"],
         "title": node["title"],
         "is_fallback": node["is_fallback"],
@@ -210,8 +242,10 @@ def _prestation(node: dict[str, Any]) -> dict[str, Any]:
 def _group(node: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": node["id"],
+        "source_key": node["source_key"],
         "slug": node["slug"],
         "title": node["title"],
+        "intro": node["intro"] or None,
         "is_fallback": node["is_fallback"],
         "services": [_prestation(child) for child in node["children"]],
     }
@@ -220,6 +254,7 @@ def _group(node: dict[str, Any]) -> dict[str, Any]:
 def _domain(node: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": node["id"],
+        "source_key": node["source_key"],
         "slug": node["slug"],
         "title": node["title"],
         "intro": node["intro"] or None,
@@ -231,9 +266,11 @@ def _domain(node: dict[str, Any]) -> dict[str, Any]:
 def _family(node: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": node["id"],
+        "source_key": node["source_key"],
         "slug": node["slug"],
         "title": node["title"],
         "tagline": node["tagline"] or None,
+        "intro": node["intro"] or None,
         "is_fallback": node["is_fallback"],
         "domains": [_domain(child) for child in node["children"]],
     }

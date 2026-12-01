@@ -38,6 +38,7 @@ ERROR_CODES = frozenset(
         "NOT_PERMITTED_LANG",
         "INVALID_TRANSITION",
         "CONFLICT",
+        "PARITY_GUARD",
         "AUTO_APPROVAL_FORBIDDEN",
         "SECTION_TYPE_NOT_EDITABLE",
         "SECTION_MEDIA_ALT_MISSING",
@@ -96,6 +97,10 @@ _TITLES: dict[str, dict[str, str]] = {
         "en": "Founder protected: designate another founder first",
     },
     "CONFLICT": {"fr": "Conflit d'état", "en": "State conflict"},
+    "PARITY_GUARD": {
+        "fr": "Suppression refusée : plancher de parité de l'arbre public",
+        "en": "Deletion refused: public tree parity floor",
+    },
     "RATE_LIMITED": {"fr": "Trop de requêtes", "en": "Too many requests"},
     "IDEMPOTENT_REPLAY_CONFLICT": {
         "fr": "Clé d'idempotence réutilisée avec un autre contenu",

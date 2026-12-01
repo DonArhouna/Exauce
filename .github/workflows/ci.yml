@@ -29,6 +29,9 @@ jobs:
     env:
       EXAUCE_ENV: test
       EXAUCE_SECRET_KEY: ci-only-insecure-secret-change-me-0123456789
+      # Credential local jetable, jamais utilisé hors développement : le
+      # service postgres ci-dessous est éphémère et ne contient aucune donnée
+      # réelle. La production refuse ce mot de passe (app/core/config.py).
       EXAUCE_DATABASE_URL: postgresql+asyncpg://exauce:exauce@localhost:5432/exauce
       EXAUCE_MAILHOG_HOST: localhost
     services:
@@ -37,6 +40,7 @@ jobs:
         env:
           POSTGRES_DB: exauce
           POSTGRES_USER: exauce
+          # Credential local jetable, jamais utilisé hors développement.
           POSTGRES_PASSWORD: exauce
         ports:
           - 5432:5432

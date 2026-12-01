@@ -76,7 +76,10 @@ def new_csrf_token() -> str:
 
 
 def _serializer(salt: str) -> URLSafeTimedSerializer:
-    return URLSafeTimedSerializer(get_settings().secret_key, salt=salt)
+    settings = get_settings()
+    # Les liens d'invitation/réinitialisation ont leur propre clé de signature.
+    key = settings.invitation_secret_key if salt.startswith("admin-") else settings.secret_key
+    return URLSafeTimedSerializer(key, salt=salt)
 
 
 def _sign(purpose: str, subject: uuid.UUID) -> str:

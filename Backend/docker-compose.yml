@@ -14,6 +14,8 @@ services:
     environment:
       POSTGRES_DB: exauce
       POSTGRES_USER: exauce
+      # Credential local jetable, jamais utilisé hors développement (volume
+      # `dbdata` local uniquement). La production refuse cette valeur.
       POSTGRES_PASSWORD: exauce
     ports:
       - "5432:5432"
@@ -38,6 +40,7 @@ services:
     environment:
       EXAUCE_ENV: dev
       EXAUCE_SECRET_KEY: dev-only-insecure-secret-change-me-0123456789
+      # Credential local jetable, jamais utilisé hors développement.
       EXAUCE_DATABASE_URL: postgresql+asyncpg://exauce:exauce@db:5432/exauce
       EXAUCE_CORS_ORIGINS: http://localhost:5173,http://localhost:5174
       EXAUCE_PUBLIC_BASE_URL: http://localhost:5173

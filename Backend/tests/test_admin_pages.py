@@ -16,12 +16,11 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from conftest import API_PREFIX, AUTH_PASSWORD, login_admin
+from conftest import API_PREFIX, auth_password_hash, login_admin
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import hash_password
 from app.models.auth import (
     Permission,
     Role,
@@ -228,7 +227,7 @@ async def _fr_only_account(session: AsyncSession, email: str) -> dict[str, Any]:
     user = User(
         email=email,
         display_name="Compte FR seulement",
-        password_hash=hash_password(AUTH_PASSWORD),
+        password_hash=auth_password_hash(),
         is_active=True,
         default_lang="fr",
     )

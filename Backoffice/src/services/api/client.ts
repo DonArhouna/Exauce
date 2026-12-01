@@ -1,12 +1,17 @@
 import { getCsrfToken } from './csrf';
-import { mockRequest } from './mock/backend';
 import { ApiError, fallbackProblem, isProblem } from './problem';
 import type { Problem } from './types';
 
 export type ApiMode = 'mock' | 'prism' | 'http';
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-export const API_MODE: ApiMode = (import.meta.env.VITE_API_MODE ?? 'mock') as ApiMode;
+/** En production, l'API réelle est le mode par défaut ; le mock reste au dev. */
+export function defaultApiMode(isDev: boolean): ApiMode {
+  return isDev ? 'mock' : 'http';
+}
+
+export const API_MODE: ApiMode = (import.meta.env.VITE_API_MODE ??
+  defaultApiMode(import.meta.env.DEV)) as ApiMode;
 
 const MUTATING: Method[] = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -57,7 +62,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   let response: { status: number; body: unknown; headers: Headers };
 
   try {
-    if (API_MODE === 'mock') {
+    if (import.meta.env.DEV && API_MODE === 'mock') {
+      const { mockRequest } = await import('./mock/backend');
       const mock = await mockRequest({
         method,
         path,

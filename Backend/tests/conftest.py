@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -26,7 +27,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.api.health import db_probe
 from app.core.config import get_settings
 from app.core.ratelimit import reset_password_forgot_limiter
-from app.core.security import hash_password
 from app.main import create_app
 from app.models.auth import LoginAttempt, Role, User, UserRole
 from app.models.content import Page, PageSection, Publication
@@ -36,7 +36,25 @@ from app.models.media import Media
 from app.models.site import SiteSetting
 
 #: Mot de passe de test (20 caractères — plancher contrat : 14).
+#: Le hachage ci-dessous est **réservé aux fixtures** : l'application garde
+#: les paramètres OWASP de `app.core.security` (vérifié par
+#: `tests/test_db_env_guard.py`).
 AUTH_PASSWORD = "Password-de-test-14!"
+
+#: Hachage Argon2id **de test**, calculé une fois pour tous les comptes.
+#: Les paramètres sont réduits (le coût de production reste celui de
+#: `app.core.security`) : sinon chaque fixture `auth_env` paierait dix
+#: hachages OWASP, soit l'essentiel des 400 s de la suite.
+_TEST_HASHER = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1)
+_TEST_PASSWORD_HASH: str | None = None
+
+
+def auth_password_hash() -> str:
+    global _TEST_PASSWORD_HASH
+    if _TEST_PASSWORD_HASH is None:
+        _TEST_PASSWORD_HASH = _TEST_HASHER.hash(AUTH_PASSWORD)
+    return _TEST_PASSWORD_HASH
+
 
 #: Secret TOTP fixe pour `auth-mfa` (les codes sont générés à la volée).
 TOTP_SECRET = "JBSWY3DPEHPK3PXP"
@@ -77,6 +95,12 @@ def pytest_configure(config: pytest.Config) -> None:
     `Settings` ; le cache est donc vidé après la variable.
     """
     os.environ.setdefault("EXAUCE_OUTBOX_DISPATCH_ENABLED", "false")
+    # La suite tourne toujours sous `EXAUCE_ENV=test` : c'est la seule
+    # combinaison qui active le moteur SQLAlchemy par boucle (app.core.db).
+    os.environ.setdefault("EXAUCE_ENV", "test")
+    # MailHog peut être absent : un refus de connexion Windows coûte 2 à 4 s
+    # par envoi. Le délai court borne le coût des tests d'e-mail.
+    os.environ.setdefault("EXAUCE_MAILHOG_TIMEOUT_SECONDS", "0.2")
     get_settings.cache_clear()
 
 
@@ -307,7 +331,7 @@ async def auth_env() -> AsyncIterator[dict[str, Any]]:
             user = User(
                 email=email,
                 display_name=f"Compte {email.split('@')[0]}",
-                password_hash=hash_password(password) if password else None,
+                password_hash=auth_password_hash() if password else None,
                 is_active=True,
                 mfa_active=email in MFA_ENROLLED,
                 mfa_secret=TOTP_SECRET if email in MFA_ENROLLED else None,

@@ -822,5 +822,44 @@
     "commentRequired": "Le motif est obligatoire.",
     "rejectTitle": "Rejeter le contenu",
     "rejectDescription": "Le motif est transmis au rédacteur."
+  },
+  "settings": {
+    "title": "Paramètres du site",
+    "subtitle": "Identité, coordonnées du CTA, libellés communs, cookies et destinataires des alertes. Chaque groupe s'enregistre séparément.",
+    "saved": "Paramètres enregistrés.",
+    "saveError": "Impossible d'enregistrer ce groupe.",
+    "loadError": "Impossible de charger les paramètres.",
+    "empty": "Aucun groupe de paramètres disponible.",
+    "groupsLabel": "Groupes de paramètres",
+    "groupEmpty": "Ce groupe ne contient aucune clé.",
+    "recipientsHint": "Une adresse e-mail par ligne. Laisser vide pour utiliser les comptes CRM actifs (repli administrateurs).",
+    "cookiesHint": "Texte affiché dans le panneau de personnalisation des cookies.",
+    "readOnly": "Vous avez un accès en lecture seule à ces paramètres.",
+    "invalidJson": "Valeur JSON invalide pour « {{key}} ».",
+    "groups": {
+      "identity": "Identité",
+      "contact": "Contact et CTA",
+      "ui_copy": "Libellés communs et 404",
+      "cookies": "Cookies",
+      "seo": "SEO",
+      "features": "Fonctionnalités",
+      "retention": "Conservation"
+    },
+    "fields": {
+      "legal_name": "Raison sociale",
+      "email": "E-mail affiché",
+      "phone_fixed": "Téléphone fixe",
+      "phone_mobile": "Téléphone mobile",
+      "lead_alert_recipients": "Destinataires des alertes",
+      "cta_services": "CTA « Nos services »",
+      "cta_contact": "CTA « Contactez-nous »",
+      "cta_learn_more": "CTA « En savoir plus »",
+      "cta_discover": "CTA « Découvrir »",
+      "cta_back_home": "404 — retour à l’accueil",
+      "accept_label": "Bouton « Accepter »",
+      "refuse_label": "Bouton « Continuer sans accepter »",
+      "custom_label": "Bouton « Personnaliser »",
+      "custom_text": "Texte de personnalisation"
+    }
   }
 }

@@ -26,7 +26,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.auth import Invitation, User
 from app.services.invitations import create_invitation
 
-MAILHOG_API = "http://localhost:8025"
+#: `127.0.0.1` évite la double tentative IPv6/IPv4 de `localhost` ; le délai
+#: court borne le skip quand MailHog est arrêté (2 à 4 s sinon, par test).
+MAILHOG_API = "http://127.0.0.1:8025"
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 TOKEN_RE = re.compile(r"token=([A-Za-z0-9_.\-]+)")
@@ -34,7 +36,7 @@ TOKEN_RE = re.compile(r"token=([A-Za-z0-9_.\-]+)")
 
 def _mailhog_messages() -> list[dict]:
     """Messages MailHog (API v2) ; lève si l'IHM est injoignable."""
-    response = httpx.get(f"{MAILHOG_API}/api/v2/messages", timeout=3)
+    response = httpx.get(f"{MAILHOG_API}/api/v2/messages", timeout=0.5)
     response.raise_for_status()
     return list(response.json().get("items", []))
 
@@ -51,7 +53,7 @@ def _require_mailhog() -> None:
 def _purge_mailhog() -> None:
     """Vide la boîte MailHog (best-effort) pour des tests déterministes."""
     with contextlib.suppress(httpx.HTTPError, OSError):
-        httpx.delete(f"{MAILHOG_API}/api/v1/messages", timeout=3)
+        httpx.delete(f"{MAILHOG_API}/api/v1/messages", timeout=0.5)
 
 
 def _ids(messages: list[dict]) -> set[str]:

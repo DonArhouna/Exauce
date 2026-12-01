@@ -16,6 +16,50 @@ $frontendFailed = 0
 $backofficeFailed = 0
 $spectralFailed = 0
 
+# Journal des passages UI : un JSON Vitest + une ligne d'historique par suite,
+# comme le fait deja pytest cote Backend (Backend/test-runs/history.jsonl).
+$runStamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
+$uiHistory = "$root\Backend\test-runs\history-ui.jsonl"
+
+function Write-UiRunRecord($suite, $jsonPath, $exitCode, $startedAt) {
+    if (-not (Test-Path $jsonPath)) {
+        Write-Host "$suite : rapport JSON absent ($jsonPath)" -ForegroundColor Yellow
+        return
+    }
+    $raw = Get-Content $jsonPath -Raw
+    if ([string]::IsNullOrWhiteSpace($raw)) {
+        Write-Host "$suite : rapport JSON vide" -ForegroundColor Yellow
+        return
+    }
+    $report = $raw | ConvertFrom-Json
+    $failures = @()
+    foreach ($file in @($report.testResults)) {
+        foreach ($assertion in @($file.assertionResults)) {
+            if ($assertion.status -eq 'failed') {
+                $failures += [ordered]@{
+                    nodeid = "$($file.name) > $($assertion.fullName)"
+                    when = 'call'
+                    message = [string]$assertion.failureMessages
+                }
+            }
+        }
+    }
+    $record = [ordered]@{
+        suite = $suite
+        started_at = $startedAt
+        exitstatus = [int]$exitCode
+        collected = [int]$report.numTotalTests
+        outcomes = [ordered]@{
+            passed = [int]$report.numPassedTests
+            failed = [int]$report.numFailedTests
+            skipped = [int]$report.numPendingTests
+        }
+        failures = $failures
+    }
+    Add-Content -Path $uiHistory -Value ($record | ConvertTo-Json -Depth 5 -Compress) -Encoding utf8
+    Write-Host "$suite : passage enregistre dans history-ui.jsonl" -ForegroundColor DarkGray
+}
+
 Write-Host "==============================================" -ForegroundColor Cyan
 Write-Host "  EXAUCE - chaîne complète en un seul passage  " -ForegroundColor Cyan
 Write-Host "==============================================" -ForegroundColor Cyan
@@ -67,8 +111,11 @@ $r = cmd /c "npx tsc -b --pretty false 2>&1"
 if ($LASTEXITCODE -ne 0) { $frontendFailed++ } else { Write-Host "tsc OK" -ForegroundColor Green }
 
 Write-Host "-- test --"
-$r = cmd /c "npm run test 2>&1" | Tee-Object -Variable feTestOut
+$feStarted = (Get-Date).ToUniversalTime().ToString("o")
+$feJson = "$root\Backend\test-runs\frontend-$runStamp.json"
+$r = cmd /c "npx vitest run --reporter=default --reporter=json --outputFile.json=$feJson 2>&1" | Tee-Object -Variable feTestOut
 $feExit = $LASTEXITCODE
+Write-UiRunRecord "frontend" $feJson $feExit $feStarted
 $last = ($feTestOut | Where-Object { $_ -match 'Tests\s+' } | Select-Object -Last 1)
 if ($feExit -ne 0) { $frontendFailed++ }
 if ($last -match 'Tests\s+(\d+) failed\s*\|?\s*(\d+) passed') {
@@ -104,8 +151,13 @@ $r = cmd /c "npx tsc -b --pretty false 2>&1"
 if ($LASTEXITCODE -ne 0) { $backofficeFailed++ } else { Write-Host "tsc OK" -ForegroundColor Green }
 
 Write-Host "-- test --"
-$r = cmd /c "npm run test 2>&1" | Tee-Object -Variable boTestOut
+$boStarted = (Get-Date).ToUniversalTime().ToString("o")
+$boLog = "$root\Backend\test-runs\backoffice-tests.log"
+$boJson = "$root\Backend\test-runs\backoffice-$runStamp.json"
+$r = cmd /c "npx vitest run --reporter=default --reporter=json --outputFile.json=$boJson 2>&1" | Tee-Object -FilePath $boLog
 $boExit = $LASTEXITCODE
+Write-UiRunRecord "backoffice" $boJson $boExit $boStarted
+$boTestOut = Get-Content $boLog -Encoding utf8
 $last = ($boTestOut | Where-Object { $_ -match 'Tests\s+' } | Select-Object -Last 1)
 if ($boExit -ne 0) { $backofficeFailed++ }
 if ($last -match 'Tests\s+(\d+) failed\s*\|?\s*(\d+) passed') {

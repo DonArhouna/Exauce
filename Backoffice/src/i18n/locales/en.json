@@ -822,5 +822,44 @@
     "commentRequired": "A reason is required.",
     "rejectTitle": "Reject the content",
     "rejectDescription": "The reason is sent to the writer."
+  },
+  "settings": {
+    "title": "Site settings",
+    "subtitle": "Identity, CTA contact details, shared labels, cookies and alert recipients. Each group is saved separately.",
+    "saved": "Settings saved.",
+    "saveError": "Could not save this group.",
+    "loadError": "Could not load settings.",
+    "empty": "No settings group available.",
+    "groupsLabel": "Settings groups",
+    "groupEmpty": "This group has no keys.",
+    "recipientsHint": "One email address per line. Leave empty to use active CRM accounts (administrators as fallback).",
+    "cookiesHint": "Text shown in the cookie preferences panel.",
+    "readOnly": "You have read-only access to these settings.",
+    "invalidJson": "Invalid JSON value for “{{key}}”.",
+    "groups": {
+      "identity": "Identity",
+      "contact": "Contact and CTA",
+      "ui_copy": "Shared labels and 404",
+      "cookies": "Cookies",
+      "seo": "SEO",
+      "features": "Features",
+      "retention": "Retention"
+    },
+    "fields": {
+      "legal_name": "Legal name",
+      "email": "Displayed email",
+      "phone_fixed": "Landline",
+      "phone_mobile": "Mobile phone",
+      "lead_alert_recipients": "Alert recipients",
+      "cta_services": "“Our services” CTA",
+      "cta_contact": "“Contact us” CTA",
+      "cta_learn_more": "“Learn more” CTA",
+      "cta_discover": "“Discover” CTA",
+      "cta_back_home": "404 — back home",
+      "accept_label": "“Accept” button",
+      "refuse_label": "“Continue without accepting” button",
+      "custom_label": "“Customize” button",
+      "custom_text": "Customization text"
+    }
   }
 }

@@ -16,12 +16,19 @@ export function usePublicationStatus() {
 export function usePublicationStream() {
   const queryClient = useQueryClient();
 
-  useEffect(
-    () =>
-      subscribePublicationStatus(() => {
-        void queryClient.invalidateQueries({ queryKey: ['publication'] });
-        void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      }),
-    [queryClient],
-  );
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    void subscribePublicationStatus(() => {
+      void queryClient.invalidateQueries({ queryKey: ['publication'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    }).then((stop) => {
+      if (cancelled) stop();
+      else cleanup = stop;
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [queryClient]);
 }

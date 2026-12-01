@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { Page } from '@/components/layout/Page';
 import { PageHero } from '@/components/layout/PageHero';
 import { Reveal } from '@/components/ui/Reveal';
-import { SERVICES } from '@/data/content.data';
+import { useServicesTree } from '@/hooks/useServicesTree';
 import type { Lang, ServiceGroup, ServiceDomain, ServiceFamily } from '@/types/content';
 
 /**
@@ -15,31 +15,30 @@ import type { Lang, ServiceGroup, ServiceDomain, ServiceFamily } from '@/types/c
  */
 export default function ServicesIndexPage() {
   const { familleSlug } = useParams();
+  const families = useServicesTree();
 
-  const found = familleSlug ? findFamilyBySlug(familleSlug) : null;
+  const found = familleSlug ? findFamilyBySlug(families, familleSlug) : null;
 
   if (found) return <FamilyView family={found} />;
-  return <ServicesIndex />;
+  return <ServicesIndex families={families} />;
 }
 
-function findFamilyBySlug(slug: string): ServiceFamily | null {
-  return SERVICES.find((f) => f.slug.fr === slug || f.slug.en === slug) ?? null;
+function findFamilyBySlug(families: ServiceFamily[], slug: string): ServiceFamily | null {
+  return families.find((f) => f.slug.fr === slug || f.slug.en === slug) ?? null;
 }
 
 /* ── Index ─────────────────────────────────────────────────────── */
-function ServicesIndex() {
+function ServicesIndex({ families }: { families: ServiceFamily[] }) {
   const { lang = 'fr' } = useParams();
   const l = lang as Lang;
   const { t } = useTranslation();
-  const accompagnement = SERVICES[0];
-  const audit = SERVICES[1];
 
   return (
     <Page pageKey="services" title={`${t('nav.services')} — EXAUCE Audit & Conseils`}>
       <PageHero title={t('nav.services')} intro={t('services.indexText')} crumbs={[{ label: t('nav.services') }]} />
       <section className="py-section-sm md:py-section">
         <div className="mx-auto grid max-w-6xl gap-8 px-5 sm:px-8 md:grid-cols-2">
-          {[accompagnement, audit].map((family, fi) => (
+          {families.map((family, fi) => (
             <Reveal key={family.id} delay={fi * 0.1}>
               <Link
                 to={`/${l}/services/${family.slug[l]}`}

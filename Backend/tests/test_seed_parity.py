@@ -350,7 +350,7 @@ async def test_db_parity_counts(seeded: AsyncSession) -> None:
     assert await _count(seeded, Redirect, Redirect.status_code == 301) == 4
     assert await _count(seeded, Language) == 2
     assert await _count(seeded, Language, Language.is_default.is_(True)) == 1
-    assert await _count(seeded, SiteSetting) == 11
+    assert await _count(seeded, SiteSetting) == 14  # 11 du doc 15 + 3 du CTA contact
     assert await _count(seeded, SiteSetting, SiteSetting.group_key == "legal") == 0
     recipients = (
         await seeded.execute(

@@ -38,6 +38,7 @@ from app.api import (
     admin_sectors,
     admin_settings,
     admin_team,
+    admin_tree,
     admin_users,
     health,
     public_contact,
@@ -73,14 +74,25 @@ def resolve_contract_path(settings: Settings) -> Path:
     return _DEFAULT_CONTRACT_PATH
 
 
+#: Cache du contrat par (chemin, mtime) : chaque `create_app` des tests en
+#: construisait une application et relisait les 4 400 lignes du YAML.
+_CONTRACT_CACHE: dict[tuple[str, float], dict[str, Any]] = {}
+
+
 def _load_contract(settings: Settings) -> dict[str, Any] | None:
     """Charge `openapi.yaml` s'il est présent, sinon `None` (schema généré)."""
     path = resolve_contract_path(settings)
     if not path.exists():
         logger.warning("Contrat OpenAPI introuvable à %s", path)
         return None
+    key = (str(path), path.stat().st_mtime)
+    cached = _CONTRACT_CACHE.get(key)
+    if cached is not None:
+        return cached
     with path.open(encoding="utf-8") as handle:
         data: dict[str, Any] = yaml.safe_load(handle)
+    _CONTRACT_CACHE.clear()
+    _CONTRACT_CACHE[key] = data
     return data
 
 
@@ -181,6 +193,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix=cfg.api_prefix)
     app.include_router(admin_auth.router, prefix=cfg.api_prefix)
     app.include_router(admin_settings.router, prefix=cfg.api_prefix)
+    app.include_router(admin_tree.router, prefix=cfg.api_prefix)
     app.include_router(admin_offices.router, prefix=cfg.api_prefix)
     app.include_router(admin_team.router, prefix=cfg.api_prefix)
     app.include_router(admin_partners.router, prefix=cfg.api_prefix)

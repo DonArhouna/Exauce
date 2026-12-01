@@ -347,6 +347,10 @@ SETTINGS_TRANSLATABLE: dict[str, bool] = {
 # (comptes actifs `crm`, repli `admin`). Valeur enveloppee `{"value": []}`.
 SETTINGS_DEFAULTS: dict[tuple[str, str], Any] = {
     ("contact", "lead_alert_recipients"): [],
+    # Coordonnees affichees par le CTA de contact (repli : bureau siege).
+    ("contact", "email"): "contact@exauceac.com",
+    ("contact", "phone_fixed"): "+221 33 814 51 24",
+    ("contact", "phone_mobile"): "+221 77 099 31 83",
 }
 
 # Notation doc 15 `team_members.founder.*` vs code doc 06 `fondateur`.
@@ -642,12 +646,12 @@ def _build_nodes(content: dict[str, Any]) -> list[dict[str, Any]]:
         nodes.append(entity)
         return entity
 
-    for family in content["SERVICES"]:
+    for f_index, family in enumerate(content["SERVICES"], 1):
         add(
             "family",
             family["id"],
             None,
-            1,
+            f_index,
             {
                 lang: {
                     "title": family["title"][lang],

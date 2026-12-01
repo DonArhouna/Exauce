@@ -59,6 +59,7 @@ import {
 } from './leads';
 import { createOffice, deleteOffice, listOffices, updateOffice } from './offices';
 import { handleEditorial } from './editorial';
+import { getMockSettings, listMockSettings, updateMockSettings } from './settings';
 
 export interface MockRequest {
   method: string;
@@ -624,6 +625,40 @@ function removeMedia(request: MockRequest, id: string): MockResponse {
   return { status: 204 };
 }
 
+// ── Paramètres du site (mock aligné sur le seed) ────────────────
+function settingsList(): MockResponse {
+  const guard = requirePages('settings', 'view');
+  if ('status' in guard) return guard;
+  return { status: 200, body: listMockSettings() };
+}
+
+function settingsGroup(groupKey: string): MockResponse {
+  const guard = requirePages('settings', 'view');
+  if ('status' in guard) return guard;
+  const group = getMockSettings(groupKey);
+  return group ? { status: 200, body: group } : problem(404, 'CONTENT_NOT_FOUND', 'Groupe inconnu');
+}
+
+function settingsPut(request: MockRequest, groupKey: string): MockResponse {
+  const guard = requirePages('settings', 'edit');
+  if ('status' in guard) return guard;
+  const failure = requireSessionAndCsrf(request);
+  if (failure) return failure;
+  const payload = request.body;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).length === 0) {
+    return problem(422, 'VALIDATION_ERROR', 'Corps de réglages attendu (objet non vide)');
+  }
+  for (const key of Object.keys(payload)) {
+    if (!key || key.length > 40 || !/^[a-zA-Z0-9_]+$/.test(key)) {
+      return problem(422, 'VALIDATION_ERROR', `Clé de réglage invalide : « ${key} »`);
+    }
+  }
+  return {
+    status: 200,
+    body: updateMockSettings(groupKey, payload as Record<string, unknown>),
+  };
+}
+
 // ── Pages et sections (mock aligné sur le seed) ─────────────────
 function pagesList(): MockResponse {
   const guard = requirePages('pages', 'view');
@@ -796,6 +831,13 @@ export async function mockRequest(request: MockRequest): Promise<MockResponse> {
   if (route === 'POST /admin/publication-jobs') return triggerPublication(request);
   if (route === 'GET /admin/publication-jobs/current') return publicationStatus();
   if (route === 'GET /admin/pages') return pagesList();
+  if (route === 'GET /admin/settings') return settingsList();
+
+  const settingsGroupMatch = request.path.match(/^\/admin\/settings\/([a-z_]+)$/);
+  if (settingsGroupMatch && request.method === 'GET') return settingsGroup(settingsGroupMatch[1]);
+  if (settingsGroupMatch && request.method === 'PUT') {
+    return settingsPut(request, settingsGroupMatch[1]);
+  }
 
   const editorial = handleEditorial(request, {
     problem,

@@ -4,8 +4,8 @@ import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Page } from '@/components/layout/Page';
 import { PageHero } from '@/components/layout/PageHero';
 import { Reveal } from '@/components/ui/Reveal';
-import { findServiceDomain, domainNeighbors } from '@/lib/routes';
-import type { Lang } from '@/types/content';
+import { useServicesTree } from '@/hooks/useServicesTree';
+import type { Lang, ServiceDomain, ServiceFamily } from '@/types/content';
 
 /**
  * Template réutilisable des pages domaine (niveaux 3→4) :
@@ -17,9 +17,10 @@ export default function ServiceDomainPage() {
   const { lang = 'fr', domaineSlug } = useParams();
   const l = lang as Lang;
   const { t } = useTranslation();
+  const families = useServicesTree();
 
   if (!domaineSlug) return null;
-  const found = findServiceDomain(domaineSlug);
+  const found = findDomain(families, domaineSlug);
   if (!found) {
     return (
       <Page title={`404 — ${t('notFound.title')}`}>
@@ -29,7 +30,7 @@ export default function ServiceDomainPage() {
     );
   }
   const { family, domain } = found;
-  const { prev, next } = domainNeighbors(domain.id);
+  const { prev, next } = neighbors(families, domain.id);
 
   const prevHref = prev ? `/${l}/services/${prev.family.slug[l]}/${prev.domain.slug[l]}` : null;
   const nextHref = next ? `/${l}/services/${next.family.slug[l]}/${next.domain.slug[l]}` : null;
@@ -197,3 +198,29 @@ function DomainCtaSection({ domainLabel, lang }: { domainLabel: string; lang: La
     </Reveal>
   );
 }
+
+/** Recherche un domaine par slug (FR ou EN) dans l'arbre chargé. */
+function findDomain(
+  families: ServiceFamily[],
+  slug: string,
+): { family: ServiceFamily; domain: ServiceDomain } | null {
+  for (const family of families) {
+    const domain = family.domains.find((d) => d.slug.fr === slug || d.slug.en === slug);
+    if (domain) return { family, domain };
+  }
+  return null;
+}
+
+/** Domaine précédent / suivant dans l'ordre global de l'arbre chargé. */
+function neighbors(families: ServiceFamily[], id: string): {
+  prev?: { family: ServiceFamily; domain: ServiceDomain };
+  next?: { family: ServiceFamily; domain: ServiceDomain };
+} {
+  const all = families.flatMap((family) =>
+    family.domains.map((domain) => ({ family, domain })),
+  );
+  const index = all.findIndex((entry) => entry.domain.id === id);
+  if (index < 0) return {};
+  return { prev: all[index - 1], next: all[index + 1] };
+}
+
