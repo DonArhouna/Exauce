@@ -26,7 +26,15 @@ class _BrokenEngine:
 async def test_dispose_engine_oublie_le_moteur_meme_si_la_fermeture_echoue(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Un moteur non fermable n'est jamais réutilisé par l'application suivante."""
+    """Un moteur non fermable n'est jamais réutilisé par l'application suivante.
+
+    Hermétique : la branche « moteur par boucle » est forcée à `False` (aucun
+    moteur réel de la boucle courante n'entre dans la fermeture) et les deux
+    globals sont posés par `monkeypatch`, qui les restaure à la sortie quoi
+    qu'il arrive. Le test ne dépend donc ni de l'ordre des tests ni d'un
+    moteur laissé par une autre fixture.
+    """
+    monkeypatch.setattr(db, "_test_scoped_engines", lambda: False)
     monkeypatch.setattr(db, "_engine", _BrokenEngine())
     monkeypatch.setattr(db, "_session_factory", object())
 

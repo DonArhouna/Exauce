@@ -175,12 +175,16 @@ describe('Redirections d’anciennes URLs', () => {
       </I18nextProvider>,
     );
 
-    // Vérifie que le contenu de Contact (fusionné) est affiché
+    // Vérifie que le contenu de Contact (fusionné) est affiché.
+    // Mesure : 0,93 s en isolation sur ce poste ; l'échec observé (70/71) vient
+    // de la contention quand les 71 tests tournent ensemble (changement de
+    // route + chargement paresseux de ContactPage). Attente locale portée à
+    // 15 s pour ce seul cas ; les délais globaux de Vitest sont inchangés.
     await waitFor(
       () => {
         expect(screen.getByRole('heading', { level: 2, name: /Nos implantations/i })).toBeInTheDocument();
       },
-      { timeout: 5000 },
+      { timeout: 15000 },
     );
   });
 });
