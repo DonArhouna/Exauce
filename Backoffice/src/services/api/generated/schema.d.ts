@@ -859,7 +859,8 @@ export interface paths {
          * Suppression logique d'un nœud (EF-508)
          * @description Le nœud et sa descendance passent en `archived` : ils sortent du public
          *     et de l'arbre d'administration, mais la ligne et ses versions restent en
-         *     base (`PATCH {is_active: true}` restaure le nœud).
+         *     base. La restauration passe par `POST /admin/tree/{id}/restore` ;
+         *     `PATCH {is_active}` ne fait qu'activer ou désactiver un nœud vivant.
          *
          *     Refusée si le nœud a des enfants, sauf `cascade=true` (réservé à un
          *     administrateur), ou s'il est le dernier nœud publié de son niveau
@@ -878,6 +879,35 @@ export interface paths {
          *     Le renommage passe par `PUT /admin/content/node/{id}/translation/{lang}`.
          */
         patch: operations["adminUpdateNode"];
+        trace?: never;
+    };
+    "/admin/tree/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restauration d'un nœud archivé (EF-508)
+         * @description Remet le nœud et sa descendance dans l'état où la suppression logique
+         *     les a trouvés (statut d'avant archivage : brouillon, publié…), retire
+         *     les redirections 301 créées alors et rend l'ancienne URL publique
+         *     répondante. L'ancre (slug) est celle de la dernière traduction : rien
+         *     n'est régénéré, donc l'URL d'avant la suppression revient à l'identique.
+         *
+         *     Réservée aux nœuds `archived` (`409` sinon). Une famille ou un domaine
+         *     n'est restaurable que par un administrateur, comme sa suppression.
+         *     Un nœud dont le parent est archivé est refusé (`409 PARENT_ARCHIVED`) :
+         *     restaurer d'abord le parent.
+         */
+        post: operations["adminRestoreNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/tree/{id}/move": {
@@ -3249,6 +3279,12 @@ export interface components {
         /** @description BCP-47 (fr, en) */
         lang: string;
         allLangs: boolean;
+        /**
+         * @description Inclut les nœuds en `archived` (suppression logique) dans l'arbre
+         *     d'administration, avec leur statut et la possibilité de les restaurer.
+         *     Sans effet hors administration.
+         */
+        includeArchived: boolean;
         ifNoneMatch: string;
         idempotencyKey: string;
         /**
@@ -4464,6 +4500,12 @@ export interface operations {
         parameters: {
             query?: {
                 all_langs?: components["parameters"]["allLangs"];
+                /**
+                 * @description Inclut les nœuds en `archived` (suppression logique) dans l'arbre
+                 *     d'administration, avec leur statut et la possibilité de les restaurer.
+                 *     Sans effet hors administration.
+                 */
+                include_archived?: components["parameters"]["includeArchived"];
             };
             header?: never;
             path?: never;
@@ -4559,6 +4601,29 @@ export interface operations {
             403: components["responses"]["Eproblem"];
             409: components["responses"]["Eproblem"];
             422: components["responses"]["Eproblem"];
+        };
+    };
+    adminRestoreNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nœud restauré (détail du nœud) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Eproblem"];
+            404: components["responses"]["Eproblem"];
+            409: components["responses"]["Eproblem"];
         };
     };
     adminMoveNode: {
