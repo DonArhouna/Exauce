@@ -4,7 +4,8 @@ Couvre : lecture complète, création, renommage avec ancre et redirections
 301 (famille → ses domaines, domaine déplacé), publication/désactivation,
 versions et restauration, `source_key` figée, règles de suppression (enfants,
 cascade réservée à l'administrateur, dernier nœud publié, suppression logique
-restaurable) et refus d'ancre pour un éditeur.
+restaurable par `POST /admin/tree/{id}/restore`, ancienne URL répondante en FR
+et EN) et refus d'ancre pour un éditeur.
 
 Les tests sont synchrones (`TestClient`) : les vérifications qui portent sur
 la table `redirects` ou sur l'état du seed ouvrent leur propre connexion dans
@@ -91,6 +92,17 @@ def _publish(client: TestClient, node_id: str) -> dict[str, Any]:
     )
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def _restore(client: TestClient, node_id: str) -> dict[str, Any]:
+    response = client.post(f"{API_PREFIX}/admin/tree/{node_id}/restore", headers=_csrf(client))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _status(client: TestClient, path: str, lang: str) -> int:
+    """Code HTTP d'une URL publique (`/familles/{slug}`, `/domains/{slug}`)."""
+    return client.get(f"{API_PREFIX}{path}", params={"lang": lang}).status_code
 
 
 def _redirects(*node_ids: str) -> dict[str, tuple[str, int]]:
@@ -411,12 +423,52 @@ def test_suppression_logique_restaurable(client: TestClient, clean_tree: None) -
     versions = client.get(f"{API_PREFIX}/admin/content/node/{family['id']}/versions")
     assert versions.status_code == 200, versions.text
 
-    restored = client.patch(
-        f"{API_PREFIX}/admin/tree/{family['id']}", json={"is_active": True}, headers=headers
-    )
-    assert restored.status_code == 200, restored.text
-    assert restored.json()["status"] == "published"
+    # Restauration : statut d'avant la suppression (publié), descendance comprise.
+    restored = _restore(client, family["id"])
+    assert restored["status"] == "published"
     assert family["id"] in _ids(client.get(TREE).json()["families"])
+    assert domain["id"] in _ids(client.get(PUBLIC_TREE).json()["families"])
+
+    # L'ancienne URL répond de nouveau en 200, FR et EN, sans redirection.
+    for lang in ("fr", "en"):
+        family_slug = family["translations"][lang]["slug"]
+        domain_slug = domain["translations"][lang]["slug"]
+        assert _status(client, f"/familles/{family_slug}", lang) == 200
+        assert _status(client, f"/domains/{domain_slug}", lang) == 200
+        assert f"/{lang}/services/{family_slug}" not in _redirects(family["id"], domain["id"])
+
+
+def test_restauration_refusee_si_le_noeud_n_est_pas_archive(
+    client: TestClient, clean_tree: None
+) -> None:
+    """Seul un nœud archivé se restaure : `PATCH {is_active}` ne fait pas ce travail."""
+    login_admin(client, ADMIN)
+    family = _create(client, "family", None, f"Famille {_title()}")
+    response = client.post(f"{API_PREFIX}/admin/tree/{family['id']}/restore", headers=_csrf(client))
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "CONFLICT"
+
+
+def test_restauration_refusee_si_le_parent_est_archive(
+    client: TestClient, clean_tree: None
+) -> None:
+    """Un domaine ne se restaure pas sous une famille archivée (pas de nœud orphelin)."""
+    login_admin(client, ADMIN)
+    family = _create(client, "family", None, f"Famille {_title()}")
+    domain = _create(client, "domain", family["id"], f"Domaine {_title()}")
+    _publish(client, family["id"])
+    _publish(client, domain["id"])
+    deleted = client.delete(
+        f"{API_PREFIX}/admin/tree/{family['id']}?cascade=true", headers=_csrf(client)
+    )
+    assert deleted.status_code == 204, deleted.text
+
+    refused = client.post(f"{API_PREFIX}/admin/tree/{domain['id']}/restore", headers=_csrf(client))
+    assert refused.status_code == 409, refused.text
+
+    # Restaurer la famille restaure aussi le domaine, dans le même mouvement.
+    assert _restore(client, family["id"])["status"] == "published"
+    assert domain["id"] in _ids(client.get(TREE).json()["families"])
 
 
 def test_editeur_ne_change_pas_l_ancre_d_une_famille(client: TestClient, clean_tree: None) -> None:

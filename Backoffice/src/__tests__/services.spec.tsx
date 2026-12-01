@@ -134,4 +134,33 @@ describe('écran Services (arbre des services)', () => {
       ).toBeUndefined();
     });
   });
+
+  it('restaure un nœud archivé depuis « Afficher les archivés »', { timeout: 20000 }, async () => {
+    const user = await openServices(FOUNDER);
+
+    await user.click(
+      await screen.findByRole('button', { name: /supprimer « formation des associés »/i }),
+    );
+    const modal = await screen.findByRole('dialog');
+    await user.click(within(modal).getByRole('button', { name: /^supprimer$/i }));
+    await screen.findByText(/nœud supprimé/i);
+    // Masqué par défaut : l'arbre ne montre que les nœuds vivants.
+    await waitFor(() => {
+      expect(screen.queryByText('Formation des associés')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /afficher les archivés/i }));
+    expect(await screen.findByText('Formation des associés')).toBeInTheDocument();
+    expect(screen.getAllByText(/^archivé$/i).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: /restaurer « formation des associés »/i }));
+    await screen.findByText(/nœud restauré/i);
+    await waitFor(() => {
+      const node = listTreeNodes().find(
+        (entry) => entry.translations?.fr.title === 'Formation des associés',
+      );
+      expect(node).toBeDefined();
+      expect(node?.is_active).toBe(true);
+    });
+  });
 });

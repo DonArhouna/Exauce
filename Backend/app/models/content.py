@@ -43,6 +43,8 @@ class ContentNode(UUIDPk, Timestamped, Base):
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default=WorkflowStatus.DRAFT.value
     )
+    #: Statut d'avant suppression logique, rendu par `POST /admin/tree/{id}/restore`.
+    archived_from_status: Mapped[str | None] = mapped_column(String(16))
     icon_media_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("medias.id", ondelete="RESTRICT")
     )
@@ -55,6 +57,11 @@ class ContentNode(UUIDPk, Timestamped, Base):
         CheckConstraint(
             "status IN ('draft','in_review','published','stale','archived')",
             name="ck_content_nodes_status",
+        ),
+        CheckConstraint(
+            "archived_from_status IS NULL OR archived_from_status IN "
+            "('draft','in_review','approved','published','stale')",
+            name="ck_content_nodes_archived_from_status",
         ),
         Index("ix_content_nodes_parent_id_position", "parent_id", "position"),
         Index("ix_content_nodes_node_type_status", "node_type", "status"),

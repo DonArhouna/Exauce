@@ -880,6 +880,10 @@
     "activate": "Activer « {{name}} »",
     "deactivate": "Désactiver « {{name}} »",
     "inactive": "Inactif",
+    "archived": "Archivé",
+    "showArchived": "Afficher les archivés",
+    "hideArchived": "Masquer les archivés",
+    "restore": "Restaurer « {{name}} »",
     "fallback": "Repli FR",
     "levels": {
       "family": "Famille",
@@ -906,6 +910,7 @@
       "updated": "Nœud mis à jour.",
       "moved": "Nœud déplacé.",
       "deleted": "Nœud supprimé.",
+    "restored": "Nœud restauré.",
       "error": "L'opération a échoué."
     }
   }

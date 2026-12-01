@@ -70,6 +70,7 @@ import {
   treeListPayload,
   moveTreeNode,
   putNodeTranslation,
+  restoreTreeNode,
   updateTreeNode,
   type TreeMutation,
 } from './tree';
@@ -845,7 +846,7 @@ function treeFailure(result: Extract<TreeMutation, { ok: false }>): MockResponse
     return problem(403, 'FORBIDDEN', 'Action réservée à un administrateur');
   }
   if (result.code === 'conflict') {
-    return problem(409, 'CONFLICT', 'Ce nœud a des enfants : confirmez la suppression en cascade.');
+    return problem(409, 'CONFLICT', 'Opération impossible dans cet état : rechargez l\'arbre.');
   }
   if (result.code === 'last_node') {
     return problem(409, 'LAST_NODE', "C'est le dernier nœud publié de son niveau.");
@@ -894,7 +895,9 @@ export async function mockRequest(request: MockRequest): Promise<MockResponse> {
   if (route === 'GET /admin/content/tree') {
     const guard = treeGuard('view');
     if (guard) return guard;
-    return { status: 200, body: treeListPayload() };
+    const includeArchived =
+      request.query.include_archived === true || request.query.include_archived === 'true';
+    return { status: 200, body: treeListPayload('fr', includeArchived) };
   }
   if (route === 'POST /admin/content/tree') {
     const guard = treeGuard('create');
@@ -911,6 +914,17 @@ export async function mockRequest(request: MockRequest): Promise<MockResponse> {
     const failure = requireSessionAndCsrf(request);
     if (failure) return failure;
     return treeMutation(moveTreeNode(treeMoveMatch[1], request.body as NodeMoveWrite));
+  }
+
+  const treeRestoreMatch = request.path.match(/^\/admin\/tree\/([^/]+)\/restore$/);
+  if (treeRestoreMatch && request.method === 'POST') {
+    const guard = requirePages('tree', 'delete');
+    if ('status' in guard) return guard;
+    const failure = requireSessionAndCsrf(request);
+    if (failure) return failure;
+    return treeMutation(
+      restoreTreeNode(treeRestoreMatch[1], { admin: isTreeAdmin(guard.account) }),
+    );
   }
 
   const treeTranslationMatch = request.path.match(

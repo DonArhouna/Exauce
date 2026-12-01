@@ -2,10 +2,12 @@
  * Arbre des services (mock), EF-508.
  *
  * `GET/POST /admin/content/tree`, `PATCH /admin/tree/{id}`,
- * `POST /admin/tree/{id}/move`, `PUT /admin/content/node/{id}/translation/{lang}`.
+ * `POST /admin/tree/{id}/move`, `POST /admin/tree/{id}/restore`,
+ * `PUT /admin/content/node/{id}/translation/{lang}`.
  *
  * Écarts consignés (docs/mock-divergences.md §12) :
- * - le contrat ne prévoit pas de suppression de nœud → aucune fonction delete ;
+ * - la suppression est logique (`status = 'archived'`) : le nœud reste dans
+ *   l'arbre, masqué sauf avec `include_archived`, et se restaure ;
  * - `GET /admin/content/tree` porte un paramètre `all_langs` : le mock renvoie
  *   toujours les deux langues (équivalent `all_langs=true`) ;
  * - le contrat nomme les enfants différemment selon le niveau (`domains`,
@@ -570,11 +572,13 @@ function flatten(nodes: AdminTreeNode[]): AdminTreeNode[] {
 }
 
 export function listTreeNodes(): AdminTreeNode[] {
-  return flatten(families);
+  // Nœuds vivants : les archivés ne comptent que sous `include_archived`.
+  return flatten(families).filter((node) => node.status !== 'archived');
 }
 
 export function findTreeNode(id: string): AdminTreeNode | undefined {
-  return listTreeNodes().find((node) => node.id === id);
+  // Recherche large : la restauration et les gardes voient aussi les archivés.
+  return flatten(families).find((node) => node.id === id);
 }
 
 /** Liste plate des frères d'un nœud : le tableau réel, dont l'ordre stocké
@@ -594,9 +598,19 @@ function renumber(siblings: AdminTreeNode[]): void {
     });
 }
 
-export function treeListPayload(lang: ContentLang = 'fr'): AdminTreePayload {
+/** Copie de l'arbre sans les nœuds archivés (vue par défaut). */
+function liveTree(nodes: AdminTreeNode[]): AdminTreeNode[] {
+  return nodes
+    .filter((node) => node.status !== 'archived')
+    .map((node) => ({ ...node, children: liveTree(node.children) }));
+}
+
+export function treeListPayload(
+  lang: ContentLang = 'fr',
+  includeArchived = false,
+): AdminTreePayload {
   // Le mock renvoie toujours les deux langues (équivalent all_langs=true).
-  return { lang, default_lang: 'fr', families };
+  return { lang, default_lang: 'fr', families: includeArchived ? families : liveTree(families) };
 }
 
 function normalizeTranslations(
@@ -739,6 +753,7 @@ export function deleteTreeNode(
 ): TreeMutation {
   const node = findTreeNode(id);
   if (!node) return { ok: false, code: 'not_found' };
+  if (node.status === 'archived') return { ok: false, code: 'not_found' };
   if (node.children.length > 0) {
     if (!options.cascade) return { ok: false, code: 'conflict' };
     if (!options.admin) return { ok: false, code: 'not_allowed' };
@@ -752,11 +767,40 @@ export function deleteTreeNode(
       return { ok: false, code: 'not_allowed' };
     }
   }
-  const siblings = siblingsOf(node);
-  siblings.splice(
-    siblings.findIndex((entry) => entry.id === id),
-    1,
-  );
-  renumber(siblings);
+  // Suppression logique : le nœud et sa descendance restent dans l'arbre,
+  // masqués par défaut et restaurables dans leur statut d'avant.
+  const archive = (item: AdminTreeNode) => {
+    item.archived_from_status = item.is_active ? 'published' : 'draft';
+    item.status = 'archived';
+    item.is_active = false;
+    item.children.forEach(archive);
+  };
+  archive(node);
+  return { ok: true, value: node };
+}
+
+/**
+ * Restauration (`POST /admin/tree/{id}/restore`) : remet le statut d'avant
+ * suppression, descendance comprise ; refusée si le parent est encore archivé
+ * et, pour une famille ou un domaine, hors administrateur.
+ */
+export function restoreTreeNode(id: string, options: { admin: boolean }): TreeMutation {
+  const node = findTreeNode(id);
+  if (!node) return { ok: false, code: 'not_found' };
+  if (node.status !== 'archived') return { ok: false, code: 'conflict' };
+  if ((node.node_type === 'family' || node.node_type === 'domain') && !options.admin) {
+    return { ok: false, code: 'not_allowed' };
+  }
+  const parent = node.parent_id ? findTreeNode(node.parent_id) : undefined;
+  if (parent && parent.status === 'archived') return { ok: false, code: 'conflict' };
+
+  const restore = (item: AdminTreeNode) => {
+    if (item.status !== 'archived') return;
+    item.status = item.archived_from_status ?? 'draft';
+    item.is_active = item.status === 'published';
+    item.archived_from_status = null;
+    item.children.forEach(restore);
+  };
+  restore(node);
   return { ok: true, value: node };
 }

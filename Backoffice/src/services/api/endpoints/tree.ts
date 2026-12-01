@@ -46,11 +46,17 @@ function normalize(node: RawNode): AdminTreeNode {
   return { ...node, translations, children: children.map(normalize) };
 }
 
-/** `GET /admin/content/tree` — arbre complet, brouillons compris. */
-export async function listTree(lang: ContentLang = 'fr'): Promise<AdminTreePayload> {
+/**
+ * `GET /admin/content/tree` — arbre complet, brouillons compris ;
+ * `includeArchived` ajoute les nœuds en suppression logique (restaurables).
+ */
+export async function listTree(
+  lang: ContentLang = 'fr',
+  options: { includeArchived?: boolean } = {},
+): Promise<AdminTreePayload> {
   const payload = await apiRequest<AdminTreePayload & { families: RawNode[] }>(
     '/admin/content/tree',
-    { query: { lang } },
+    { query: options.includeArchived ? { lang, include_archived: 'true' } : { lang } },
   );
   return { ...payload, families: payload.families.map(normalize) };
 }
@@ -93,5 +99,12 @@ export async function deleteTreeNode(id: string, cascade = false): Promise<void>
   await apiRequest<void>(`/admin/tree/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     query: cascade ? { cascade: 'true' } : undefined,
+  });
+}
+
+/** `POST /admin/tree/{id}/restore` — sort un nœud archivé (`tree:delete`). */
+export async function restoreTreeNode(id: string): Promise<AdminTreeNode> {
+  return apiRequest<AdminTreeNode>(`/admin/tree/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
   });
 }

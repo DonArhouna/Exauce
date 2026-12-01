@@ -205,12 +205,13 @@ prestation, activation, réordre, renommage bilingue, création d'enfants) :
 
 | # | Écart | Ce que fait le mock | Proposition de contrat |
 |---|---|---|---|
-| 1 | Pas de `DELETE` dans le contrat | le mock ne propose pas de suppression (ni l'écran) | rien à ajouter ; si le cabinet veut supprimer, prévoir `DELETE` refusé si enfants |
+| 1 | ~~Pas de `DELETE` dans le contrat~~ — résolu le 2026-12-01 | le mock et l'écran suppriment en logique (`archived`), refusent avec enfants sans cascade admin, et restaurent par `POST /admin/tree/{id}/restore` | rien à ajouter : contrat, backend et écran alignés |
 | 2 | Le contrat nomme les enfants différemment selon le niveau (`domains`, `groups`, `services`) | le mock renvoie un champ uniforme `children` sur chaque nœud | uniformiser le nom du champ enfants (ou documenter le mapping) |
 | 3 | Le contrat ne renvoie qu'une langue (paramètre `lang`) | le mock renvoie toujours les deux langues (équivalent `all_langs=true`) | exposer `all_langs` ou renvoyer bilingue par défaut |
 | 4 | Pas de `source_key`/`position`/`is_active` sur `NodeUpsert` | le mock porte les trois champs ; `source_key` (clé d'ancrage public du seed) n'est jamais modifiable à l'écran | ajouter les trois champs en lecture/écriture sauf `source_key` (lecture seule) |
 | 5 | Les positions en conflit ne sont pas spécifiées | le mock **renormalise** les positions 1..n des frères après chaque mutation : jamais de `409` sur l'arbre | adopter la renormalisation (simple pour l'écran) ou documenter le `409` |
 | 6 | Permissions de l'arbre non listées dans `x-permission` | le mock applique `tree:view` (GET), `tree:create` (POST), `tree:edit` (PATCH + translation PUT), `tree:move` (move) — actions `tree.create/update/move/translation` au journal | aligner `x-permission` sur cette matrice |
+| 7 | Le contrat ne dit pas comment un nœud archivé redevient visible | le mock conserve les nœuds en `archived` et les renvoie sous `include_archived=true`, imbriqués sous leur parent | garder `include_archived` (paramètre documenté) plutôt qu'une liste séparée |
 | 7 | `/admin/content/{type}/{id}/publish` non implémenté | le mock ne publie pas par nœud (pas de statut de publication dans l'arbre) | statuer : publication par langue nécessaire dès la v1 ? |
 | 8 | Le seed du site (`Frontend/src/data/content.data.ts` `SERVICES`) est la référence | le mock sème exactement cette structure (2 familles, 7+3 domaines, groupes et prestations bilingues) ; le compte `editeur@exauceac.com` (mot de passe `exauce-editeur-2026`) a `tree:view` → écran en lecture seule | reprendre le même seed Backend |
 

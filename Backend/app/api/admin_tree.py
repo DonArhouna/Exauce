@@ -11,6 +11,10 @@ Règles verrouillées ici :
   dernier nœud publié de son niveau ; une famille ou un domaine publié laisse
   une redirection 301 vers son parent, et le nœud reste restaurable
   (`PATCH {is_active: true}`) avec ses versions ;
+- la restauration a sa propre route (`POST /admin/tree/{id}/restore`) : elle
+  remet le statut d'avant archivage (`archived_from_status`), retire la 301
+  créée par la suppression et rend l'ancienne URL publique répondante ;
+  `PATCH {is_active}` ne fait qu'activer ou désactiver un nœud vivant ;
 - le public ne lit que `status = 'published'` (une désactivation retire le
   nœud et sa descendance de l'arbre public) ;
 - chaque écriture de traduction archive la version précédente dans
@@ -188,26 +192,22 @@ async def _detail(db: AsyncSession, node: ContentNode) -> dict[str, Any]:
     return _serialize(node, translations.get(node.id, {}))
 
 
-async def _all_nodes(db: AsyncSession) -> list[ContentNode]:
-    """Nœuds vivants : les suppressions logiques (`archived`) sont exclues."""
-    return list(
-        (
-            await db.execute(
-                select(ContentNode)
-                .where(ContentNode.status != "archived")
-                .order_by(ContentNode.position, ContentNode.source_key)
-            )
-        ).scalars()
-    )
+async def _all_nodes(db: AsyncSession, *, include_archived: bool = False) -> list[ContentNode]:
+    """Nœuds vivants ; `include_archived` rend aussi les suppressions logiques."""
+    statement = select(ContentNode).order_by(ContentNode.position, ContentNode.source_key)
+    if not include_archived:
+        statement = statement.where(ContentNode.status != "archived")
+    return list((await db.execute(statement)).scalars())
 
 
 @router.get("/content/tree")
 async def admin_get_tree(
     ctx: Annotated[AuthContext, Depends(require(MODULE, "view"))],
     db: Annotated[AsyncSession, Depends(get_session)],
+    include_archived: bool = Query(default=False),
 ) -> dict[str, Any]:
-    """Arbre complet — tous statuts, brouillons compris."""
-    nodes = await _all_nodes(db)
+    """Arbre complet — tous statuts, brouillons compris, archivés sur demande."""
+    nodes = await _all_nodes(db, include_archived=include_archived)
     translations = await load_translations(
         db, entity_type="node", entity_ids=[node.id for node in nodes]
     )
@@ -297,9 +297,11 @@ async def _is_descendant(db: AsyncSession, candidate: uuid.UUID, ancestor: uuid.
     return False
 
 
-async def _subtree(db: AsyncSession, root_id: uuid.UUID) -> list[ContentNode]:
+async def _subtree(
+    db: AsyncSession, root_id: uuid.UUID, *, include_archived: bool = False
+) -> list[ContentNode]:
     """Le nœud et tous ses descendants (ordre indifférent)."""
-    nodes = await _all_nodes(db)
+    nodes = await _all_nodes(db, include_archived=include_archived)
     by_id = {node.id: node for node in nodes}
     children: dict[uuid.UUID | None, list[uuid.UUID]] = {}
     for node in nodes:
@@ -610,6 +612,8 @@ async def admin_delete_node(
     # Chemins publics avant archivage : ils deviennent des 301 vers le parent.
     before_paths = await _snapshot_paths(db, [node.id]) if was_published else {}
     for item in subtree:
+        # Statut d'avant archivage : la restauration le remet tel quel.
+        item.archived_from_status = item.status
         item.status = "archived"
     await db.flush()
     if was_published and node.node_type in PUBLIC_TYPES:
@@ -652,6 +656,88 @@ async def admin_delete_node(
         after={"archived": True, "cascade": len(children)},
     )
     await db.commit()
+
+
+@router.post("/tree/{node_id}/restore")
+async def admin_restore_node(
+    node_id: uuid.UUID,
+    request: Request,
+    ctx: Annotated[AuthContext, Depends(require(MODULE, "delete"))],
+    db: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Restaure un nœud archivé : statut d'avant, ancre et URL d'origine.
+
+    La suppression logique note le statut d'avant dans `archived_from_status` :
+    un nœud publié redevient publié, un brouillon reste brouillon. La
+    descendance archivée par cascade est restaurée avec lui. Les redirections
+    301 créées à la suppression sont supprimées, ce qui rend l'ancienne URL
+    publique répondante ; aucune ancre n'est régénérée.
+    """
+    node = await _load_node(db, node_id)
+    if node.status != "archived":
+        raise ApiError(409, "CONFLICT", "Ce nœud n'est pas archivé : rien à restaurer.")
+    admin = bool(ADMIN_ROLES.intersection(ctx.role_codes))
+    if node.node_type in PUBLIC_TYPES and not admin:
+        raise ApiError(
+            403,
+            "FORBIDDEN",
+            "Seul un administrateur peut restaurer une famille ou un domaine.",
+        )
+    if node.parent_id is not None:
+        parent = (
+            await db.execute(select(ContentNode).where(ContentNode.id == node.parent_id))
+        ).scalar_one_or_none()
+        if parent is not None and parent.status == "archived":
+            raise ApiError(
+                409,
+                "CONFLICT",
+                "Le parent de ce nœud est archivé : restaurez-le d'abord.",
+            )
+
+    # Le sous-arbre est lu archivé compris : une cascade archive toute la
+    # descendance, y compris des nœuds déjà archivés auparavant.
+    subtree = await _subtree(db, node.id, include_archived=True)
+    archived = [item for item in subtree if item.status == "archived"]
+    for item in archived:
+        item.status = item.archived_from_status or "draft"
+        item.archived_from_status = None
+    await db.flush()
+
+    # Retire les 301 de suppression : l'ancien chemin répond de nouveau.
+    restored_ids = [item.id for item in subtree]
+    removed = 0
+    for lang in LANGS:
+        nodes, slugs = await _tree_state(db, lang)
+        paths = {
+            path for item in subtree if (path := _path(nodes, slugs, item.id, lang)) is not None
+        }
+        if not paths:
+            continue
+        rows = (
+            await db.execute(
+                select(Redirect).where(
+                    Redirect.entity_type == "node",
+                    Redirect.entity_id.in_(restored_ids),
+                    Redirect.old_path.in_(paths),
+                )
+            )
+        ).scalars()
+        for row in rows:
+            await db.delete(row)
+            removed += 1
+
+    await audit(
+        db,
+        request=request,
+        ctx=ctx,
+        action="tree.restore",
+        entity_type="node",
+        entity_id=node.id,
+        before={"archived": len(archived)},
+        after={"status": node.status, "restored": len(subtree), "redirects_removed": removed},
+    )
+    await db.commit()
+    return await _detail(db, node)
 
 
 # ---------------------------------------------------------------- traductions --

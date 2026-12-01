@@ -358,6 +358,8 @@ export interface AdminTreeNode {
   position: number;
   /** Statut éditorial brut de l'API (`published`, `draft`…). */
   status?: string;
+  /** Statut d'avant suppression logique, relu par la restauration. */
+  archived_from_status?: string | null;
   is_active: boolean;
   /** Vrai quand la langue d'édition retombe sur le FR. */
   is_fallback?: boolean;

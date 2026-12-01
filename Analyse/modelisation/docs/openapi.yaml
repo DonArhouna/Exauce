@@ -1200,7 +1200,7 @@ paths:
 
         Réservée aux nœuds `archived` (`409` sinon). Une famille ou un domaine
         n'est restaurable que par un administrateur, comme sa suppression.
-        Un nœud dont le parent est archivé est refusé (`409 PARENT_ARCHIVED`) :
+        Un nœud dont le parent est archivé est refusé (`409`) :
         restaurer d'abord le parent.
       parameters:
         - name: id

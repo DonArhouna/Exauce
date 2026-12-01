@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';import { ChevronDown, ChevronUp, Eye, EyeOff, Network, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';import { ChevronDown, ChevronUp, Eye, EyeOff, Network, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -19,6 +19,7 @@ import {
   moveTreeNode,
   patchTreeNode,
   putNodeTranslation,
+  restoreTreeNode,
 } from '@/services/api/endpoints/tree';
 import { ApiError } from '@/services/api/problem';
 import type {
@@ -87,6 +88,9 @@ export default function ServicesPage() {
   const canMove = hasAnyPermission(permissions, 'tree', 'move');
   const canDelete = hasAnyPermission(permissions, 'tree', 'delete');
   const isAdmin = (user?.roles ?? []).some((role) => role === 'admin' || role === 'super_admin');
+  // La restauration est réservée aux administrateurs (familles et domaines
+  // redeviennent publics d'un coup).
+  const canRestore = canDelete && isAdmin;
 
   const [renaming, setRenaming] = useState<AdminTreeNode | null>(null);
   const [creating, setCreating] = useState<{ parent: AdminTreeNode | null; type: TreeNodeType } | null>(null);
@@ -94,8 +98,12 @@ export default function ServicesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AdminTreeNode | null>(null);
   const [cascade, setCascade] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
-  const list = useQuery({ queryKey: ['services-tree'], queryFn: () => listTree('fr') });
+  const list = useQuery({
+    queryKey: ['services-tree', showArchived],
+    queryFn: () => listTree('fr', { includeArchived: showArchived }),
+  });
   const families = list.data?.families ?? [];
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['services-tree'] });
@@ -190,17 +198,34 @@ export default function ServicesPage() {
     },
   });
 
+  const restore = useMutation({
+    mutationFn: (node: AdminTreeNode) => restoreTreeNode(node.id),
+    onSuccess: () => {
+      void invalidate();
+      toast.push({ tone: 'success', title: t('tree.toasts.restored') });
+    },
+    onError: (error) =>
+      toast.push({
+        tone: 'error',
+        title:
+          error instanceof ApiError
+            ? (error.problem.detail ?? t('tree.toasts.error'))
+            : t('tree.toasts.error'),
+      }),
+  });
+
   const busy = rename.isPending || create.isPending;
 
   const renderRow = (node: AdminTreeNode, siblings: AdminTreeNode[], depth: number) => {
     const { title, fallback } = displayTitle(node, editionLang);
     const index = siblings.indexOf(node);
     const childType = CHILD_TYPE[node.node_type];
+    const archived = node.status === 'archived';
     const indent = ['pl-0', 'pl-6', 'pl-12', 'pl-[4.5rem]'][depth];
     return (
       <li key={node.id} className={`list-none ${indent}`}>
         <div
-          draggable={canMove}
+          draggable={canMove && !archived}
           onDragStart={(event) => {
             event.dataTransfer.setData('text/plain', node.id);
             event.dataTransfer.effectAllowed = 'move';
@@ -227,13 +252,27 @@ export default function ServicesPage() {
             <Badge tone="neutral">{t(`tree.levels.${node.node_type}`)}</Badge>
             <span className="truncate text-sm font-medium text-ink">{title}</span>
             {fallback ? <Badge tone="warning">{t('tree.fallback')}</Badge> : null}
-            {!node.is_active ? <Badge tone="neutral">{t('tree.inactive')}</Badge> : null}
+            {archived ? <Badge tone="neutral">{t('tree.archived')}</Badge> : null}
+            {!node.is_active && !archived ? (
+              <Badge tone="neutral">{t('tree.inactive')}</Badge>
+            ) : null}
             {node.source_key ? (
               <span className="font-mono text-xs text-muted">{node.source_key}</span>
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            {canMove ? (
+            {archived && canRestore ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('tree.restore', { name: title })}
+                disabled={restore.isPending}
+                onClick={() => restore.mutate(node)}
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            ) : null}
+            {canMove && !archived ? (
               <>
                 <Button
                   variant="ghost"
@@ -259,7 +298,7 @@ export default function ServicesPage() {
                 </Button>
               </>
             ) : null}
-            {canEdit ? (
+            {canEdit && !archived ? (
               <>
                 <Button
                   variant="ghost"
@@ -290,7 +329,7 @@ export default function ServicesPage() {
                 </Button>
               </>
             ) : null}
-            {canDelete ? (
+            {canDelete && !archived ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -303,7 +342,7 @@ export default function ServicesPage() {
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </Button>
             ) : null}
-            {canCreate && childType ? (
+            {canCreate && childType && !archived ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -346,6 +385,15 @@ export default function ServicesPage() {
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('tree.createFamily')}
+            </Button>
+          ) : null}
+          {canRestore ? (
+            <Button
+              variant="secondary"
+              aria-pressed={showArchived}
+              onClick={() => setShowArchived((value) => !value)}
+            >
+              {showArchived ? t('tree.hideArchived') : t('tree.showArchived')}
             </Button>
           ) : null}
         </div>
