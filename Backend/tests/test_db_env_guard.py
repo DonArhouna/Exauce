@@ -17,8 +17,10 @@ from typing import Any
 
 import conftest
 import pytest
+from pydantic import ValidationError
 
 from app.core import db, security
+from app.core.config import Settings
 
 
 class _FakeEngine:
@@ -135,3 +137,42 @@ def test_hachage_de_test_reste_reserve_aux_fixtures() -> None:
     assert "$argon2id$v=19$m=65536,t=3,p=4$" in digest
     assert security.verify_password(digest, "Password-de-test-14!")
     assert not security.verify_password(conftest.auth_password_hash(), "")
+
+
+# ------------------------------------------------- base locale des tests ----
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "127.0.0.1",
+        "localhost",
+        "[::1]",
+        "db",
+    ],
+)
+def test_environnement_test_accepte_une_base_locale(host: str) -> None:
+    """`EXAUCE_ENV=test` accepte la boucle locale et le service Compose."""
+    settings = Settings(
+        env="test", database_url=f"postgresql+asyncpg://exauce:exauce@{host}:5432/exauce"
+    )
+    assert settings.env == "test"
+    assert db._test_scoped_engines() is True  # noqa: SLF001 — garde testée directement
+
+
+@pytest.mark.parametrize("host", ["10.0.4.12", "db.exemple.com", "postgres.internal"])
+def test_environnement_test_refuse_une_base_distante(host: str) -> None:
+    """Refus de la branche test sur une base non locale (moteurs jetables)."""
+    with pytest.raises(ValidationError, match="EXAUCE_ENV=test exige une base locale"):
+        Settings(
+            env="test",
+            database_url=f"postgresql+asyncpg://exauce:exauce@{host}:5432/exauce",
+        )
+
+
+def test_base_distante_acceptee_hors_environnement_test() -> None:
+    """La garde ne concerne que `test` : dev et production gardent leur URL."""
+    settings = Settings(
+        env="dev", database_url="postgresql+asyncpg://exauce:exauce@db.exemple.com:5432/exauce"
+    )
+    assert settings.env == "dev"

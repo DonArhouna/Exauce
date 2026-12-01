@@ -12,6 +12,9 @@ DEV_SECRET_KEY = "dev-only-insecure-secret-change-me-0123456789"
 DEV_INVITATION_SECRET_KEY = "dev-only-insecure-invitation-change-me-0123456789"
 DEV_DATABASE_PASSWORD = "exauce"
 
+#: Hôtes acceptés quand `EXAUCE_ENV=test` : base locale ou service Compose.
+LOCAL_DATABASE_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "db"})
+
 
 class Settings(BaseSettings):
     """Réglages effectifs, injectés par variables d'environnement `EXAUCE_*`."""
@@ -103,6 +106,25 @@ class Settings(BaseSettings):
                 "Configuration de production refusée : secrets par défaut ou absents ("
                 + ", ".join(problems)
                 + ")."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _test_requires_local_database(self) -> Settings:
+        """`EXAUCE_ENV=test` n'ouvre le moteur par boucle que sur une base locale.
+
+        La suite crée un moteur (et son pool) par boucle et écrit dans la base
+        de développement : l'autoriser sur un hôte distant reviendrait à laver
+        une base partagée avec des moteurs jetables. Seuls `127.0.0.1`,
+        `localhost`, `::1` et le service `db` du Compose sont acceptés.
+        """
+        if self.env != "test":
+            return self
+        host = (urlsplit(self.database_url).hostname or "").lower()
+        if host not in LOCAL_DATABASE_HOSTS:
+            raise ValueError(
+                "EXAUCE_ENV=test exige une base locale (127.0.0.1, localhost, ::1 "
+                f"ou db) ; hôte reçu : {host or 'absent'}."
             )
         return self
 
