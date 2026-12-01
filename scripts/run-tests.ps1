@@ -155,8 +155,12 @@ $r = & $py -m mypy app 2>&1
 if ($LASTEXITCODE -ne 0) { $backendFailed++ } else { Write-Host "mypy OK" -ForegroundColor Green }
 
 Write-Host "-- pytest (peut durer plusieurs minutes) --"
-$r = & $py -m pytest -p no:time_machine 2>&1 | Tee-Object -Variable pytestOut
+# La sortie complète est conservée : un échec doit rester diagnosticable après
+# coup (`Backend/test-runs/backend-pytest-last.log`).
+$pytestLog = "$root\Backend	est-runsackend-pytest-last.log"
+$r = & $py -m pytest -p no:time_machine 2>&1 | Tee-Object -FilePath $pytestLog
 $pytestExit = $LASTEXITCODE
+$pytestOut = Get-Content $pytestLog -Encoding utf8
 $last = ($pytestOut | Where-Object { $_ -match '\d+ (passed|failed|skipped)' } | Select-Object -Last 1)
 if ($pytestExit -ne 0) { $backendFailed++ }
 $pytestSkipped = 0
@@ -184,9 +188,11 @@ if ($last -match '(\d+) failed, (\d+) passed') {
 if (-not $SkipRandom) {
     foreach ($seed in @(20261201, 7, 424242)) {
         Write-Host "-- pytest (pytest-randomly, graine $seed) --"
+        $seedLog = "$root\Backend	est-runsackend-pytest-seed-$seed.log"
         $r = & $py -m pytest -p no:time_machine -p randomly "--randomly-seed=$seed" -q 2>&1 |
-            Tee-Object -Variable seedOut
+            Tee-Object -FilePath $seedLog
         $seedExit = $LASTEXITCODE
+        $seedOut = Get-Content $seedLog -Encoding utf8
         $seedLast = ($seedOut | Where-Object { $_ -match '\d+ (passed|failed|skipped)' } | Select-Object -Last 1)
         if ($seedExit -ne 0) {
             $backendFailed++
