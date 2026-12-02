@@ -167,8 +167,6 @@ jobs:
           node-version: "24"
 
       # Code livré uniquement (dependencies) : bloquant (Q-107).
-      # Rouge aujourd'hui : zod < 4.6.6 (high) — montée 3 → 4 à faire,
-      # un paquet par commit avec ses tests.
       - name: npm audit code livre Frontend (bloquant)
         working-directory: Frontend
         run: |
