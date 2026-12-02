@@ -68,9 +68,12 @@ def test_production_refuses_default_secret(field: str, value: str, expected: str
     assert expected in str(error.value)
 
 
-def test_development_keeps_permissive_defaults() -> None:
+def test_development_keeps_permissive_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     # `env` explicite : la suite pose `EXAUCE_ENV=test` pour le moteur par
-    # boucle ; ce test vérifie les valeurs par défaut du mode dev.
+    # boucle ; ce test vérifie les valeurs par défaut du mode dev, donc il ne
+    # dépend pas des variables d'environnement posées par l'appelant (la CI
+    # définit `EXAUCE_SECRET_KEY` pour tout le job).
+    monkeypatch.delenv("EXAUCE_SECRET_KEY", raising=False)
     settings = Settings(_env_file=None, env="dev")  # type: ignore[call-arg]
     assert settings.env == "dev"
     assert settings.secret_key == DEV_SECRET_KEY
