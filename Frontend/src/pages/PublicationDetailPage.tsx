@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, BookOpen, Clock3, AlertTriangle } from 'lucide-react';
@@ -7,9 +8,10 @@ import { Reveal } from '@/components/ui/Reveal';
 import { Badge } from '@/components/ui/Card';
 import { MediaGallery } from '@/components/ui/MediaGallery';
 import { PUBLICATIONS_MOCK } from '@/data/content.data';
+import { fetchPublicationBySlug, fetchPublications } from '@/services/api/api';
 import { resolveFromSlug } from '@/lib/routes';
 import { Navigate } from 'react-router-dom';
-import type { Lang } from '@/types/content';
+import type { Lang, Publication } from '@/types/content';
 
 /**
  * Détail d'une publication (/publications/:slug) — mise en page de lecture
@@ -22,8 +24,26 @@ export default function PublicationDetailPage() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en-GB' : 'fr-FR';
 
-  const found = slug ? resolveFromSlug(PUBLICATIONS_MOCK, slug) : null;
-  const pub = found?.item ?? null;
+  const local = slug ? resolveFromSlug(PUBLICATIONS_MOCK, slug) : null;
+  const [pub, setPub] = useState<Publication | null>(local?.item ?? null);
+  const [all, setAll] = useState<Publication[]>(PUBLICATIONS_MOCK);
+
+  // Repli immédiat sur les locales ; l'API remplace le texte si elle répond.
+  useEffect(() => {
+    let cancelled = false;
+    const fallback = slug ? (resolveFromSlug(PUBLICATIONS_MOCK, slug)?.item ?? null) : null;
+    setPub(fallback);
+    if (slug) {
+      Promise.all([fetchPublicationBySlug(slug), fetchPublications()]).then(([detail, list]) => {
+        if (cancelled) return;
+        setPub(detail ?? fallback);
+        if (list && list.length > 0) setAll(list);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   // Slug fourni dans l'autre langue → redirection vers le slug canonique de cette langue
   if (pub && slug && slug !== pub.slug[l]) {
@@ -46,7 +66,7 @@ export default function PublicationDetailPage() {
   }
 
   // Publications liées : même catégorie
-  const related = PUBLICATIONS_MOCK.filter((p) => p.id !== pub.id && p.category === pub.category).slice(0, 2);
+  const related = all.filter((p) => p.id !== pub.id && p.category === pub.category).slice(0, 2);
   const readingMinutes = Math.max(1, Math.round((pub.body?.[l]?.split(/\s+/).length ?? 60) / 200));
 
   return (

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,6 +23,10 @@ import type { Lang, Publication, PublicationCategory } from '@/types/content';
 /** Nombre de publications par page (pagination synchronisée dans l'URL). */
 const PAGE_SIZE = 3;
 
+/** Tri d'affichage : de la plus récente à la plus ancienne. */
+const byDateDesc = (items: Publication[]) =>
+  items.slice().sort((a, b) => b.date.localeCompare(a.date));
+
 const CAT_LABELS: Record<PublicationCategory, string> = {
   governance: 'governance',
   audit: 'audit',
@@ -34,7 +38,8 @@ const CAT_LABELS: Record<PublicationCategory, string> = {
 
 /**
  * Publications — liste avec filtres par catégorie et pagination synchronisés
- * dans l'URL, recherche locale, tri par date. Données mockées, backend FastAPI prévu.
+ * dans l'URL, recherche locale, tri par date. Données : `GET /publications`
+ * quand l'API répond, repli sur `PUBLICATIONS_MOCK` sinon (rendu identique).
  */
 export default function PublicationsPage() {
   const { lang = 'fr' } = useParams();
@@ -51,8 +56,18 @@ export default function PublicationsPage() {
       ? (catParam as PublicationCategory)
       : 'all';
 
-  // Chargement via la couche API (mock → HTTP plus tard)
-  const publications = useMemo(() => PUBLICATIONS_MOCK.slice().sort((a, b) => b.date.localeCompare(a.date)), []);
+  // Liste : repli immédiat sur les locales, remplacée par l'API si elle répond.
+  const [publications, setPublications] = useState<Publication[]>(() => byDateDesc(PUBLICATIONS_MOCK));
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchPublications().then((data) => {
+      if (!cancelled && data && data.length > 0) setPublications(byDateDesc(data));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Simule états loading/erreur du futur backend
   const simulate = async () => {

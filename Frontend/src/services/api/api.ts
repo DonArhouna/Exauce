@@ -1,5 +1,7 @@
 import {
   InterventionType,
+  Lang,
+  LocalizedText,
   Location,
   Partner,
   Publication,
@@ -10,30 +12,135 @@ import {
 } from '@/types/content';
 import type { components } from './generated/schema';
 import { API_URL } from './client';
-import { PUBLICATIONS_MOCK } from '@/data/content.data';
+import { PUBLICATIONS_MOCK, PUBLICATION_CATEGORIES } from '@/data/content.data';
 
 export type PageDetail = components['schemas']['PageDetail'];
 
-/**
- * Publications — mocks triés/façonnés localement. Le backend FastAPI
- * remplacera les corps de fonctions par des appels HTTP, en conservant
- * les mêmes signatures (contrat : /docs/api-contract.md).
- */
+/* ── Publications (lecture publique, repli PUBLICATIONS_MOCK) ───── */
 
-/** GET /publications — filtrage + recherche + tri, pagination serveur future. */
+interface PublicationApiSummary {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  category_code: string;
+  published_at: string | null;
+  cover_url: string | null;
+  is_fallback: boolean;
+}
+
+interface PublicationApiDetail extends PublicationApiSummary {
+  body?: { value?: string; is_fallback?: boolean } | null;
+  author_name?: string | null;
+}
+
+interface PublicationApiList {
+  items: PublicationApiSummary[];
+  next_cursor: string | null;
+}
+
+const PUBLICATION_CATEGORIES_SET = new Set<string>(PUBLICATION_CATEGORIES);
+
+async function fetchPublicationJson<T>(
+  path: string,
+  lang: Lang,
+  limit?: number,
+): Promise<T | null> {
+  const query = new URLSearchParams({ lang });
+  if (limit !== undefined) query.set('limit', String(limit));
+  try {
+    const response = await fetch(`${API_URL}/v1/${path}?${query.toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Médias simulés : aucun binaire n'est stocké côté Backend (médias gelés), le
+ * jeu local fournit les visuels par slug, pour un rendu identique au repli.
+ * TODO API: lire `media` / `cover_media_id` du détail quand ils seront servis.
+ */
+function simulatedMedia(slug: LocalizedText): Pick<Publication, 'media' | 'coverId'> {
+  const local = PUBLICATIONS_MOCK.find(
+    (candidate) => candidate.slug.fr === slug.fr || candidate.slug.en === slug.en,
+  );
+  return { media: local?.media ?? [], coverId: local?.coverId };
+}
+
+/** Date ISO de l'API → `YYYY-MM-DD`, le format attendu par les cartes. */
+function publicationDate(value: string | null): string {
+  return (value ?? '').slice(0, 10);
+}
+
+/** Résumé FR + sa paire EN → objet bilingue `Publication`, `null` si la catégorie est inconnue. */
+function mapPublication(
+  fr: PublicationApiSummary,
+  en: PublicationApiSummary | undefined,
+): Publication | null {
+  if (!PUBLICATION_CATEGORIES_SET.has(fr.category_code)) return null;
+  const slug = { fr: fr.slug, en: en?.slug ?? fr.slug };
+  return {
+    id: fr.id,
+    slug,
+    title: { fr: fr.title, en: en?.title ?? fr.title },
+    excerpt: { fr: fr.excerpt ?? '', en: en?.excerpt ?? fr.excerpt ?? '' },
+    category: fr.category_code as PublicationCategory,
+    date: publicationDate(fr.published_at),
+    status: 'published',
+    ...simulatedMedia(slug),
+  };
+}
+
+/**
+ * GET /publications — publications publiées, lues en FR et EN en parallèle
+ * pour reconstruire les objets bilingues. `null` (réseau ou HTTP en erreur)
+ * laisse l'appelant sur PUBLICATIONS_MOCK.
+ *
+ * `params` reste honoré par les pages (filtre et recherche locales) : la
+ * liste publique est bornée (`limit=100`), donc l'API n'est pas interrogée
+ * deux fois pour un même écran.
+ */
 export async function fetchPublications(params?: {
   category?: PublicationCategory;
   q?: string;
-}): Promise<Publication[]> {
+}): Promise<Publication[] | null> {
   void params;
-  await new Promise((r) => setTimeout(r, 120)); // latence simulée
-  return PUBLICATIONS_MOCK;
+  const [fr, en] = await Promise.all([
+    fetchPublicationJson<PublicationApiList>('publications', 'fr', 100),
+    fetchPublicationJson<PublicationApiList>('publications', 'en', 100),
+  ]);
+  if (!fr || !en) return null;
+  const english = new Map(en.items.map((item) => [item.id, item]));
+  return fr.items
+    .map((item) => mapPublication(item, english.get(item.id)))
+    .filter((item): item is Publication => item !== null);
 }
 
-/** GET /publications/{slug} */
+/**
+ * GET /publications/{slug} — le slug est localisé : l'index bilingue donne le
+ * slug de chaque langue, le détail est lu dans les deux pour le corps et
+ * l'auteur. `null` → repli PUBLICATIONS_MOCK côté page.
+ */
 export async function fetchPublicationBySlug(slug: string): Promise<Publication | null> {
-  await new Promise((r) => setTimeout(r, 80));
-  return PUBLICATIONS_MOCK.find((p) => p.slug.fr === slug || p.slug.en === slug) ?? null;
+  const index = await fetchPublications();
+  if (!index) return null;
+  const found = index.find((item) => item.slug.fr === slug || item.slug.en === slug);
+  if (!found) return null;
+  const [fr, en] = await Promise.all([
+    fetchPublicationJson<PublicationApiDetail>(`publications/${found.slug.fr}`, 'fr'),
+    fetchPublicationJson<PublicationApiDetail>(`publications/${found.slug.en}`, 'en'),
+  ]);
+  const body = { fr: fr?.body?.value ?? '', en: en?.body?.value ?? '' };
+  const author = fr?.author_name ?? en?.author_name;
+  return {
+    ...found,
+    body: body.fr || body.en ? body : undefined,
+    author: author || undefined,
+  };
 }
 
 export interface ContactPayload {
