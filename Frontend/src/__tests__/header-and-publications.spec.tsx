@@ -166,25 +166,31 @@ describe('Redirections d’anciennes URLs', () => {
     await i18n.changeLanguage('fr');
   });
 
-  it('redirige /fr/localisations vers /fr/contact#implantations', async () => {
-    render(
-      <I18nextProvider i18n={i18n}>
-        <MemoryRouter initialEntries={['/fr/localisations']}>
-          <App />
-        </MemoryRouter>
-      </I18nextProvider>,
-    );
+  // Mesure : 0,93 s en isolation sur ce poste ; l'échec observé (70/71) vient de
+  // la contention quand les 71 tests tournent ensemble (changement de route +
+  // chargement paresseux de ContactPage), pas du test lui-même. Délai local de
+  // 15 s pour ce seul cas ; les délais globaux de Vitest restent à 5 s.
+  it(
+    'redirige /fr/localisations vers /fr/contact#implantations',
+    async () => {
+      render(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter initialEntries={['/fr/localisations']}>
+            <App />
+          </MemoryRouter>
+        </I18nextProvider>,
+      );
 
-    // Vérifie que le contenu de Contact (fusionné) est affiché.
-    // Mesure : 0,93 s en isolation sur ce poste ; l'échec observé (70/71) vient
-    // de la contention quand les 71 tests tournent ensemble (changement de
-    // route + chargement paresseux de ContactPage). Attente locale portée à
-    // 15 s pour ce seul cas ; les délais globaux de Vitest sont inchangés.
-    await waitFor(
-      () => {
-        expect(screen.getByRole('heading', { level: 2, name: /Nos implantations/i })).toBeInTheDocument();
-      },
-      { timeout: 15000 },
-    );
-  });
+      // Le contenu de Contact (fusionné) est affiché : attente directe de la
+      // requête, sans `waitFor` intermédiaire qui masquerait le délai réel.
+      expect(
+        await screen.findByRole(
+          'heading',
+          { level: 2, name: /Nos implantations/i },
+          { timeout: 15000 },
+        ),
+      ).toBeInTheDocument();
+    },
+    15000,
+  );
 });
