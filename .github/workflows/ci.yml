@@ -5,7 +5,13 @@
 # - front/backoffice : npm ci, eslint, vitest, build TypeScript/Vite ;
 # - sécurité : pip-audit (bloquant), npm audit --omit=dev sur le code livré
 #   (bloquant) et npm audit complet sur l'outillage de dev (signalé) ;
+# - contrat : Spectral sur openapi.yaml (erreurs bloquantes) et types
+#   générés à jour sur les deux clients ;
 # - docker : build de l'image Backend (contexte = racine du repo).
+#
+# Version Node : une seule source, `.nvmrc` à la racine (lue par setup-node via
+# `node-version-file` et par nvm/fnm sur le poste). `engines` des deux
+# package.json porte la même contrainte.
 
 name: CI
 
@@ -100,7 +106,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: Frontend/package-lock.json
 
@@ -127,7 +133,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: Backoffice/package-lock.json
 
@@ -164,7 +170,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
 
       # Code livré uniquement (dependencies) : bloquant (Q-107).
       - name: npm audit code livre Frontend (bloquant)
