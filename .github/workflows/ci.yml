@@ -197,6 +197,44 @@ jobs:
         continue-on-error: true
         run: npm audit --audit-level=high
 
+  contract:
+    name: Contrat (Spectral, types générés)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            Frontend/package-lock.json
+            Backoffice/package-lock.json
+
+      - name: Installer les dépendances (Spectral, openapi-typescript)
+        run: |
+          npm ci --prefix Frontend --no-audit --no-fund
+          npm ci --prefix Backoffice --no-audit --no-fund
+
+      # Zéro erreur bloquante. Les avertissements (`operation-description` sur
+      # les routes d'administration, composants non utilisés) restent signalés
+      # et visibles dans le log, sans faire échouer le job (Q-107).
+      - name: Spectral
+        run: >-
+          Backoffice/node_modules/.bin/spectral lint
+          Analyse/modelisation/docs/openapi.yaml
+          --ruleset .spectral.yaml --fail-severity=error
+
+      # Contrat et types des deux clients doivent rester alignés : le job
+      # échoue dès qu'une régénération produit un diff.
+      - name: Types des clients à jour
+        run: |
+          npm --prefix Frontend run api:types
+          npm --prefix Backoffice run api:types
+          git diff --exit-code -- \
+            Frontend/src/services/api/generated \
+            Backoffice/src/services/api/generated
+
   docker:
     name: Build image Backend
     runs-on: ubuntu-latest
