@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Inbox, Newspaper, PenLine, Rocket } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/Card';
 import { formatDateTime } from '@/lib/format';
@@ -57,6 +58,17 @@ export default function DashboardPage() {
           {t('dashboard.refresh')}
         </Button>
       </header>
+
+      {canViewPublications && (data?.publications?.category_unknown_count ?? 0) > 0 ? (
+        <Alert
+          tone="warning"
+          title={t('dashboard.publications.categoryUnknown', {
+            count: data?.publications?.category_unknown_count ?? 0,
+          })}
+        >
+          {t('dashboard.publications.categoryUnknownHint')}
+        </Alert>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {canOpenLeads ? (

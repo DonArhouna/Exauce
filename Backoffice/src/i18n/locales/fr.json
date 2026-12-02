@@ -175,7 +175,9 @@
       "inReview": "En revue",
       "empty": "Aucune publication en cours.",
       "viewAll": "Voir les publications",
-      "inReviewCount": "{{count}} en revue"
+      "inReviewCount": "{{count}} en revue",
+      "categoryUnknown": "{{count}} publication(s) sans catégorie connue",
+      "categoryUnknownHint": "Elles restent en ligne : corrigez leur catégorie pour qu’elles réapparaissent dans les filtres du site."
     },
     "content": {
       "title": "Contenus modifiés non publiés",

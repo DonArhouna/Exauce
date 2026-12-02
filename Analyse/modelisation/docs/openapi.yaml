@@ -3463,6 +3463,15 @@ components:
         title: {type: string}
         excerpt: {type: string, nullable: true}
         category_code: {type: string}
+        category_unknown:
+          type: boolean
+          default: false
+          description: |
+            `true` quand la publication n'a pas de catégorie connue : le code
+            servi est vide. La publication reste **publiée et visible** ; le
+            client applique son repli au lieu de l'écarter (jamais de
+            disparition silencieuse). Vaut `true` également dans la liste
+            d'administration pour rendre l'anomalie corrigeable.
         published_at: {type: string, format: date-time}
         cover_url: {type: string, nullable: true}
         is_fallback: {type: boolean}
@@ -4385,10 +4394,18 @@ components:
         publications:
           type: object
           description: Présent avec `publications:view`.
-          required: [draft_count, in_review_count]
+          required: [draft_count, in_review_count, category_unknown_count]
           properties:
             draft_count: {type: integer, minimum: 0}
             in_review_count: {type: integer, minimum: 0}
+            category_unknown_count:
+              type: integer
+              minimum: 0
+              description: |
+                Publications publiées dont la catégorie manque au référentiel
+                (`category_unknown`). Elles restent servies au public : ce
+                compteur sert à les corriger.
+
         content:
           type: object
           description: Présent avec `pages:view`.

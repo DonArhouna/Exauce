@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import AuthContext, get_auth_context
 from app.core.db import get_session
 from app.models.auth import User
-from app.models.content import Publication
+from app.models.content import Category, Publication
 from app.models.i18n import EntityTranslation, Language
 from app.models.leads import AuditLog, Lead
 
@@ -100,9 +100,21 @@ async def dashboard(
             )
         ).all()
         counts = dict(statuses)
+        # Publications en ligne dont la catégorie manque au référentiel : elles
+        # restent servies au public (`category_unknown`), mais l'anomalie doit
+        # être visible en back-office pour être corrigée.
+        category_unknown = (
+            await db.execute(
+                select(func.count())
+                .select_from(Publication)
+                .outerjoin(Category, Category.id == Publication.category_id)
+                .where(Publication.status == "published", Category.id.is_(None))
+            )
+        ).scalar_one()
         body["publications"] = {
             "draft_count": counts.get("draft", 0),
             "in_review_count": counts.get("in_review", 0),
+            "category_unknown_count": category_unknown,
         }
 
     if _has(ctx, "settings", "view"):

@@ -18,13 +18,14 @@ import type { Lang, Publication } from '@/types/content';
 
 type Mode = 'ok' | 'down';
 
-function summary(pub: Publication, lang: Lang) {
+function summary(pub: Publication, lang: Lang, categoryCode: string = pub.category) {
   return {
     id: pub.id,
     slug: pub.slug[lang],
     title: pub.title[lang],
     excerpt: pub.excerpt[lang],
-    category_code: pub.category,
+    category_code: categoryCode,
+    category_unknown: categoryCode === '',
     published_at: `${pub.date}T09:00:00Z`,
     cover_url: null,
     is_fallback: false,
@@ -40,7 +41,7 @@ function detail(pub: Publication, lang: Lang) {
 }
 
 /** Stub de l'API publique : liste et détail, ou réseau indisponible. */
-function stubApi(mode: Mode) {
+function stubApi(mode: Mode, categoryCode?: (pub: Publication) => string) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
@@ -58,7 +59,9 @@ function stubApi(mode: Mode) {
           status: 200,
           json: () =>
             Promise.resolve({
-              items: PUBLICATIONS_MOCK.map((pub) => summary(pub, lang)),
+              items: PUBLICATIONS_MOCK.map((pub) =>
+                summary(pub, lang, categoryCode ? categoryCode(pub) : pub.category),
+              ),
               next_cursor: null,
             }),
         } as Response);
@@ -212,6 +215,62 @@ describe('Publications — lecture API et repli', () => {
     fromFallback.unmount();
 
     expect(apiView).toEqual(fallbackView);
+  });
+
+  it('catégorie inconnue : la publication reste visible, repli sur la locale', async () => {
+    const local = PUBLICATIONS_MOCK.find((pub) => pub.id === 'pub-4');
+    // Code retiré du référentiel : la publication ne doit pas disparaître.
+    stubApi('ok', (pub) => (pub.id === 'pub-4' ? 'categorie-retiree' : pub.category));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const publications = await fetchPublications();
+      expect(publications).not.toBeNull();
+      expect(publications).toHaveLength(PUBLICATIONS_MOCK.length);
+      expect(publications?.some((pub) => pub.id === 'pub-4')).toBe(true);
+      expect(publications?.find((pub) => pub.id === 'pub-4')?.category).toBe(local?.category);
+      expect(warn.mock.calls.map((args) => String(args[0])).join(' ')).toContain(
+        'categorie-retiree',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('catégorie inconnue sans repli local : liste API écartée, jamais amputée', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const lang = new URL(String(input)).searchParams.get('lang') ?? 'fr';
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve({
+              items: [
+                {
+                  id: 'aaaaaaaa-0001-4001-8001-000000000001',
+                  slug: `publication-hors-referentiel-${lang}`,
+                  title: 'Publication hors référentiel',
+                  excerpt: null,
+                  category_code: 'categorie-retiree',
+                  category_unknown: true,
+                  published_at: '2026-11-01T00:00:00Z',
+                  cover_url: null,
+                  is_fallback: false,
+                },
+              ],
+              next_cursor: null,
+            }),
+        } as Response);
+      }),
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      // Le repli se fait sur PUBLICATIONS_MOCK entier, pas sur une liste tronquée.
+      await expect(fetchPublications()).resolves.toBeNull();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('détail : slug de l’autre langue redirigé vers le slug canonique', async () => {

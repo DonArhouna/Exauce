@@ -76,7 +76,7 @@ export function getMockDashboard(): AdminDashboard {
   return {
     generated_at: new Date().toISOString(),
     leads: { new_count: 2, recent: RECENT_LEADS },
-    publications: { draft_count: 2, in_review_count: 1 },
+    publications: { draft_count: 2, in_review_count: 1, category_unknown_count: 0 },
     content: { unpublished_changes_count: 5 },
     publication: getMockPublicationStatus(),
     i18n: { completeness_pct: 92.4, missing_count: 12 },

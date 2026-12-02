@@ -24,6 +24,7 @@ interface PublicationApiSummary {
   title: string;
   excerpt: string | null;
   category_code: string;
+  category_unknown?: boolean;
   published_at: string | null;
   cover_url: string | null;
   is_fallback: boolean;
@@ -76,19 +77,55 @@ function publicationDate(value: string | null): string {
   return (value ?? '').slice(0, 10);
 }
 
-/** Résumé FR + sa paire EN → objet bilingue `Publication`, `null` si la catégorie est inconnue. */
+/**
+ * Catégorie d'affichage d'une publication.
+ *
+ * Un code inconnu **n'écarte jamais** la publication : même règle que pour les
+ * autres référentiels, on replie au lieu de faire disparaître. La catégorie du
+ * jeu local est reprise pour la même entrée (même logique que les médias
+ * simulés) ; sans correspondance locale, `null` fait basculer toute la liste
+ * sur `PUBLICATIONS_MOCK` plutôt que de rendre une liste amputée.
+ */
+function publicationCategory(
+  item: PublicationApiSummary,
+  slug: LocalizedText,
+): PublicationCategory | null {
+  if (PUBLICATION_CATEGORIES_SET.has(item.category_code)) {
+    return item.category_code as PublicationCategory;
+  }
+  const local = PUBLICATIONS_MOCK.find(
+    (candidate) =>
+      candidate.id === item.id ||
+      candidate.slug.fr === slug.fr ||
+      candidate.slug.en === slug.en,
+  );
+  const code = item.category_code || '(vide)';
+  if (local) {
+    console.warn(
+      `publication ${item.id} : catégorie « ${code} » hors référentiel, repli sur « ${local.category} »`,
+    );
+    return local.category;
+  }
+  console.warn(
+    `publication ${item.id} : catégorie « ${code} » hors référentiel et sans repli local`,
+  );
+  return null;
+}
+
+/** Résumé FR + sa paire EN → objet bilingue `Publication`, `null` sans repli. */
 function mapPublication(
   fr: PublicationApiSummary,
   en: PublicationApiSummary | undefined,
 ): Publication | null {
-  if (!PUBLICATION_CATEGORIES_SET.has(fr.category_code)) return null;
   const slug = { fr: fr.slug, en: en?.slug ?? fr.slug };
+  const category = publicationCategory(fr, slug);
+  if (!category) return null;
   return {
     id: fr.id,
     slug,
     title: { fr: fr.title, en: en?.title ?? fr.title },
     excerpt: { fr: fr.excerpt ?? '', en: en?.excerpt ?? fr.excerpt ?? '' },
-    category: fr.category_code as PublicationCategory,
+    category,
     date: publicationDate(fr.published_at),
     status: 'published',
     ...simulatedMedia(slug),
@@ -115,9 +152,11 @@ export async function fetchPublications(params?: {
   ]);
   if (!fr || !en) return null;
   const english = new Map(en.items.map((item) => [item.id, item]));
-  return fr.items
-    .map((item) => mapPublication(item, english.get(item.id)))
-    .filter((item): item is Publication => item !== null);
+  const mapped = fr.items.map((item) => mapPublication(item, english.get(item.id)));
+  // Une entrée sans repli de catégorie écarte la **liste API**, jamais la
+  // publication seule : la page rend alors PUBLICATIONS_MOCK, complet.
+  if (mapped.some((item) => item === null)) return null;
+  return mapped as Publication[];
 }
 
 /**

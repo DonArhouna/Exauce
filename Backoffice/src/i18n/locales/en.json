@@ -175,7 +175,9 @@
       "inReview": "In review",
       "empty": "No publication in progress.",
       "viewAll": "View publications",
-      "inReviewCount": "{{count}} in review"
+      "inReviewCount": "{{count}} in review",
+      "categoryUnknown": "{{count}} publication(s) without a known category",
+      "categoryUnknownHint": "They stay online: fix their category so they appear in the site filters again."
     },
     "content": {
       "title": "Unpublished changes",

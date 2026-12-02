@@ -2398,6 +2398,15 @@ export interface components {
             title?: string;
             excerpt?: string | null;
             category_code?: string;
+            /**
+             * @description `true` quand la publication n'a pas de catégorie connue : le code
+             *     servi est vide. La publication reste **publiée et visible** ; le
+             *     client applique son repli au lieu de l'écarter (jamais de
+             *     disparition silencieuse). Vaut `true` également dans la liste
+             *     d'administration pour rendre l'anomalie corrigeable.
+             * @default false
+             */
+            category_unknown: boolean;
             /** Format: date-time */
             published_at?: string;
             cover_url?: string | null;
@@ -3188,6 +3197,12 @@ export interface components {
             publications?: {
                 draft_count: number;
                 in_review_count: number;
+                /**
+                 * @description Publications publiées dont la catégorie manque au référentiel
+                 *     (`category_unknown`). Elles restent servies au public : ce
+                 *     compteur sert à les corriger.
+                 */
+                category_unknown_count: number;
             };
             /** @description Présent avec `pages:view`. */
             content?: {

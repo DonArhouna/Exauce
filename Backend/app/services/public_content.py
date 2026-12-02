@@ -10,6 +10,7 @@ Aucune écriture : ces helpers ne font que lire les tables de contenu.
 from __future__ import annotations
 
 import base64
+import logging
 import uuid
 from collections.abc import Sequence
 from typing import Any
@@ -30,6 +31,8 @@ from app.models.content import (
 from app.models.i18n import EntityTranslation, Language
 from app.models.partners import Partner
 from app.models.site import Office, SiteSetting, TeamMember
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_LANG = "fr"
 SEARCH_LIMIT = 12
@@ -520,18 +523,39 @@ async def _publication_translations(
     )
 
 
+def _publication_category(publication: Publication, category_code: str | None) -> str:
+    """Code de catégorie servi au public, `""` s'il est absent du référentiel.
+
+    Une publication publiée dont la catégorie manque (ligne absente ou
+    `category_id` nul) reste **visible** : la disparition silencieuse est
+    interdite, le client applique son repli. L'anomalie est journalisée ici,
+    avec l'identifiant, pour être corrigée en back-office.
+    """
+    if category_code:
+        return category_code
+    logger.warning(
+        "publication %s publiée sans catégorie connue (category_id=%s) : "
+        "servie avec category_unknown=true",
+        publication.id,
+        publication.category_id,
+    )
+    return ""
+
+
 def _publication_summary(
     publication: Publication,
     category_code: str | None,
     translation: EntityTranslation | None,
     is_fallback: bool,
 ) -> dict[str, Any]:
+    code = _publication_category(publication, category_code)
     return {
         "id": publication.id,
         "slug": _slug(translation),
         "title": _text(translation, "title"),
         "excerpt": _text(translation, "excerpt") or None,
-        "category_code": category_code or "",
+        "category_code": code,
+        "category_unknown": not code,
         "published_at": publication.published_at,
         "cover_url": None,
         "is_fallback": is_fallback,
