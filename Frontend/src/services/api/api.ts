@@ -33,6 +33,12 @@ interface PublicationApiSummary {
 interface PublicationApiDetail extends PublicationApiSummary {
   body?: { value?: string; is_fallback?: boolean } | null;
   author_name?: string | null;
+  /** Cartes servies avec `lang=all` (optionnelles : backend plus ancien). */
+  titles?: Record<string, string>;
+  slugs?: Record<string, string>;
+  bodies?: Record<string, string>;
+  excerpts?: Record<string, string>;
+  authors?: Record<string, string>;
 }
 
 interface PublicationApiList {
@@ -44,7 +50,7 @@ const PUBLICATION_CATEGORIES_SET = new Set<string>(PUBLICATION_CATEGORIES);
 
 async function fetchPublicationJson<T>(
   path: string,
-  lang: Lang,
+  lang: Lang | 'all',
   limit?: number,
 ): Promise<T | null> {
   const query = new URLSearchParams({ lang });
@@ -159,24 +165,62 @@ export async function fetchPublications(params?: {
   return mapped as Publication[];
 }
 
+/** Texte d'une carte bilingue, repli sur le champ scalaire (langue par défaut). */
+function fromLangs(
+  map: Record<string, string> | undefined,
+  code: Lang,
+  scalar: string | null | undefined,
+): string {
+  return map?.[code] ?? scalar ?? '';
+}
+
 /**
- * GET /publications/{slug} — le slug est localisé : l'index bilingue donne le
- * slug de chaque langue, le détail est lu dans les deux pour le corps et
- * l'auteur. `null` → repli PUBLICATIONS_MOCK côté page.
+ * GET /publications/{slug}?lang=all — **une** requête pour la publication
+ * entière : le backend résout le slug dans n'importe quelle langue publiée et
+ * renvoie les cartes par langue. `null` (404, réseau ou catégorie sans repli)
+ * laisse la page sur PUBLICATIONS_MOCK.
+ *
+ * Les cartes sont optionnelles : face à un backend qui ne les sert pas encore,
+ * les deux langues retombent sur les champs scalaires (rendu FR), sans second
+ * appel.
  */
 export async function fetchPublicationBySlug(slug: string): Promise<Publication | null> {
-  const index = await fetchPublications();
-  if (!index) return null;
-  const found = index.find((item) => item.slug.fr === slug || item.slug.en === slug);
-  if (!found) return null;
-  const [fr, en] = await Promise.all([
-    fetchPublicationJson<PublicationApiDetail>(`publications/${found.slug.fr}`, 'fr'),
-    fetchPublicationJson<PublicationApiDetail>(`publications/${found.slug.en}`, 'en'),
-  ]);
-  const body = { fr: fr?.body?.value ?? '', en: en?.body?.value ?? '' };
-  const author = fr?.author_name ?? en?.author_name;
+  const detail = await fetchPublicationJson<PublicationApiDetail>(
+    `publications/${encodeURIComponent(slug)}`,
+    'all',
+  );
+  if (!detail) return null;
+
+  const slugs = {
+    fr: detail.slugs?.fr ?? detail.slug,
+    en: detail.slugs?.en ?? detail.slugs?.fr ?? detail.slug,
+  };
+  const category = publicationCategory(detail, slugs);
+  if (!category) return null;
+
+  const body = {
+    fr: fromLangs(detail.bodies, 'fr', detail.body?.value),
+    en: fromLangs(detail.bodies, 'en', detail.body?.value),
+  };
+  const author =
+    fromLangs(detail.authors, 'en', detail.author_name) ||
+    fromLangs(detail.authors, 'fr', detail.author_name);
+
   return {
-    ...found,
+    id: detail.id,
+    slug: slugs,
+    title: {
+      fr: fromLangs(detail.titles, 'fr', detail.title),
+      en: fromLangs(detail.titles, 'en', detail.title),
+    },
+    excerpt: {
+      fr: fromLangs(detail.excerpts, 'fr', detail.excerpt),
+      en: fromLangs(detail.excerpts, 'en', detail.excerpt),
+    },
+    category,
+    date: publicationDate(detail.published_at),
+    status: 'published',
+    ...simulatedMedia(slugs),
     body: body.fr || body.en ? body : undefined,
     author: author || undefined,
   };

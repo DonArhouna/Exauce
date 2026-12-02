@@ -32,11 +32,23 @@ function summary(pub: Publication, lang: Lang, categoryCode: string = pub.catego
   };
 }
 
-function detail(pub: Publication, lang: Lang) {
+function detail(pub: Publication, lang: Lang, categoryCode: string = pub.category) {
   return {
-    ...summary(pub, lang),
+    ...summary(pub, lang, categoryCode),
     body: { value: pub.body?.[lang] ?? '', is_fallback: false },
     author_name: pub.author ?? null,
+  };
+}
+
+/** Réponse `lang=all` : un appel pour les deux langues publiées. */
+function detailAllLangs(pub: Publication, categoryCode: string = pub.category) {
+  return {
+    ...detail(pub, 'fr', categoryCode),
+    titles: { fr: pub.title.fr, en: pub.title.en },
+    slugs: { fr: pub.slug.fr, en: pub.slug.en },
+    bodies: { fr: pub.body?.fr ?? '', en: pub.body?.en ?? '' },
+    excerpts: { fr: pub.excerpt.fr, en: pub.excerpt.en },
+    authors: pub.author ? { fr: pub.author, en: pub.author } : {},
   };
 }
 
@@ -47,7 +59,9 @@ function stubApi(mode: Mode, categoryCode?: (pub: Publication) => string) {
     vi.fn((input: RequestInfo | URL) => {
       if (mode === 'down') return Promise.reject(new TypeError('réseau'));
       const url = new URL(String(input));
-      const lang = (url.searchParams.get('lang') ?? 'fr') as Lang;
+      const lang = url.searchParams.get('lang') ?? 'fr';
+      // `lang` peut valoir `all` : la liste est toujours mono-langue.
+      const loc: Lang = lang === 'en' ? 'en' : 'fr';
       const match = url.pathname.match(/\/v1\/publications(?:\/([^/]+))?$/);
       if (!match) {
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
@@ -60,20 +74,25 @@ function stubApi(mode: Mode, categoryCode?: (pub: Publication) => string) {
           json: () =>
             Promise.resolve({
               items: PUBLICATIONS_MOCK.map((pub) =>
-                summary(pub, lang, categoryCode ? categoryCode(pub) : pub.category),
+                summary(pub, loc, categoryCode ? categoryCode(pub) : pub.category),
               ),
               next_cursor: null,
             }),
         } as Response);
       }
-      const found = PUBLICATIONS_MOCK.find((pub) => pub.slug[lang] === slug);
+      // Le slug est localisé : le détail accepte l'une ou l'autre langue.
+      const found = PUBLICATIONS_MOCK.find(
+        (pub) => pub.slug.fr === slug || pub.slug.en === slug,
+      );
       if (!found) {
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
       }
+      const code = categoryCode ? categoryCode(found) : found.category;
       return Promise.resolve({
         ok: true,
         status: 200,
-        json: () => Promise.resolve(detail(found, lang)),
+        json: () =>
+          Promise.resolve(lang === 'all' ? detailAllLangs(found, code) : detail(found, loc, code)),
       } as Response);
     }),
   );
@@ -169,6 +188,20 @@ describe('Publications — lecture API et repli', () => {
     const english = await fetchPublicationBySlug('sample-legal-tax-gallery');
     expect(english?.id).toBe('pub-6');
     expect(english?.slug.fr).toBe('exemple-juridique-fiscal-galerie');
+  });
+
+  it('détail : une seule requête réseau pour les deux langues', async () => {
+    stubApi('ok');
+    vi.mocked(fetch).mockClear();
+
+    const publication = await fetchPublicationBySlug('sample-risk-mapping');
+
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('lang=all');
+    expect(publication?.title).toEqual({
+      fr: 'Exemple — Cartographie des risques',
+      en: 'Sample — Risk mapping',
+    });
   });
 
   it('retourne null quand l’API est indisponible', async () => {

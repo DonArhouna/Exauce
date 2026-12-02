@@ -138,6 +138,37 @@ async def test_publication_sans_categorie_reste_visible_et_signalee(
     assert client.get(f"{PUBLICATIONS}/{slug_en}", params={"lang": "en"}).status_code == 200
 
 
+async def test_detail_lang_all_sert_les_deux_langues_en_une_requete(
+    client: TestClient,
+    session: AsyncSession,
+) -> None:
+    """`lang=all` : cartes par langue ; les champs scalaires restent la langue par défaut."""
+    slug_fr, slug_en, _ = await _publication(session, category_code="audit")
+
+    for slug in (slug_fr, slug_en):
+        response = client.get(f"{PUBLICATIONS}/{slug}", params={"lang": "all"})
+        assert response.status_code == 200, slug
+        body = response.json()
+        # Scalaire = langue par défaut, quel que soit le slug demandé.
+        assert body["slug"] == slug_fr
+        assert body["titles"] == {"fr": "Titre fr", "en": "Titre en"}
+        assert body["slugs"] == {"fr": slug_fr, "en": slug_en}
+        assert body["excerpts"] == {"fr": "Résumé fr", "en": "Résumé en"}
+        assert body["bodies"]["en"] == "Corps en"
+        assert body["authors"] == {}
+
+    # Sans `all`, rien ne change pour un client existant : une langue, pas de
+    # cartes — et le slug reste localisé (slug FR + `lang=en` → 404).
+    single = client.get(f"{PUBLICATIONS}/{slug_en}", params={"lang": "en"})
+    assert single.status_code == 200
+    body = single.json()
+    assert body["slug"] == slug_en
+    assert body["title"] == "Titre en"
+    assert body["body"]["value"] == "Corps en"
+    assert "titles" not in body
+    assert client.get(f"{PUBLICATIONS}/{slug_fr}", params={"lang": "en"}).status_code == 404
+
+
 async def test_publication_categorisee_n_est_pas_signalee(
     client: TestClient,
     session: AsyncSession,

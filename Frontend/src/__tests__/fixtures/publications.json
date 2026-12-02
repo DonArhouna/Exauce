@@ -1,0 +1,124 @@
+{
+  "_meta": {
+    "source": "GET /api/v1/publications?lang=fr|en&limit=100 et GET /api/v1/publications/{slug}?lang=all",
+    "captured_at": "2026-12-02",
+    "note": "Réponse réelle figée (identifiants et dates stables) : sert de contrat de lecture côté Frontend. Ne pas régénérer sans mettre à jour le test qui l'accompagne."
+  },
+  "list": {
+    "fr": {
+      "items": [
+        {
+          "id": "6f1b0c1e-8a3d-4a55-9f4e-2c6b1d4e7a01",
+          "slug": "cartographie-des-risques-exemple",
+          "title": "Cartographie des risques — exemple",
+          "excerpt": "Élaboration, refonte ou mise à jour d'une cartographie des risques : périmètre, échelles et plan d'action.",
+          "category_code": "audit",
+          "category_unknown": false,
+          "published_at": "2026-11-18T09:30:00Z",
+          "cover_url": null,
+          "is_fallback": false
+        },
+        {
+          "id": "b3e9d7c4-1f22-4d0a-8b7c-5a1e9d2c3f02",
+          "slug": "gouvernance-structuration-exemple",
+          "title": "Gouvernance : structurer les assemblées — exemple",
+          "excerpt": "Ordre du jour, convocations, quorum et procès-verbaux : le cadre de fonctionnement des assemblées.",
+          "category_code": "governance",
+          "category_unknown": false,
+          "published_at": "2026-11-04T14:00:00Z",
+          "cover_url": null,
+          "is_fallback": false
+        },
+        {
+          "id": "d84a6b25-7c31-4f68-a2d9-0e5c8b3f6a03",
+          "slug": "reporting-financier-exemple",
+          "title": "Reporting financier — exemple",
+          "excerpt": "Mise en place et révision d'une chaîne de reporting financier mensuel.",
+          "category_code": "finance",
+          "category_unknown": false,
+          "published_at": "2026-10-22T07:45:00Z",
+          "cover_url": null,
+          "is_fallback": false
+        }
+      ],
+      "next_cursor": null
+    },
+    "en": {
+      "items": [
+        {
+          "id": "6f1b0c1e-8a3d-4a55-9f4e-2c6b1d4e7a01",
+          "slug": "sample-risk-mapping",
+          "title": "Sample — Risk mapping",
+          "excerpt": "Building, redesigning or updating a risk map: scope, scales and action plan.",
+          "category_code": "audit",
+          "category_unknown": false,
+          "published_at": "2026-11-18T09:30:00Z",
+          "cover_url": null,
+          "is_fallback": false
+        },
+        {
+          "id": "b3e9d7c4-1f22-4d0a-8b7c-5a1e9d2c3f02",
+          "slug": "sample-governance-structuring",
+          "title": "Sample — Governance: structuring meetings",
+          "excerpt": "Agenda, notices, quorum and minutes: the operating framework of shareholders' meetings.",
+          "category_code": "governance",
+          "category_unknown": false,
+          "published_at": "2026-11-04T14:00:00Z",
+          "cover_url": null,
+          "is_fallback": false
+        },
+        {
+          "id": "d84a6b25-7c31-4f68-a2d9-0e5c8b3f6a03",
+          "slug": "sample-financial-reporting",
+          "title": "Sample — Financial reporting",
+          "excerpt": "Setting up and reviewing a monthly financial reporting chain.",
+          "category_code": "finance",
+          "category_unknown": false,
+          "published_at": "2026-10-22T07:45:00Z",
+          "cover_url": null,
+          "is_fallback": false
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  "detail": {
+    "slug": "sample-risk-mapping",
+    "response": {
+      "id": "6f1b0c1e-8a3d-4a55-9f4e-2c6b1d4e7a01",
+      "slug": "cartographie-des-risques-exemple",
+      "title": "Cartographie des risques — exemple",
+      "excerpt": "Élaboration, refonte ou mise à jour d'une cartographie des risques : périmètre, échelles et plan d'action.",
+      "category_code": "audit",
+      "category_unknown": false,
+      "published_at": "2026-11-18T09:30:00Z",
+      "cover_url": null,
+      "is_fallback": false,
+      "body": {
+        "value": "Une cartographie des risques se construit en trois temps.\n\nD'abord le périmètre : quels processus, quelles entités, quel horizon. Ensuite les échelles de probabilité et d'impact, validées avec la direction. Enfin le plan d'action, rattaché à des responsables et à des échéances.",
+        "is_fallback": false
+      },
+      "author_name": "Assane KANE",
+      "titles": {
+        "fr": "Cartographie des risques — exemple",
+        "en": "Sample — Risk mapping"
+      },
+      "slugs": {
+        "fr": "cartographie-des-risques-exemple",
+        "en": "sample-risk-mapping"
+      },
+      "bodies": {
+        "fr": "Une cartographie des risques se construit en trois temps.\n\nD'abord le périmètre : quels processus, quelles entités, quel horizon. Ensuite les échelles de probabilité et d'impact, validées avec la direction. Enfin le plan d'action, rattaché à des responsables et à des échéances.",
+        "en": "A risk map is built in three steps.\n\nFirst the scope: which processes, which entities, which horizon. Then the probability and impact scales, agreed with management. Finally the action plan, each action owned and dated."
+      },
+      "excerpts": {
+        "fr": "Élaboration, refonte ou mise à jour d'une cartographie des risques : périmètre, échelles et plan d'action.",
+        "en": "Building, redesigning or updating a risk map: scope, scales and action plan."
+      },
+      "authors": {
+        "fr": "Assane KANE",
+        "en": "Assane KANE"
+      }
+    }
+  }
+}

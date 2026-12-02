@@ -27,6 +27,14 @@ LangQuery = Annotated[
     Query(description="BCP-47 (fr, en)", pattern=r"^[a-z]{2}(-[A-Z]{2})?$"),
 ]
 SlugPath = Annotated[str, Path(pattern=r"^[a-z0-9-]+$")]
+#: `all` : toutes les langues publiées, en une requête (détail de publication).
+DetailLangQuery = Annotated[
+    str | None,
+    Query(
+        description="BCP-47 (fr, en), ou « all » pour toutes les langues publiées",
+        pattern=r"^(all|[a-z]{2}(-[A-Z]{2})?)$",
+    ),
+]
 
 
 @router.get("/languages/active", summary="Langues actives (EF-602)")
@@ -130,11 +138,17 @@ async def list_publications(
 async def get_publication(
     db: Annotated[AsyncSession, Depends(get_session)],
     slug: SlugPath,
-    lang: LangQuery = None,
+    lang: DetailLangQuery = None,
 ) -> dict[str, Any]:
-    requested, default = await public_content.resolve_lang(db, lang)
+    """`lang=all` : toutes les langues publiées dans une seule réponse."""
+    all_langs = lang == "all"
+    requested, default = await public_content.resolve_lang(db, None if all_langs else lang)
     return await public_content.publication_detail(
-        db, slug=slug, lang=requested, default_lang=default
+        db,
+        slug=slug,
+        lang=requested,
+        default_lang=default,
+        all_langs=all_langs,
     )
 
 

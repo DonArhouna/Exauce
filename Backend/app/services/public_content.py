@@ -609,19 +609,50 @@ async def publications(
 
 
 async def publication_detail(
-    session: AsyncSession, *, slug: str, lang: str, default_lang: str
+    session: AsyncSession,
+    *,
+    slug: str,
+    lang: str,
+    default_lang: str,
+    all_langs: bool = False,
 ) -> dict[str, Any]:
+    """Détail d'une publication, par n'importe lequel de ses slugs publiés.
+
+    `all_langs` sert toutes les langues publiées (cartes `titles`, `slugs`,
+    `bodies`, `authors`) : le client n'a plus besoin de deux appels. Les champs
+    scalaires restent ceux de la langue demandée (`lang`), donc la réponse d'un
+    client existant ne change pas.
+    """
+    langs: tuple[str, ...] = ("fr", "en") if all_langs else (lang, default_lang)
     rows = list((await session.execute(_publication_rows())).all())
     entities = [row[0] for row in rows]
-    translations = await _publication_translations(session, entities, (lang, default_lang))
+    translations = await _publication_translations(session, entities, langs)
 
     for publication, category_code in rows:
-        chosen, is_fallback = _pick(translations.get(publication.id, {}), lang, default_lang)
-        if chosen is None or chosen.slug != slug:
+        by_lang = translations.get(publication.id, {})
+        chosen, is_fallback = _pick(by_lang, lang, default_lang)
+        if chosen is None:
+            continue
+        if all_langs:
+            # Le slug identifie la publication dans n'importe quelle langue publiée.
+            if not any(_slug(row) == slug for row in _published(by_lang).values()):
+                continue
+        elif chosen.slug != slug:
             continue
         summary = _publication_summary(publication, category_code, chosen, is_fallback)
         summary["body"] = _localized(chosen, "body", is_fallback)
         summary["author_name"] = _text(chosen, "author_name") or None
+        if all_langs:
+            published = _published(by_lang)
+            summary["titles"] = {code: _text(row, "title") for code, row in published.items()}
+            summary["slugs"] = {code: _slug(row) for code, row in published.items()}
+            summary["bodies"] = {code: _text(row, "body") for code, row in published.items()}
+            summary["excerpts"] = {code: _text(row, "excerpt") for code, row in published.items()}
+            summary["authors"] = {
+                code: author
+                for code, row in published.items()
+                if (author := _text(row, "author_name"))
+            }
         return summary
     raise ApiError(404, "CONTENT_NOT_FOUND", "Publication introuvable.")
 
