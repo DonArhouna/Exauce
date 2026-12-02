@@ -1,0 +1,23 @@
+# Contexte de build (racine du repo). Sans ce fichier, le démon reçoit
+# node_modules (~590 Mo), .git et les journaux de tests à chaque build.
+#
+# Docker compare un motif au chemin complet relatif à la racine : un motif sans
+# `**/` ne couvre que la racine, d'où les deux formes pour chaque entrée.
+
+# Secrets — jamais dans une couche d'image.
+.env
+**/.env
+
+# Dépendances et historique.
+node_modules
+**/node_modules
+.git
+**/.git
+
+# Artefacts locaux (journal de tests, builds, logs).
+test-runs
+**/test-runs
+dist
+**/dist
+*.log
+**/*.log
