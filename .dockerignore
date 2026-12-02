@@ -8,9 +8,11 @@
 .env
 **/.env
 
-# Dépendances et historique.
+# Dépendances, environnements virtuels et historique.
 node_modules
 **/node_modules
+.venv
+**/.venv
 .git
 **/.git
 
@@ -21,3 +23,12 @@ dist
 **/dist
 *.log
 **/*.log
+
+# Écritures temporaires du poste (worktrees d'essai, scripts jetables).
+tmp/
+
+# Caches des outils Python : régénérés par pip/ruff/mypy/pytest.
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
