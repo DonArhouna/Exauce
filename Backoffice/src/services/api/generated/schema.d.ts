@@ -169,7 +169,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Détail d'une publication publiée (EF-105) */
+        /**
+         * Détail d'une publication publiée (EF-105)
+         * @description Le slug est localisé : n'importe lequel des slugs publiés identifie la
+         *     publication.
+         *
+         *     `lang=all` sert toutes les langues publiées en **une** requête : les
+         *     champs scalaires (`slug`, `title`, `body`…) restent ceux de la langue
+         *     par défaut et les cartes `titles`, `slugs`, `bodies`, `authors` portent
+         *     chaque langue publiée. Le mode est rétrocompatible — paramètre
+         *     optionnel, champs ajoutés optionnels : un client qui n'envoie pas `all`
+         *     reçoit exactement la réponse d'avant.
+         */
         get: operations["getPublication"];
         put?: never;
         post?: never;
@@ -2415,6 +2426,29 @@ export interface components {
         PublicationDetail: components["schemas"]["PublicationSummary"] & {
             body?: components["schemas"]["Localized"];
             author_name?: string | null;
+            /**
+             * @description Titres par langue publiée. Présent avec `lang=all` ; les champs
+             *     scalaires restent ceux de la langue par défaut.
+             */
+            titles?: {
+                [key: string]: string;
+            };
+            /** @description Slugs par langue publiée (mêmes clés que `titles`). */
+            slugs?: {
+                [key: string]: string;
+            };
+            /** @description Corps par langue publiée (mêmes clés que `titles`). */
+            bodies?: {
+                [key: string]: string;
+            };
+            /** @description Résumés par langue publiée (mêmes clés que `titles`). */
+            excerpts?: {
+                [key: string]: string;
+            };
+            /** @description Auteurs par langue publiée, absents quand non renseignés. */
+            authors?: {
+                [key: string]: string;
+            };
             /** @description Médias ordonnés : galerie et vidéos, par `position`. */
             media?: components["schemas"]["PublicationMedia"][];
             /** @description Dérivé de `media` (lecture seule). */
@@ -3552,8 +3586,8 @@ export interface operations {
     getPublication: {
         parameters: {
             query?: {
-                /** @description BCP-47 (fr, en) */
-                lang?: components["parameters"]["lang"];
+                /** @description BCP-47 (`fr`, `en`), ou `all` pour toutes les langues publiées. */
+                lang?: string;
             };
             header?: never;
             path: {

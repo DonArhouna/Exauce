@@ -38,6 +38,12 @@ Voir `src/types/content.ts` : `LocalizedText`, `Publication`,
 
 ## GET /publications/{slug}
 - Réponse `200 Publication` ou `404 { "detail": "not_found" }`.
+- Query `lang=fr|en` (défaut : langue par défaut du site) ou `lang=all`.
+  `all` renvoie la publication dans toutes les langues publiées en **une**
+  requête : les champs scalaires restent ceux de la langue par défaut, et les
+  cartes `titles`, `slugs`, `bodies`, `excerpts`, `authors` portent chaque
+  langue publiée.
+  Mode rétrocompatible : paramètre optionnel, champs ajoutés optionnels.
 
 ## POST /contact
 - Requête :
