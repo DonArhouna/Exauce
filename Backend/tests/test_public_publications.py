@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import API_PREFIX
@@ -62,9 +62,14 @@ async def session() -> AsyncIterator[AsyncSession]:
 
 
 async def _publication(
-    session: AsyncSession, *, category_code: str | None
+    session: AsyncSession,
+    *,
+    category_code: str | None,
+    status: str = "published",
+    source_key: str | None = None,
+    published_at: datetime | None = None,
 ) -> tuple[str, str, uuid.UUID]:
-    """Crée une publication publiée FR+EN ; `category_code=None` la laisse sans catégorie."""
+    """Crée une publication FR+EN ; `category_code=None` la laisse sans catégorie."""
     suffix = uuid.uuid4().hex[:10]
     category_id = None
     if category_code is not None:
@@ -72,9 +77,9 @@ async def _publication(
             await session.execute(select(Category.id).where(Category.code == category_code))
         ).scalar_one()
     publication = Publication(
-        source_key=f"public-test-{suffix}",
-        status="published",
-        published_at=datetime.now(UTC),
+        source_key=source_key or f"public-test-{suffix}",
+        status=status,
+        published_at=published_at or datetime.now(UTC),
         category_id=category_id,
     )
     session.add(publication)
@@ -188,3 +193,86 @@ async def test_publication_categorisee_n_est_pas_signalee(
         for record in caplog.records
         if record.levelno == logging.WARNING and str(publication_id) in record.getMessage()
     ]
+
+
+async def test_liste_sert_les_slugs_et_ecarte_les_demonstrations(
+    client: TestClient,
+    session: AsyncSession,
+) -> None:
+    """La liste porte les slugs par langue et ne sert jamais une démonstration."""
+    slug_fr, slug_en, _ = await _publication(session, category_code="legal")
+    demo_slug, _, _ = await _publication(
+        session, category_code="legal", source_key=f"pub-{uuid.uuid4().hex[:8]}"
+    )
+
+    listing = client.get(PUBLICATIONS, params={"lang": "fr", "limit": 100})
+    assert listing.status_code == 200
+    items = {item["slug"]: item for item in listing.json()["items"]}
+    assert items[slug_fr]["slugs"]["fr"] == slug_fr
+    assert items[slug_fr]["slugs"]["en"] == slug_en
+    # Une publication de démonstration publiée par erreur ne fuit pas.
+    assert demo_slug not in items
+    assert client.get(f"{PUBLICATIONS}/{demo_slug}", params={"lang": "fr"}).status_code == 404
+
+
+async def test_related_limite_aux_publiees_de_meme_categorie(
+    client: TestClient,
+    session: AsyncSession,
+) -> None:
+    """`related` : 3 publiées de la même catégorie, hors courante, brouillon et démo."""
+    slug_fr, slug_en, current_id = await _publication(session, category_code="audit")
+    # Dates futures : les 4 sœurs passent devant toute donnée déjà en base, donc
+    # l'ordre des liées ne dépend pas du contenu de la base de dev.
+    now = datetime.now(UTC)
+    siblings = [
+        await _publication(
+            session, category_code="audit", published_at=now + timedelta(days=offset)
+        )
+        for offset in range(1, 5)
+    ]
+    _, _, other_id = await _publication(
+        session, category_code="finance", published_at=now + timedelta(days=5)
+    )
+    _, _, draft_id = await _publication(session, category_code="audit", status="draft")
+    _, _, demo_id = await _publication(
+        session, category_code="audit", source_key=f"pub-{uuid.uuid4().hex[:8]}"
+    )
+
+    response = client.get(f"{PUBLICATIONS}/{slug_fr}", params={"lang": "all"})
+    assert response.status_code == 200
+    related = response.json()["related"]
+    ids = {item["id"] for item in related}
+
+    assert len(related) == 3
+    assert current_id not in ids
+    assert other_id not in ids and draft_id not in ids and demo_id not in ids
+    # Les 3 plus récentes, de la plus récente à la plus ancienne : la 4e sœur
+    # est écartée par la limite.
+    newest = [str(siblings[index][2]) for index in (3, 2, 1)]
+    assert ids == set(newest)
+    assert [item["id"] for item in related] == newest
+    for item in related:
+        assert item["category_code"] == "audit"
+        assert item["slugs"]["fr"] and item["slugs"]["en"]
+        # Cartes par langue : le bloc lié reste lisible en FR comme en EN.
+        assert item["titles"]["fr"].startswith("Titre fr")
+        assert item["titles"]["en"].startswith("Titre en")
+        assert item["excerpts"]["en"].startswith("Résumé en")
+
+    # Détail anglais : les liens liées pointent vers les slugs de cette langue.
+    english = client.get(f"{PUBLICATIONS}/{slug_en}", params={"lang": "en"})
+    assert english.status_code == 200
+    assert english.json()["slug"] == slug_en
+    assert len(english.json()["related"]) == 3
+
+
+async def test_related_vide_sans_categorie_connue(
+    client: TestClient,
+    session: AsyncSession,
+) -> None:
+    """Une catégorie inconnue n'a pas de liées : la section disparaît, sans erreur."""
+    slug_fr, _, _ = await _publication(session, category_code=None)
+
+    response = client.get(f"{PUBLICATIONS}/{slug_fr}", params={"lang": "fr"})
+    assert response.status_code == 200
+    assert response.json()["related"] == []

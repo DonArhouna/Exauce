@@ -15,7 +15,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError
@@ -500,15 +500,28 @@ async def team(session: AsyncSession, *, lang: str, default_lang: str) -> list[d
 # -------------------------------------------------------------- publications --
 
 
+RELATED_LIMIT = 3
+DEMO_PUBLICATION_PREFIX = "pub-"
+
+
 def _publication_rows() -> Any:
+    """Publications publiées, hors démonstration.
+
+    Le seed `--with-demo` laisse ses publications (`source_key` `pub-N`) en
+    brouillon ; le filtre est doublé ici pour qu'une démo publiée par erreur ne
+    fuie ni dans la liste, ni dans la recherche, ni dans les publications liées.
+    """
     stmt = (
         select(Publication, Category.code)
         .outerjoin(Category, Category.id == Publication.category_id)
-        .where(Publication.status == "published")
+        .where(
+            Publication.status == "published",
+            or_(
+                Publication.source_key.is_(None),
+                Publication.source_key.not_like(f"{DEMO_PUBLICATION_PREFIX}%"),
+            ),
+        )
     )
-    is_demo = getattr(Publication, "is_demo", None)
-    if is_demo is not None:
-        stmt = stmt.where(is_demo.is_(False))
     return stmt.order_by(Publication.published_at.desc().nulls_last(), Publication.id)
 
 
@@ -521,6 +534,14 @@ async def _publication_translations(
         entity_ids=[publication.id for publication in publications],
         langs=langs,
     )
+
+
+async def _publication_langs(session: AsyncSession, *langs: str) -> tuple[str, ...]:
+    """Langues servies : langues actives + celles de la requête, sans doublon."""
+    active = (
+        await session.execute(select(Language.code).where(Language.is_active.is_(True)))
+    ).scalars()
+    return tuple(dict.fromkeys([*active, *langs]))
 
 
 def _publication_category(publication: Publication, category_code: str | None) -> str:
@@ -542,16 +563,23 @@ def _publication_category(publication: Publication, category_code: str | None) -
     return ""
 
 
+def _publication_slugs(translations: dict[str, EntityTranslation]) -> dict[str, str]:
+    """Slugs publiés par langue — sélecteur de langue et `hreflang` sans 2e appel."""
+    return {code: slug for code, row in _published(translations).items() if (slug := _slug(row))}
+
+
 def _publication_summary(
     publication: Publication,
     category_code: str | None,
     translation: EntityTranslation | None,
     is_fallback: bool,
+    slugs: dict[str, str],
 ) -> dict[str, Any]:
     code = _publication_category(publication, category_code)
     return {
         "id": publication.id,
         "slug": _slug(translation),
+        "slugs": slugs,
         "title": _text(translation, "title"),
         "excerpt": _text(translation, "excerpt") or None,
         "category_code": code,
@@ -560,6 +588,46 @@ def _publication_summary(
         "cover_url": None,
         "is_fallback": is_fallback,
     }
+
+
+def _related_publications(
+    rows: Sequence[tuple[Publication, str | None]],
+    translations: dict[uuid.UUID, dict[str, EntityTranslation]],
+    *,
+    current: Publication,
+    category_code: str | None,
+    lang: str,
+    default_lang: str,
+) -> list[dict[str, Any]]:
+    """Jusqu'à 3 publications publiées de la même catégorie, hors la courante.
+
+    `rows` est déjà filtré (publiées, hors démonstration) et trié du plus récent
+    au plus ancien : le bloc « publications liées » suit cet ordre. Une
+    publication dont la traduction demandée n'existe pas est écartée (pas de
+    carte vide) ; une catégorie inconnue n'a pas de liées.
+    """
+    if not category_code:
+        return []
+    related: list[dict[str, Any]] = []
+    for publication, code in rows:
+        if publication.id == current.id or code != category_code:
+            continue
+        by_lang = translations.get(publication.id, {})
+        chosen, is_fallback = _pick(by_lang, lang, default_lang)
+        if chosen is None:
+            continue
+        published = _published(by_lang)
+        item = _publication_summary(
+            publication, code, chosen, is_fallback, _publication_slugs(by_lang)
+        )
+        item["titles"] = {card_lang: _text(row, "title") for card_lang, row in published.items()}
+        item["excerpts"] = {
+            card_lang: _text(row, "excerpt") for card_lang, row in published.items()
+        }
+        related.append(item)
+        if len(related) >= RELATED_LIMIT:
+            break
+    return related
 
 
 def _decode_cursor(cursor: str | None) -> int:
@@ -594,14 +662,25 @@ async def publications(
     has_more = len(rows) > limit
     rows = rows[:limit]
     entities = [row[0] for row in rows]
-    translations = await _publication_translations(session, entities, (lang, default_lang))
+    translations = await _publication_translations(
+        session, entities, await _publication_langs(session, lang, default_lang)
+    )
 
     items: list[dict[str, Any]] = []
     for publication, category_code in rows:
-        chosen, is_fallback = _pick(translations.get(publication.id, {}), lang, default_lang)
+        by_lang = translations.get(publication.id, {})
+        chosen, is_fallback = _pick(by_lang, lang, default_lang)
         if chosen is None:
             continue
-        items.append(_publication_summary(publication, category_code, chosen, is_fallback))
+        items.append(
+            _publication_summary(
+                publication,
+                category_code,
+                chosen,
+                is_fallback,
+                _publication_slugs(by_lang),
+            )
+        )
     return {
         "items": items,
         "next_cursor": _encode_cursor(offset + limit) if has_more else None,
@@ -621,12 +700,13 @@ async def publication_detail(
     `all_langs` sert toutes les langues publiées (cartes `titles`, `slugs`,
     `bodies`, `authors`) : le client n'a plus besoin de deux appels. Les champs
     scalaires restent ceux de la langue demandée (`lang`), donc la réponse d'un
-    client existant ne change pas.
+    client existant ne change pas. `related` accompagne toujours le détail.
     """
-    langs: tuple[str, ...] = ("fr", "en") if all_langs else (lang, default_lang)
     rows = list((await session.execute(_publication_rows())).all())
     entities = [row[0] for row in rows]
-    translations = await _publication_translations(session, entities, langs)
+    translations = await _publication_translations(
+        session, entities, await _publication_langs(session, lang, default_lang)
+    )
 
     for publication, category_code in rows:
         by_lang = translations.get(publication.id, {})
@@ -639,13 +719,18 @@ async def publication_detail(
                 continue
         elif chosen.slug != slug:
             continue
-        summary = _publication_summary(publication, category_code, chosen, is_fallback)
+        summary = _publication_summary(
+            publication,
+            category_code,
+            chosen,
+            is_fallback,
+            _publication_slugs(by_lang),
+        )
         summary["body"] = _localized(chosen, "body", is_fallback)
         summary["author_name"] = _text(chosen, "author_name") or None
         if all_langs:
             published = _published(by_lang)
             summary["titles"] = {code: _text(row, "title") for code, row in published.items()}
-            summary["slugs"] = {code: _slug(row) for code, row in published.items()}
             summary["bodies"] = {code: _text(row, "body") for code, row in published.items()}
             summary["excerpts"] = {code: _text(row, "excerpt") for code, row in published.items()}
             summary["authors"] = {
@@ -653,6 +738,14 @@ async def publication_detail(
                 for code, row in published.items()
                 if (author := _text(row, "author_name"))
             }
+        summary["related"] = _related_publications(
+            rows,
+            translations,
+            current=publication,
+            category_code=category_code,
+            lang=lang,
+            default_lang=default_lang,
+        )
         return summary
     raise ApiError(404, "CONTENT_NOT_FOUND", "Publication introuvable.")
 
