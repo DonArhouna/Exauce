@@ -16,7 +16,9 @@ import { PageHero } from '@/components/layout/PageHero';
 import { Reveal } from '@/components/ui/Reveal';
 import { Badge } from '@/components/ui/Card';
 import { fetchPublications } from '@/services/api/api';
-import { PUBLICATIONS_MOCK, PUBLICATION_CATEGORIES } from '@/data/content.data';
+import { PUBLICATION_CATEGORIES } from '@/data/content.data';
+import { loadDemoPublications } from '@/data/publications';
+import { registerSlugPairs } from '@/lib/routes';
 import { pubCover, pubHasVideo, pubMediaCount } from '@/lib/media';
 import type { Lang, Publication, PublicationCategory } from '@/types/content';
 
@@ -27,19 +29,12 @@ const PAGE_SIZE = 3;
 const byDateDesc = (items: Publication[]) =>
   items.slice().sort((a, b) => b.date.localeCompare(a.date));
 
-const CAT_LABELS: Record<PublicationCategory, string> = {
-  governance: 'governance',
-  audit: 'audit',
-  finance: 'finance',
-  hr: 'hr',
-  it: 'it',
-  legal: 'legal',
-};
-
 /**
  * Publications — liste avec filtres par catégorie et pagination synchronisés
  * dans l'URL, recherche locale, tri par date. Données : `GET /publications`
- * quand l'API répond, repli sur `PUBLICATIONS_MOCK` sinon (rendu identique).
+ * en **une** requête (chaque élément porte ses slugs par langue). En
+ * développement, l'API injoignable laisse la démo (badge « Exemple ») ; en
+ * production, l'écran affiche l'état d'erreur, jamais de fausses publications.
  */
 export default function PublicationsPage() {
   const { lang = 'fr' } = useParams();
@@ -56,30 +51,35 @@ export default function PublicationsPage() {
       ? (catParam as PublicationCategory)
       : 'all';
 
-  // Liste : repli immédiat sur les locales, remplacée par l'API si elle répond.
-  const [publications, setPublications] = useState<Publication[]>(() => byDateDesc(PUBLICATIONS_MOCK));
+  const [publications, setPublications] = useState<Publication[]>([]);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    fetchPublications().then((data) => {
-      if (!cancelled && data && data.length > 0) setPublications(byDateDesc(data));
-    });
+    setLoading(true);
+    setFailed(false);
+    (async () => {
+      const data = await fetchPublications({ lang: l });
+      // La démo ne sert qu'en développement : le module est absent du bundle de
+      // production, où une API muette doit afficher l'erreur.
+      const demo = data && data.length > 0 ? null : await loadDemoPublications();
+      if (cancelled) return;
+      const items = data && data.length > 0 ? data : demo;
+      if (items && items.length > 0) {
+        setPublications(byDateDesc(items));
+        registerSlugPairs(items.map((item) => item.slug));
+      } else {
+        setPublications([]);
+        setFailed(true);
+      }
+      setLoading(false);
+    })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [l, attempt]);
 
-  // Simule états loading/erreur du futur backend
-  const simulate = async () => {
-    setLoading(true);
-    setFailed(false);
-    try {
-      await fetchPublications({});
-    } catch {
-      setFailed(true);
-    }
-    setLoading(false);
-  };
+  const simulate = () => setAttempt((value) => value + 1);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -114,7 +114,6 @@ export default function PublicationsPage() {
     }
     nextParams.delete('page');
     setSearchParams(nextParams, { replace: true });
-    void simulate();
   };
 
   return (
@@ -176,13 +175,21 @@ export default function PublicationsPage() {
             </p>
           )}
           {failed && (
-            <p className="mt-14 flex items-center gap-2 text-sm text-red-700" role="alert">
-              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-              {t('publications.error')}
-              <button type="button" onClick={() => void simulate()} className="ml-2 underline hover:text-red-900">
-                <RotateCcw className="inline h-3.5 w-3.5" aria-hidden="true" />
+            <div
+              className="mt-14 rounded-card border border-dashed border-red-300 bg-white p-10 text-center shadow-card"
+              role="alert"
+            >
+              <AlertTriangle className="mx-auto h-8 w-8 text-red-600" aria-hidden="true" />
+              <p className="mt-4 text-sm text-slate-700">{t('publications.error')}</p>
+              <button
+                type="button"
+                onClick={simulate}
+                className="mt-6 inline-flex items-center gap-2 rounded-full border border-ink/15 px-4 py-2 text-sm text-ink transition-colors hover:border-turquoise-500 hover:text-turquoise-700"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                {t('publications.retry')}
               </button>
-            </p>
+            </div>
           )}
           {!loading && !failed && filtered.length === 0 && (
             <div className="mt-14 rounded-card border border-dashed border-turquoise-500/40 bg-white p-12 text-center shadow-card">
@@ -241,6 +248,7 @@ export function PubCard({ pub, lang: l }: { pub: Publication; lang: Lang }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en-GB' : 'fr-FR';
   // Dérivés : jamais stockés dans la donnée (voir lib/media.ts).
+  const categoryLabel = pub.category ? t(`pubCat.${pub.category}`) : t('pubCat.unknown');
   const cover = pubCover(pub);
   const mediaCount = pubMediaCount(pub);
   const hasVideo = pubHasVideo(pub);
@@ -266,8 +274,13 @@ export function PubCard({ pub, lang: l }: { pub: Publication; lang: Lang }) {
           </div>
         )}
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-          <Badge tone="dark">{t(`pubCat.${pub.category}`) ?? CAT_LABELS[pub.category]}</Badge>
+          <Badge tone="dark">{categoryLabel}</Badge>
           <div className="flex items-center gap-2">
+            {pub.sample && (
+              <span className="rounded-full bg-champagne px-2 py-1 text-[11px] font-semibold text-ink">
+                {t('publications.sampleBadge')}
+              </span>
+            )}
             {hasVideo && (
               <span
                 className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-medium text-white"

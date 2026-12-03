@@ -12,15 +12,17 @@ import {
 } from '@/types/content';
 import type { components } from './generated/schema';
 import { API_URL } from './client';
-import { PUBLICATIONS_MOCK, PUBLICATION_CATEGORIES } from '@/data/content.data';
+import { PUBLICATION_CATEGORIES } from '@/data/content.data';
 
 export type PageDetail = components['schemas']['PageDetail'];
 
-/* ── Publications (lecture publique, repli PUBLICATIONS_MOCK) ───── */
+/* ── Publications (lecture publique, repli démo en développement) ─ */
 
 interface PublicationApiSummary {
   id: string;
   slug: string;
+  /** Slugs par langue publiée (optionnel : backend plus ancien). */
+  slugs?: Record<string, string>;
   title: string;
   excerpt: string | null;
   category_code: string;
@@ -30,15 +32,21 @@ interface PublicationApiSummary {
   is_fallback: boolean;
 }
 
+/** Élément lié : résumé + cartes par langue (`titles`, `excerpts`). */
+interface PublicationApiCard extends PublicationApiSummary {
+  titles?: Record<string, string>;
+  excerpts?: Record<string, string>;
+}
+
 interface PublicationApiDetail extends PublicationApiSummary {
   body?: { value?: string; is_fallback?: boolean } | null;
   author_name?: string | null;
   /** Cartes servies avec `lang=all` (optionnelles : backend plus ancien). */
   titles?: Record<string, string>;
-  slugs?: Record<string, string>;
   bodies?: Record<string, string>;
   excerpts?: Record<string, string>;
   authors?: Record<string, string>;
+  related?: PublicationApiCard[];
 }
 
 interface PublicationApiList {
@@ -66,13 +74,39 @@ async function fetchPublicationJson<T>(
   }
 }
 
+/** Réponse exploitable : un écart de forme vaut échec (jamais un rendu partiel). */
+function isPublicationSummary(value: unknown): value is PublicationApiSummary {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Record<string, unknown>;
+  return (
+    typeof item.id === 'string' &&
+    typeof item.slug === 'string' &&
+    typeof item.title === 'string' &&
+    typeof item.category_code === 'string'
+  );
+}
+
 /**
- * Médias simulés : aucun binaire n'est stocké côté Backend (médias gelés), le
- * jeu local fournit les visuels par slug, pour un rendu identique au repli.
- * TODO API: lire `media` / `cover_media_id` du détail quand ils seront servis.
+ * Médias simulés — **développement uniquement**.
+ *
+ * Aucun binaire n'est stocké côté Backend (médias gelés) : le jeu de démo fournit
+ * les visuels par slug, pour un rendu identique au repli. En production, le jeu
+ * de démo n'est pas chargé (Vite l'écarte du bundle) : la galerie reste vide
+ * tant que l'API ne sert pas `media`.
  */
-function simulatedMedia(slug: LocalizedText): Pick<Publication, 'media' | 'coverId'> {
-  const local = PUBLICATIONS_MOCK.find(
+let demoMediaCache: Publication[] | null = null;
+
+async function demoMedia(): Promise<Publication[]> {
+  if (!import.meta.env.DEV) return [];
+  demoMediaCache ??= (await import('@/data/publications.demo')).PUBLICATIONS_MOCK;
+  return demoMediaCache;
+}
+
+function simulatedMedia(
+  slug: LocalizedText,
+  demo: Publication[],
+): Pick<Publication, 'media' | 'coverId'> {
+  const local = demo.find(
     (candidate) => candidate.slug.fr === slug.fr || candidate.slug.en === slug.en,
   );
   return { media: local?.media ?? [], coverId: local?.coverId };
@@ -84,83 +118,88 @@ function publicationDate(value: string | null): string {
 }
 
 /**
- * Catégorie d'affichage d'une publication.
+ * Catégorie d'affichage, `null` quand le code est hors référentiel.
  *
- * Un code inconnu **n'écarte jamais** la publication : même règle que pour les
- * autres référentiels, on replie au lieu de faire disparaître. La catégorie du
- * jeu local est reprise pour la même entrée (même logique que les médias
- * simulés) ; sans correspondance locale, `null` fait basculer toute la liste
- * sur `PUBLICATIONS_MOCK` plutôt que de rendre une liste amputée.
+ * La publication reste **visible** sans pastille (libellé « Non classé ») :
+ * l'anomalie est journalisée côté API et comptée dans le Backoffice, jamais
+ * traduite par une disparition ni par un repli inventé.
  */
-function publicationCategory(
-  item: PublicationApiSummary,
-  slug: LocalizedText,
-): PublicationCategory | null {
-  if (PUBLICATION_CATEGORIES_SET.has(item.category_code)) {
-    return item.category_code as PublicationCategory;
-  }
-  const local = PUBLICATIONS_MOCK.find(
-    (candidate) =>
-      candidate.id === item.id ||
-      candidate.slug.fr === slug.fr ||
-      candidate.slug.en === slug.en,
-  );
-  const code = item.category_code || '(vide)';
-  if (local) {
-    console.warn(
-      `publication ${item.id} : catégorie « ${code} » hors référentiel, repli sur « ${local.category} »`,
-    );
-    return local.category;
-  }
-  console.warn(
-    `publication ${item.id} : catégorie « ${code} » hors référentiel et sans repli local`,
-  );
-  return null;
+function publicationCategory(item: PublicationApiSummary): PublicationCategory | null {
+  return PUBLICATION_CATEGORIES_SET.has(item.category_code)
+    ? (item.category_code as PublicationCategory)
+    : null;
 }
 
-/** Résumé FR + sa paire EN → objet bilingue `Publication`, `null` sans repli. */
-function mapPublication(
-  fr: PublicationApiSummary,
-  en: PublicationApiSummary | undefined,
-): Publication | null {
-  const slug = { fr: fr.slug, en: en?.slug ?? fr.slug };
-  const category = publicationCategory(fr, slug);
-  if (!category) return null;
+/** Slugs par langue ; un backend plus ancien ne sert que le slug courant. */
+function publicationSlugs(item: PublicationApiSummary): { fr: string; en: string } {
+  return { fr: item.slugs?.fr ?? item.slug, en: item.slugs?.en ?? item.slug };
+}
+
+/**
+ * Résumé → `Publication`. La liste est mono-langue : seule la langue demandée
+ * est servie, l'autre champ reprend le même texte (le détail sert les deux).
+ */
+function mapPublication(item: PublicationApiSummary, demo: Publication[]): Publication | null {
+  if (!isPublicationSummary(item)) return null;
+  const slug = publicationSlugs(item);
   return {
-    id: fr.id,
+    id: item.id,
     slug,
-    title: { fr: fr.title, en: en?.title ?? fr.title },
-    excerpt: { fr: fr.excerpt ?? '', en: en?.excerpt ?? fr.excerpt ?? '' },
-    category,
-    date: publicationDate(fr.published_at),
+    title: { fr: item.title, en: item.title },
+    excerpt: { fr: item.excerpt ?? '', en: item.excerpt ?? '' },
+    category: publicationCategory(item),
+    date: publicationDate(item.published_at),
     status: 'published',
-    ...simulatedMedia(slug),
+    ...simulatedMedia(slug, demo),
+  };
+}
+
+/** Élément lié → `Publication` bilingue (cartes `titles` / `excerpts`). */
+function mapRelated(card: PublicationApiCard, demo: Publication[]): Publication | null {
+  if (!isPublicationSummary(card)) return null;
+  const slug = publicationSlugs(card);
+  return {
+    id: card.id,
+    slug,
+    title: { fr: card.titles?.fr ?? card.title, en: card.titles?.en ?? card.title },
+    excerpt: {
+      fr: card.excerpts?.fr ?? card.excerpt ?? '',
+      en: card.excerpts?.en ?? card.excerpt ?? '',
+    },
+    category: publicationCategory(card),
+    date: publicationDate(card.published_at),
+    status: 'published',
+    ...simulatedMedia(slug, demo),
   };
 }
 
 /**
- * GET /publications — publications publiées, lues en FR et EN en parallèle
- * pour reconstruire les objets bilingues. `null` (réseau ou HTTP en erreur)
- * laisse l'appelant sur PUBLICATIONS_MOCK.
+ * GET /publications — **une** requête dans la langue demandée. Chaque élément
+ * porte ses slugs par langue : le sélecteur de langue et `hreflang` n'ont plus
+ * besoin d'un second appel. `null` (réseau, HTTP en erreur, réponse invalide)
+ * laisse l'appelant décider : repli de démo en développement, état d'erreur en
+ * production.
  *
- * `params` reste honoré par les pages (filtre et recherche locales) : la
- * liste publique est bornée (`limit=100`), donc l'API n'est pas interrogée
- * deux fois pour un même écran.
+ * `params` reste honoré par les pages (filtre et recherche locales) : la liste
+ * publique est bornée (`limit=100`), donc l'API n'est pas interrogée deux fois
+ * pour un même écran.
  */
 export async function fetchPublications(params?: {
   category?: PublicationCategory;
   q?: string;
+  lang?: Lang;
 }): Promise<Publication[] | null> {
-  void params;
-  const [fr, en] = await Promise.all([
-    fetchPublicationJson<PublicationApiList>('publications', 'fr', 100),
-    fetchPublicationJson<PublicationApiList>('publications', 'en', 100),
+  void params?.category;
+  void params?.q;
+  const lang = params?.lang ?? 'fr';
+  const [list, demo] = await Promise.all([
+    fetchPublicationJson<PublicationApiList>('publications', lang, 100),
+    demoMedia(),
   ]);
-  if (!fr || !en) return null;
-  const english = new Map(en.items.map((item) => [item.id, item]));
-  const mapped = fr.items.map((item) => mapPublication(item, english.get(item.id)));
-  // Une entrée sans repli de catégorie écarte la **liste API**, jamais la
-  // publication seule : la page rend alors PUBLICATIONS_MOCK, complet.
+  if (!list || !Array.isArray(list.items)) return null;
+  const mapped = list.items.map((item) => mapPublication(item, demo));
+  // Une réponse dont un élément est illisible est invalide : repli ou erreur,
+  // jamais une liste amputée.
   if (mapped.some((item) => item === null)) return null;
   return mapped as Publication[];
 }
@@ -177,27 +216,25 @@ function fromLangs(
 /**
  * GET /publications/{slug}?lang=all — **une** requête pour la publication
  * entière : le backend résout le slug dans n'importe quelle langue publiée et
- * renvoie les cartes par langue. `null` (404, réseau ou catégorie sans repli)
- * laisse la page sur PUBLICATIONS_MOCK.
+ * renvoie les cartes par langue, ainsi que `related`. `null` (404, réseau ou
+ * réponse invalide) laisse la page sur son repli de développement ou sur un
+ * état d'erreur.
  *
  * Les cartes sont optionnelles : face à un backend qui ne les sert pas encore,
  * les deux langues retombent sur les champs scalaires (rendu FR), sans second
  * appel.
  */
 export async function fetchPublicationBySlug(slug: string): Promise<Publication | null> {
-  const detail = await fetchPublicationJson<PublicationApiDetail>(
-    `publications/${encodeURIComponent(slug)}`,
-    'all',
-  );
-  if (!detail) return null;
+  const [detail, demo] = await Promise.all([
+    fetchPublicationJson<PublicationApiDetail>(
+      `publications/${encodeURIComponent(slug)}`,
+      'all',
+    ),
+    demoMedia(),
+  ]);
+  if (!detail || !isPublicationSummary(detail)) return null;
 
-  const slugs = {
-    fr: detail.slugs?.fr ?? detail.slug,
-    en: detail.slugs?.en ?? detail.slugs?.fr ?? detail.slug,
-  };
-  const category = publicationCategory(detail, slugs);
-  if (!category) return null;
-
+  const slugs = publicationSlugs(detail);
   const body = {
     fr: fromLangs(detail.bodies, 'fr', detail.body?.value),
     en: fromLangs(detail.bodies, 'en', detail.body?.value),
@@ -205,6 +242,10 @@ export async function fetchPublicationBySlug(slug: string): Promise<Publication 
   const author =
     fromLangs(detail.authors, 'en', detail.author_name) ||
     fromLangs(detail.authors, 'fr', detail.author_name);
+
+  const related = (detail.related ?? [])
+    .map((card) => mapRelated(card, demo))
+    .filter((item): item is Publication => item !== null);
 
   return {
     id: detail.id,
@@ -217,12 +258,13 @@ export async function fetchPublicationBySlug(slug: string): Promise<Publication 
       fr: fromLangs(detail.excerpts, 'fr', detail.excerpt),
       en: fromLangs(detail.excerpts, 'en', detail.excerpt),
     },
-    category,
+    category: publicationCategory(detail),
     date: publicationDate(detail.published_at),
     status: 'published',
-    ...simulatedMedia(slugs),
+    ...simulatedMedia(slugs, demo),
     body: body.fr || body.en ? body : undefined,
     author: author || undefined,
+    related,
   };
 }
 
@@ -629,4 +671,3 @@ export async function fetchServicesTree(): Promise<ServiceFamily[] | null> {
     };
   });
 }
-

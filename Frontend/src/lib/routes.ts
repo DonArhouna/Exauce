@@ -1,5 +1,5 @@
 import { Lang, LocalizedText, ServiceFamily, Sector, InterventionType, ServiceDomain } from '@/types/content';
-import { SERVICES, SECTORS, INTERVENTIONS, PUBLICATIONS_MOCK } from '@/data/content.data';
+import { SERVICES, SECTORS, INTERVENTIONS } from '@/data/content.data';
 
 /**
  * Utilitaires de routage bilingue à slugs traduits.
@@ -92,6 +92,23 @@ export function pagePath(lang: Lang, key: PageSlugKey, extra = ''): string {
 }
 
 /**
+ * Paires de slugs apprises à l'exécution (publications servies par l'API ou,
+ * en développement, par la démo). Le sélecteur de langue et `hreflang` les
+ * utilisent sans seconde requête ; le jeu de démonstration n'est pas dans le
+ * bundle de production.
+ */
+const runtimeSlugs: LocalizedText[] = [];
+
+/** Enregistre les paires de slugs d'un écran (sans doublon, ordre stable). */
+export function registerSlugPairs(pairs: LocalizedText[]): void {
+  for (const pair of pairs) {
+    if (!pair.fr || !pair.en) continue;
+    if (runtimeSlugs.some((known) => known.fr === pair.fr && known.en === pair.en)) continue;
+    runtimeSlugs.push({ fr: pair.fr, en: pair.en });
+  }
+}
+
+/**
  * Translate a full URL path to the target language using the shared slug table
  * (data slugs via resolveFromSlug + PAGE_SLUGS). Source language is read from
  * the path prefix, so a FR slug is only ever mapped when it belongs to the
@@ -115,13 +132,14 @@ export function translatePath(path: string, target: Lang): string {
   }
   for (const s of SECTORS) addPair(s.slug);
   for (const i of INTERVENTIONS) addPair(i.slug);
-  for (const p of PUBLICATIONS_MOCK) addPair(p.slug);
   for (const pair of Object.values(PAGE_SLUGS)) {
     if (pair.fr && pair.en) {
       frToEn[pair.fr] = pair.en;
       enToFr[pair.en] = pair.fr;
     }
   }
+
+  for (const pair of runtimeSlugs) addPair(pair);
 
   const dict = target === 'en' ? frToEn : enToFr;
   const rest = (m[2] ?? '')

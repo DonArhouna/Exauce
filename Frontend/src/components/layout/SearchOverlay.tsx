@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Search, X, CornerDownLeft } from 'lucide-react';
-import { SERVICES, SECTORS, INTERVENTIONS, PUBLICATIONS_MOCK } from '@/data/content.data';
-import { Lang } from '@/types/content';
+import { SERVICES, SECTORS, INTERVENTIONS } from '@/data/content.data';
+import { loadDemoPublications } from '@/data/publications';
+import { Lang, Publication } from '@/types/content';
 import { PAGE_SLUGS, pagePath } from '@/lib/routes';
 
 type PageKey = keyof typeof PAGE_SLUGS;
@@ -31,6 +32,19 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const l = lang as Lang;
+  // Publications : la démo ne se charge qu'en développement (absente du bundle
+  // de production, où la recherche ne liste que les contenus statiques).
+  const [publications, setPublications] = useState<Publication[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadDemoPublications().then((items) => {
+      if (!cancelled) setPublications(items);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -73,11 +87,11 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
     // Interventions
     for (const i of INTERVENTIONS) pool.push({ label: i.title[l], href: `/${l}/interventions/${i.slug[l]}`, group: t('nav.interventions') });
 
-    // Publications (mock)
-    for (const p of PUBLICATIONS_MOCK) pool.push({ label: p.title[l], href: `/${l}/publications/${p.slug[l]}`, group: t('nav.publications') });
+    // Publications (démo en développement uniquement)
+    for (const p of publications) pool.push({ label: p.title[l], href: `/${l}/publications/${p.slug[l]}`, group: t('nav.publications') });
 
     return pool.filter((p) => p.label.toLowerCase().includes(q)).slice(0, 12);
-  }, [query, l, t]);
+  }, [query, l, t, publications]);
 
   if (!open) return null;
 

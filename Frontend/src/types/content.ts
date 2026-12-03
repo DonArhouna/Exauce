@@ -128,7 +128,8 @@ export interface Publication {
   excerpt: LocalizedText;
   /** corps de l'article : paragraphe réparti par doubles sauts de ligne, vide tant que non fourni */
   body?: LocalizedText;
-  category: PublicationCategory;
+  /** `null` : code hors référentiel — la publication reste visible, badge « Non classé ». */
+  category: PublicationCategory | null;
   date: string;
   /** auteur — placeholder tant que non fourni */
   author?: string;
@@ -141,6 +142,10 @@ export interface Publication {
   coverId?: string;
   /** statut éditorial backend-ready */
   status: 'draft' | 'published';
+  /** Contenu de repli de démonstration : le badge « Exemple » reste affiché. */
+  sample?: boolean;
+  /** Publications liées servies par `GET /publications/{slug}` (même catégorie). */
+  related?: Publication[];
 }
 
 /** Implantation (bureau) — prêt pour plusieurs sites, adresses à venir. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PUBLICATIONS_MOCK, SERVICES, SECTORS, INTERVENTIONS } from '../data/content.data';
-import { PAGE_SLUGS, translatePath } from '../lib/routes';
+import { SERVICES, SECTORS, INTERVENTIONS } from '../data/content.data';
+import { PUBLICATIONS_MOCK } from '../data/publications.demo';
+import { PAGE_SLUGS, registerSlugPairs, translatePath } from '../lib/routes';
 import type { LocalizedText } from '../types/content';
 
 /**
@@ -9,6 +10,10 @@ import type { LocalizedText } from '../types/content';
  * être unique, ne contenir aucun segment « français pur », et le
  * translatePath(en→fr) inverse doit ramener à la route d'origine.
  */
+
+// Les slugs de publications sont appris à l'exécution (API en production,
+// démo en développement) : le test enregistre ceux du jeu de démonstration.
+registerSlugPairs(PUBLICATIONS_MOCK.map((pub) => pub.slug));
 
 const FR_ROUTES: string[] = [
   '',

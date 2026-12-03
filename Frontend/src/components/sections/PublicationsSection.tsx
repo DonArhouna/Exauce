@@ -1,23 +1,20 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { Section, SectionHeading } from '@/components/ui/Section';
 import { Reveal } from '@/components/ui/Reveal';
-import { PUBLICATIONS_MOCK } from '@/data/content.data';
+import { loadDemoPublications } from '@/data/publications';
 import { readText, type SectionContent } from '@/services/api/pageSections';
-import { Lang } from '@/types/content';
+import { Lang, Publication } from '@/types/content';
 import { Badge } from '@/components/ui/Card';
 
-const CAT_LABELS: Record<string, { fr: string; en: string }> = {
-  governance: { fr: 'Gouvernance', en: 'Governance' },
-  audit: { fr: 'Audit', en: 'Audit' },
-  finance: { fr: 'Finance', en: 'Finance' },
-  hr: { fr: 'RH', en: 'HR' },
-  it: { fr: 'Systèmes', en: 'IT' },
-  legal: { fr: 'Juridique', en: 'Legal' },
-};
-
-/** Section 9 — aperçu des publications (mockées, branchées plus tard). */
+/**
+ * Section 9 — aperçu des publications. Les cartes viennent du jeu de
+ * démonstration, chargé en développement seulement : en production, aucune
+ * publication factice n'est affichée (l'aperçu laisse la place au texte
+ * d'attente de la page).
+ */
 export function PublicationsSection({ content }: { content?: SectionContent }) {
   const { t } = useTranslation();
   const { lang = 'fr' } = useParams();
@@ -27,8 +24,17 @@ export function PublicationsSection({ content }: { content?: SectionContent }) {
   const ctaLabel = readText(content, 'cta_label') ?? t('home.publicationsAll');
   const emptyText = readText(content, 'empty_text') ?? t('home.publicationsPlaceholder');
 
-  // On ne monte que 3 cartes pour l'aperçu
-  const sample = PUBLICATIONS_MOCK.slice(0, 3);
+  const [sample, setSample] = useState<Publication[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadDemoPublications().then((items) => {
+      if (!cancelled) setSample(items.slice(0, 3));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <Section tone="light" className="bg-white">
@@ -46,21 +52,36 @@ export function PublicationsSection({ content }: { content?: SectionContent }) {
           </a>
         </Reveal>
       </div>
-      <div className="mt-12 grid gap-6 md:grid-cols-3">
-        {sample.map((pub, i) => (
-          <Reveal key={pub.id} delay={i * 0.08}>
-            <article className="group flex h-full flex-col rounded-card border border-ink/8 bg-ivory p-7 shadow-card transition-all hover:-translate-y-1 hover:border-turquoise-400/60 hover:shadow-cardHover">
-              <BookOpen className="h-6 w-6 text-turquoise-600" aria-hidden="true" />
-              <Badge className="mt-5 w-fit">{CAT_LABELS[pub.category]?.[l] ?? pub.category}</Badge>
-              <h3 className="mt-4 font-display text-xl leading-snug">{pub.title[l]}</h3>
-              <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">
-                {pub.excerpt[l]}
-              </p>
-              <p className="mt-5 text-xs text-slate-400">{emptyText}</p>
-            </article>
-          </Reveal>
-        ))}
-      </div>
+      {sample.length === 0 ? (
+        <p className="mt-12 rounded-card border border-dashed border-turquoise-500/40 bg-ivory p-8 text-sm text-slate-600">
+          {emptyText}
+        </p>
+      ) : (
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {sample.map((pub, i) => (
+            <Reveal key={pub.id} delay={i * 0.08}>
+              <article className="group flex h-full flex-col rounded-card border border-ink/8 bg-ivory p-7 shadow-card transition-all hover:-translate-y-1 hover:border-turquoise-400/60 hover:shadow-cardHover">
+                <BookOpen className="h-6 w-6 text-turquoise-600" aria-hidden="true" />
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <Badge className="w-fit">
+                    {pub.category ? t(`pubCat.${pub.category}`) : t('pubCat.unknown')}
+                  </Badge>
+                  {pub.sample && (
+                    <span className="rounded-full bg-champagne/15 px-2 py-1 text-[11px] font-semibold text-champagne-700">
+                      {t('publications.sampleBadge')}
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-4 font-display text-xl leading-snug">{pub.title[l]}</h3>
+                <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">
+                  {pub.excerpt[l]}
+                </p>
+                <p className="mt-5 text-xs text-slate-400">{emptyText}</p>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      )}
     </Section>
   );
 }

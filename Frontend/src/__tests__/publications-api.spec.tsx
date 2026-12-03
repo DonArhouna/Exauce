@@ -5,23 +5,24 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from '@/i18n';
 import PublicationsPage from '@/pages/PublicationsPage';
 import PublicationDetailPage from '@/pages/PublicationDetailPage';
-import { PUBLICATIONS_MOCK } from '@/data/content.data';
+import { PUBLICATIONS_MOCK } from '@/data/publications.demo';
 import { fetchPublicationBySlug, fetchPublications } from '@/services/api/api';
 import type { Lang, Publication } from '@/types/content';
 
 /**
- * Publications lues par l'API (`/v1/publications`) avec repli sur
- * `PUBLICATIONS_MOCK`. Les charges utiles ci-dessous sont construites à partir
- * des locales : si le mapping ou les pages s'écartent du repli, les tests de
- * parité de rendu échouent.
+ * Publications lues par l'API (`/v1/publications`) avec repli de démonstration
+ * en développement. Les charges utiles ci-dessous sont construites à partir des
+ * locales : si le mapping ou les pages s'écartent du repli, les tests de parité
+ * de rendu échouent.
  */
 
 type Mode = 'ok' | 'down';
 
-function summary(pub: Publication, lang: Lang, categoryCode: string = pub.category) {
+function summary(pub: Publication, lang: Lang, categoryCode: string = pub.category ?? '') {
   return {
     id: pub.id,
     slug: pub.slug[lang],
+    slugs: { fr: pub.slug.fr, en: pub.slug.en },
     title: pub.title[lang],
     excerpt: pub.excerpt[lang],
     category_code: categoryCode,
@@ -32,23 +33,38 @@ function summary(pub: Publication, lang: Lang, categoryCode: string = pub.catego
   };
 }
 
-function detail(pub: Publication, lang: Lang, categoryCode: string = pub.category) {
+/** Élément lié : résumé de la langue demandée + cartes des deux langues. */
+function relatedItem(pub: Publication) {
   return {
-    ...summary(pub, lang, categoryCode),
-    body: { value: pub.body?.[lang] ?? '', is_fallback: false },
-    author_name: pub.author ?? null,
+    ...summary(pub, 'fr'),
+    titles: { fr: pub.title.fr, en: pub.title.en },
+    excerpts: { fr: pub.excerpt.fr, en: pub.excerpt.en },
   };
 }
 
-/** Réponse `lang=all` : un appel pour les deux langues publiées. */
-function detailAllLangs(pub: Publication, categoryCode: string = pub.category) {
+/** Liées attendues pour une publication : même catégorie, hors elle-même. */
+function expectedRelated(pub: Publication) {
+  return PUBLICATIONS_MOCK.filter(
+    (candidate) => candidate.id !== pub.id && candidate.category === pub.category,
+  )
+    .slice(0, 3)
+    .map(relatedItem);
+}
+
+function detailAllLangs(
+  pub: Publication,
+  categoryCode: string = pub.category ?? '',
+  related: unknown[] = expectedRelated(pub),
+) {
   return {
-    ...detail(pub, 'fr', categoryCode),
+    ...summary(pub, 'fr', categoryCode),
+    body: { value: pub.body?.fr ?? '', is_fallback: false },
+    author_name: pub.author ?? null,
     titles: { fr: pub.title.fr, en: pub.title.en },
-    slugs: { fr: pub.slug.fr, en: pub.slug.en },
     bodies: { fr: pub.body?.fr ?? '', en: pub.body?.en ?? '' },
     excerpts: { fr: pub.excerpt.fr, en: pub.excerpt.en },
     authors: pub.author ? { fr: pub.author, en: pub.author } : {},
+    related,
   };
 }
 
@@ -74,7 +90,7 @@ function stubApi(mode: Mode, categoryCode?: (pub: Publication) => string) {
           json: () =>
             Promise.resolve({
               items: PUBLICATIONS_MOCK.map((pub) =>
-                summary(pub, loc, categoryCode ? categoryCode(pub) : pub.category),
+                summary(pub, loc, categoryCode ? categoryCode(pub) : (pub.category ?? '')),
               ),
               next_cursor: null,
             }),
@@ -87,12 +103,11 @@ function stubApi(mode: Mode, categoryCode?: (pub: Publication) => string) {
       if (!found) {
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
       }
-      const code = categoryCode ? categoryCode(found) : found.category;
+      const code = categoryCode ? categoryCode(found) : (found.category ?? '');
       return Promise.resolve({
         ok: true,
         status: 200,
-        json: () =>
-          Promise.resolve(lang === 'all' ? detailAllLangs(found, code) : detail(found, loc, code)),
+        json: () => Promise.resolve(detailAllLangs(found, code)),
       } as Response);
     }),
   );
@@ -132,6 +147,13 @@ function snapshot(container: HTMLElement) {
   };
 }
 
+/** Badges « Exemple » : marque des contenus de démonstration. */
+function sampleBadges(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('span')).filter(
+    (span) => span.textContent?.trim() === 'Exemple',
+  ).length;
+}
+
 /** Laisse les effets asynchrones se terminer, puis vérifie que le rendu est stable. */
 async function settledSnapshot(container: HTMLElement) {
   await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
@@ -140,7 +162,7 @@ async function settledSnapshot(container: HTMLElement) {
   });
   const first = snapshot(container);
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await new Promise((resolve) => setTimeout(resolve, 50));
   });
   const second = snapshot(container);
   expect(second).toEqual(first);
@@ -155,7 +177,7 @@ describe('Publications — lecture API et repli', () => {
 
   it('mappe chaque publication publiée à l’identique des locales', async () => {
     stubApi('ok');
-    const publications = await fetchPublications();
+    const publications = await fetchPublications({ lang: 'fr' });
     expect(publications).not.toBeNull();
     expect(publications).toHaveLength(PUBLICATIONS_MOCK.length);
 
@@ -163,14 +185,31 @@ describe('Publications — lecture API et repli', () => {
       const mapped = publications![index];
       expect(mapped.id).toBe(local.id);
       expect(mapped.slug).toEqual(local.slug);
-      expect(mapped.title).toEqual(local.title);
-      expect(mapped.excerpt).toEqual(local.excerpt);
+      // Liste mono-langue : le texte servi est celui de la langue demandée.
+      expect(mapped.title.fr).toBe(local.title.fr);
+      expect(mapped.excerpt.fr).toBe(local.excerpt.fr);
       expect(mapped.category).toBe(local.category);
       expect(mapped.date).toBe(local.date);
       // Médias simulés : repris du jeu local tant qu'aucun binaire n'est servi.
       expect(mapped.media).toEqual(local.media);
       expect(mapped.coverId).toBe(local.coverId);
       expect(mapped.status).toBe('published');
+    }
+  });
+
+  it('liste : une seule requête, slugs des deux langues par élément', async () => {
+    stubApi('ok');
+    vi.mocked(fetch).mockClear();
+
+    const publications = await fetchPublications({ lang: 'en' });
+
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('lang=en');
+    for (const [index, local] of PUBLICATIONS_MOCK.entries()) {
+      // Sans second appel, le sélecteur de langue et hreflang disposent des
+      // deux slugs — et le texte affiché est bien celui de la langue demandée.
+      expect(publications?.[index].slug).toEqual(local.slug);
+      expect(publications?.[index].title.en).toBe(local.title.en);
     }
   });
 
@@ -204,6 +243,54 @@ describe('Publications — lecture API et repli', () => {
     });
   });
 
+  it('détail : les liées viennent de l’API, plus du jeu local', async () => {
+    // Cartes fabriquées côté API : aucune ne correspond à une publication de
+    // démonstration, preuve que le bloc ne sort pas du jeu local.
+    const cards = ['pub-3', 'pub-5', 'pub-6'].map((id, index) => {
+      const local = PUBLICATIONS_MOCK.find((item) => item.id === id)!;
+      return {
+        ...summary(local, 'fr'),
+        id: `api-related-${index}`,
+        slug: `api-related-${index}-fr`,
+        slugs: { fr: `api-related-${index}-fr`, en: `api-related-${index}-en` },
+        titles: { fr: `Liée API ${index}`, en: `API related ${index}` },
+        excerpts: { fr: `Résumé lié ${index}`, en: `Related excerpt ${index}` },
+      };
+    });
+    const current = PUBLICATIONS_MOCK.find((item) => item.id === 'pub-2')!;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve(detailAllLangs(current, 'audit', cards)),
+        } as Response),
+      ),
+    );
+
+    const publication = await fetchPublicationBySlug('exemple-cartographie-des-risques');
+    expect(publication?.related?.map((item) => item.id)).toEqual([
+      'api-related-0',
+      'api-related-1',
+      'api-related-2',
+    ]);
+    // Cartes par langue : le bloc lié reste lisible en FR comme en EN.
+    expect(publication?.related?.[0].title).toEqual({
+      fr: 'Liée API 0',
+      en: 'API related 0',
+    });
+    expect(publication?.related?.[0].slug).toEqual({
+      fr: 'api-related-0-fr',
+      en: 'api-related-0-en',
+    });
+
+    const view = renderRoute('/fr/publications/exemple-cartographie-des-risques');
+    await waitFor(() => expect(view.container.textContent).toContain('Liée API 0'));
+    expect(view.container.textContent).not.toContain('Exemple — Reporting financier');
+    view.unmount();
+  });
+
   it('retourne null quand l’API est indisponible', async () => {
     stubApi('down');
     await expect(fetchPublications()).resolves.toBeNull();
@@ -220,90 +307,78 @@ describe('Publications — lecture API et repli', () => {
     await expect(fetchPublications()).resolves.toBeNull();
   });
 
-  it('liste : rendu identique avec l’API et avec le repli', async () => {
+  it('retourne null sur une réponse invalide', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ items: [{ id: 42 }] }),
+        } as Response),
+      ),
+    );
+    await expect(fetchPublications()).resolves.toBeNull();
+  });
+
+  it('liste : rendu API sans badge « Exemple », repli local avec', async () => {
     stubApi('ok');
     const fromApi = renderRoute('/fr/publications');
     const apiView = await settledSnapshot(fromApi.container);
+    const apiBadges = sampleBadges(fromApi.container);
     fromApi.unmount();
     expect(apiView.text).toContain('Exemple — Juridique et fiscal');
+    expect(apiBadges).toBe(0);
 
     stubApi('down');
     const fromFallback = renderRoute('/fr/publications');
     const fallbackView = await settledSnapshot(fromFallback.container);
+    const fallbackBadges = sampleBadges(fromFallback.container);
     fromFallback.unmount();
 
-    expect(apiView).toEqual(fallbackView);
+    // Le repli garde les mêmes cartes, plus la marque « Exemple » sur chacune.
+    expect(fallbackView.text).toContain('Exemple — Juridique et fiscal');
+    const hrefs = (view: { links: string[] }) => view.links.map((link) => link.split('|')[0]);
+    expect(hrefs(fallbackView)).toEqual(hrefs(apiView));
+    expect(fallbackBadges).toBe(3);
   });
 
-  it('détail : rendu identique avec l’API et avec le repli', async () => {
+  it('catégorie inconnue : la publication reste visible avec les autres', async () => {
+    // Code retiré du référentiel : la publication ne doit ni disparaître ni
+    // changer de catégorie — elle s'affiche sans pastille (« Non classé »).
+    stubApi('ok', (pub) => (pub.id === 'pub-4' ? 'categorie-retiree' : (pub.category ?? '')));
+    const publications = await fetchPublications({ lang: 'fr' });
+    expect(publications).not.toBeNull();
+    expect(publications).toHaveLength(PUBLICATIONS_MOCK.length);
+    expect(publications?.find((pub) => pub.id === 'pub-4')?.category).toBeNull();
+
+    const view = renderRoute('/fr/publications');
+    await waitFor(() =>
+      expect(view.container.textContent).toContain('Ressources humaines : entretien de cadrage'),
+    );
+    expect(view.container.textContent).toContain('Non classé');
+    // Les autres publications de la page restent là.
+    expect(view.container.textContent).toContain('Systèmes d’information : galerie commentée');
+    view.unmount();
+  });
+
+  it('détail : rendu API sans badge « Exemple », repli local avec', async () => {
     stubApi('ok');
     const fromApi = renderRoute('/fr/publications/exemple-cartographie-des-risques');
     const apiView = await settledSnapshot(fromApi.container);
+    const apiBadges = sampleBadges(fromApi.container);
     fromApi.unmount();
     expect(apiView.text).toContain('Cartographie des risques');
+    expect(apiBadges).toBe(0);
 
     stubApi('down');
     const fromFallback = renderRoute('/fr/publications/exemple-cartographie-des-risques');
     const fallbackView = await settledSnapshot(fromFallback.container);
+    const fallbackBadges = sampleBadges(fromFallback.container);
     fromFallback.unmount();
 
-    expect(apiView).toEqual(fallbackView);
-  });
-
-  it('catégorie inconnue : la publication reste visible, repli sur la locale', async () => {
-    const local = PUBLICATIONS_MOCK.find((pub) => pub.id === 'pub-4');
-    // Code retiré du référentiel : la publication ne doit pas disparaître.
-    stubApi('ok', (pub) => (pub.id === 'pub-4' ? 'categorie-retiree' : pub.category));
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const publications = await fetchPublications();
-      expect(publications).not.toBeNull();
-      expect(publications).toHaveLength(PUBLICATIONS_MOCK.length);
-      expect(publications?.some((pub) => pub.id === 'pub-4')).toBe(true);
-      expect(publications?.find((pub) => pub.id === 'pub-4')?.category).toBe(local?.category);
-      expect(warn.mock.calls.map((args) => String(args[0])).join(' ')).toContain(
-        'categorie-retiree',
-      );
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it('catégorie inconnue sans repli local : liste API écartée, jamais amputée', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => {
-        const lang = new URL(String(input)).searchParams.get('lang') ?? 'fr';
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () =>
-            Promise.resolve({
-              items: [
-                {
-                  id: 'aaaaaaaa-0001-4001-8001-000000000001',
-                  slug: `publication-hors-referentiel-${lang}`,
-                  title: 'Publication hors référentiel',
-                  excerpt: null,
-                  category_code: 'categorie-retiree',
-                  category_unknown: true,
-                  published_at: '2026-11-01T00:00:00Z',
-                  cover_url: null,
-                  is_fallback: false,
-                },
-              ],
-              next_cursor: null,
-            }),
-        } as Response);
-      }),
-    );
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      // Le repli se fait sur PUBLICATIONS_MOCK entier, pas sur une liste tronquée.
-      await expect(fetchPublications()).resolves.toBeNull();
-    } finally {
-      warn.mockRestore();
-    }
+    expect(fallbackView.text).toContain('Cartographie des risques');
+    expect(fallbackBadges).toBe(1);
   });
 
   it('détail : slug de l’autre langue redirigé vers le slug canonique', async () => {

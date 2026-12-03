@@ -162,7 +162,8 @@
     "finance": "Finance",
     "hr": "Human resources",
     "it": "Information systems",
-    "legal": "Legal & tax"
+    "legal": "Legal & tax",
+    "unknown": "Uncategorised"
   },
   "about": {
     "introKicker": "About us",
@@ -186,6 +187,7 @@
     "searchPlaceholder": "Search an article…",
     "empty": "No article matches this search.",
     "error": "Failed to load publications. Try again later.",
+    "retry": "Try again",
     "loading": "Loading publications…",
     "loadMore": "Load more articles",
     "sampleBadge": "Sample",

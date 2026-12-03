@@ -140,7 +140,7 @@ describe('Page Publications — filtrage synchronisé dans l’URL', () => {
     await i18n.changeLanguage('fr');
   });
 
-  it('filtre automatiquement selon le paramètre d’URL ?category=governance', () => {
+  it('filtre automatiquement selon le paramètre d’URL ?category=governance', async () => {
     render(
       <I18nextProvider i18n={i18n}>
         <MemoryRouter initialEntries={['/fr/publications?category=governance']}>
@@ -155,8 +155,11 @@ describe('Page Publications — filtrage synchronisé dans l’URL', () => {
     const govBtn = screen.getByRole('button', { name: /^gouvernance$/i });
     expect(govBtn).toHaveAttribute('aria-pressed', 'true');
 
-    // Seule la publication gouvernance est rendue
-    expect(screen.getByText(/Gouvernance : la structuration/i)).toBeInTheDocument();
+    // La liste arrive de la démo (API muette en test) : attente du contenu,
+    // puis seule la publication gouvernance est rendue.
+    expect(
+      await screen.findByText(/Gouvernance : la structuration/i, undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Cartographie des risques/i)).toBeNull();
   });
 });

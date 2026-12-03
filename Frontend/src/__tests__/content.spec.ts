@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../i18n';
-import { SERVICES, SECTORS, INTERVENTIONS, PUBLICATIONS_MOCK, PUBLICATION_CATEGORIES } from '../data/content.data';
+import { SERVICES, SECTORS, INTERVENTIONS, PUBLICATION_CATEGORIES } from '../data/content.data';
+import { PUBLICATIONS_MOCK } from '../data/publications.demo';
 
 /**
  * Tests de points critiques — légers, sans réseau :

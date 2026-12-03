@@ -10,7 +10,7 @@ import { I18nextProvider } from 'react-i18next';
 import i18n from '@/i18n';
 import { MediaGallery } from '@/components/ui/MediaGallery';
 import { PubCard } from '@/pages/PublicationsPage';
-import { PUBLICATIONS_MOCK } from '@/data/content.data';
+import { PUBLICATIONS_MOCK } from '@/data/publications.demo';
 import { pubCover, pubHasVideo, pubMediaCount } from '@/lib/media';
 import type { PublicationMedia } from '@/types/content';
 

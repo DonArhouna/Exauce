@@ -162,7 +162,8 @@
     "finance": "Finance",
     "hr": "Ressources humaines",
     "it": "Systèmes d'information",
-    "legal": "Juridique & fiscal"
+    "legal": "Juridique & fiscal",
+    "unknown": "Non classé"
   },
   "about": {
     "introKicker": "À propos de nous",
@@ -186,6 +187,7 @@
     "searchPlaceholder": "Rechercher un article…",
     "empty": "Aucun article ne correspond à cette recherche.",
     "error": "Échec du chargement des publications. Réessayez plus tard.",
+    "retry": "Réessayer",
     "loading": "Chargement des publications…",
     "loadMore": "Charger plus d'articles",
     "sampleBadge": "Exemple",

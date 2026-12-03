@@ -10,6 +10,10 @@
         {
           "id": "6f1b0c1e-8a3d-4a55-9f4e-2c6b1d4e7a01",
           "slug": "cartographie-des-risques-exemple",
+          "slugs": {
+            "fr": "cartographie-des-risques-exemple",
+            "en": "sample-risk-mapping"
+          },
           "title": "Cartographie des risques — exemple",
           "excerpt": "Élaboration, refonte ou mise à jour d'une cartographie des risques : périmètre, échelles et plan d'action.",
           "category_code": "audit",
@@ -21,6 +25,10 @@
         {
           "id": "b3e9d7c4-1f22-4d0a-8b7c-5a1e9d2c3f02",
           "slug": "gouvernance-structuration-exemple",
+          "slugs": {
+            "fr": "gouvernance-structuration-exemple",
+            "en": "sample-governance-structuring"
+          },
           "title": "Gouvernance : structurer les assemblées — exemple",
           "excerpt": "Ordre du jour, convocations, quorum et procès-verbaux : le cadre de fonctionnement des assemblées.",
           "category_code": "governance",
@@ -32,6 +40,10 @@
         {
           "id": "d84a6b25-7c31-4f68-a2d9-0e5c8b3f6a03",
           "slug": "reporting-financier-exemple",
+          "slugs": {
+            "fr": "reporting-financier-exemple",
+            "en": "sample-financial-reporting"
+          },
           "title": "Reporting financier — exemple",
           "excerpt": "Mise en place et révision d'une chaîne de reporting financier mensuel.",
           "category_code": "finance",
@@ -48,6 +60,10 @@
         {
           "id": "6f1b0c1e-8a3d-4a55-9f4e-2c6b1d4e7a01",
           "slug": "sample-risk-mapping",
+          "slugs": {
+            "fr": "cartographie-des-risques-exemple",
+            "en": "sample-risk-mapping"
+          },
           "title": "Sample — Risk mapping",
           "excerpt": "Building, redesigning or updating a risk map: scope, scales and action plan.",
           "category_code": "audit",
@@ -59,6 +75,10 @@
         {
           "id": "b3e9d7c4-1f22-4d0a-8b7c-5a1e9d2c3f02",
           "slug": "sample-governance-structuring",
+          "slugs": {
+            "fr": "gouvernance-structuration-exemple",
+            "en": "sample-governance-structuring"
+          },
           "title": "Sample — Governance: structuring meetings",
           "excerpt": "Agenda, notices, quorum and minutes: the operating framework of shareholders' meetings.",
           "category_code": "governance",
@@ -70,6 +90,10 @@
         {
           "id": "d84a6b25-7c31-4f68-a2d9-0e5c8b3f6a03",
           "slug": "sample-financial-reporting",
+          "slugs": {
+            "fr": "reporting-financier-exemple",
+            "en": "sample-financial-reporting"
+          },
           "title": "Sample — Financial reporting",
           "excerpt": "Setting up and reviewing a monthly financial reporting chain.",
           "category_code": "finance",

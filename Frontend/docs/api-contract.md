@@ -81,6 +81,12 @@ Voir `src/types/content.ts` : `LocalizedText`, `Publication`,
 ---
 
 ## Notes d'implémentation frontend
+- Publications : le jeu de démonstration (`src/data/publications.demo.ts`) n'est
+  chargé qu'en développement. `npm run build` vérifie qu'aucun de ses slugs
+  n'atteint `dist/` (`scripts/check-bundle.mjs`) ; sans API en production, les
+  écrans Publications affichent l'état d'erreur, jamais de faux articles. Les
+  autres référentiels (services, secteurs, partenaires, équipe, pages) gardent
+  leur repli local.
 - `src/services/api/*.ts` contient des mocks avec les mêmes signatures :
   passer le corps des fonctions à `fetch(API_URL + path)` suffit.
 - CORS : autoriser `http://localhost:5173` en dev, + domaine de prod.

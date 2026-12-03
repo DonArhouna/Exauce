@@ -1,22 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, BookOpen, Clock3, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, BookOpen, Clock3, AlertTriangle, Loader2 } from 'lucide-react';
 import { Page } from '@/components/layout/Page';
 import { PageHero } from '@/components/layout/PageHero';
 import { Reveal } from '@/components/ui/Reveal';
 import { Badge } from '@/components/ui/Card';
 import { MediaGallery } from '@/components/ui/MediaGallery';
-import { PUBLICATIONS_MOCK } from '@/data/content.data';
+import { loadDemoPublications } from '@/data/publications';
 import { fetchPublicationBySlug } from '@/services/api/api';
-import { resolveFromSlug } from '@/lib/routes';
-import { Navigate } from 'react-router-dom';
+import { registerSlugPairs, resolveFromSlug } from '@/lib/routes';
 import type { Lang, Publication } from '@/types/content';
 
 /**
  * Détail d'une publication (/publications/:slug) — mise en page de lecture
- * largeur limitée, typographie serif, temps de lecture, placeholder contenu.
- * Corps réel à venir (backend) : body[] ?
+ * largeur limitée, typographie serif, temps de lecture.
+ *
+ * Une requête : `GET /publications/{slug}?lang=all` sert la publication dans
+ * toutes ses langues et ses publications liées (`related`). En développement,
+ * une API muette laisse le repli de démonstration (badge « Exemple ») ; en
+ * production, l'écran affiche l'erreur plutôt qu'un faux article.
  */
 export default function PublicationDetailPage() {
   const { lang = 'fr', slug } = useParams();
@@ -24,21 +27,40 @@ export default function PublicationDetailPage() {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en-GB' : 'fr-FR';
 
-  const local = slug ? resolveFromSlug(PUBLICATIONS_MOCK, slug) : null;
-  const [pub, setPub] = useState<Publication | null>(local?.item ?? null);
+  const [pub, setPub] = useState<Publication | null>(null);
+  const [related, setRelated] = useState<Publication[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
-  // Repli immédiat sur les locales ; l'API remplace le texte si elle répond.
-  // Une seule requête : `GET /publications/{slug}?lang=all` sert la publication
-  // dans toutes ses langues (corps, auteur, slugs).
   useEffect(() => {
     let cancelled = false;
-    const fallback = slug ? (resolveFromSlug(PUBLICATIONS_MOCK, slug)?.item ?? null) : null;
-    setPub(fallback);
-    if (slug) {
-      fetchPublicationBySlug(slug).then((detail) => {
-        if (!cancelled) setPub(detail ?? fallback);
-      });
-    }
+    setPub(null);
+    setRelated([]);
+    setStatus('loading');
+    (async () => {
+      const [detail, demo] = await Promise.all([
+        slug ? fetchPublicationBySlug(slug) : Promise.resolve(null),
+        loadDemoPublications(),
+      ]);
+      if (cancelled) return;
+      const fallback = slug ? (resolveFromSlug(demo, slug)?.item ?? null) : null;
+      const resolved = detail ?? fallback;
+      if (!resolved) {
+        setStatus('error');
+        return;
+      }
+      // Le repli de démonstration n'a pas de `related` : les liées se calculent
+      // sur le jeu local. Une réponse API fait foi, même avec 0 liée.
+      setRelated(
+        resolved.sample
+          ? demo
+              .filter((item) => item.id !== resolved.id && item.category === resolved.category)
+              .slice(0, 3)
+          : (resolved.related ?? []),
+      );
+      registerSlugPairs([resolved.slug]);
+      setPub(resolved);
+      setStatus('ready');
+    })();
     return () => {
       cancelled = true;
     };
@@ -48,13 +70,31 @@ export default function PublicationDetailPage() {
   if (pub && slug && slug !== pub.slug[l]) {
     return <Navigate to={`/${l}/publications/${pub.slug[l]}`} replace />;
   }
+
+  if (status === 'loading') {
+    return (
+      <Page title={`${t('nav.publications')} — EXAUCE`}>
+        <PageHero
+          title={t('nav.publications')}
+          crumbs={[{ label: t('nav.publications'), href: `/${l}/publications` }]}
+        />
+        <div className="mx-auto max-w-2xl px-5 py-16 text-center sm:px-8">
+          <p className="flex items-center justify-center gap-2 text-sm text-slate-500" role="status">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            {t('publications.loading')}
+          </p>
+        </div>
+      </Page>
+    );
+  }
+
   if (!pub) {
     return (
       <Page title={`404 — ${t('notFound.title')}`}>
         <PageHero title={t('notFound.title')} crumbs={[{ label: t('nav.publications'), href: `/${l}/publications` }, { label: slug ?? '' }]} />
         <div className="mx-auto max-w-2xl px-5 py-16 text-center sm:px-8">
           <BookOpen className="mx-auto h-8 w-8 text-turquoise-600" aria-hidden="true" />
-          <p className="mt-4 text-sm text-slate-600">{t('publications.empty')}</p>
+          <p className="mt-4 text-sm text-slate-600">{t('publications.error')}</p>
           <Link to={`/${l}/publications`} className="mt-6 inline-flex items-center gap-2 text-sm text-turquoise-700 hover:underline">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {t('nav.publications')}
@@ -64,11 +104,6 @@ export default function PublicationDetailPage() {
     );
   }
 
-  // Publications liées : même catégorie. Le jeu local sert de référence (aucune
-  // requête de liste supplémentaire) ; les médias sont simulés de la même façon.
-  const related = PUBLICATIONS_MOCK.filter(
-    (p) => p.id !== pub.id && p.category === pub.category,
-  ).slice(0, 2);
   const readingMinutes = Math.max(1, Math.round((pub.body?.[l]?.split(/\s+/).length ?? 60) / 200));
 
   return (
@@ -84,7 +119,7 @@ export default function PublicationDetailPage() {
       <article className="mx-auto max-w-2xl px-5 py-section-sm sm:px-8 md:py-section">
         {/* Meta */}
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
-          <Badge>{t(`pubCat.${pub.category}`)}</Badge>
+          <Badge>{pub.category ? t(`pubCat.${pub.category}`) : t('pubCat.unknown')}</Badge>
           <time dateTime={pub.date} className="font-medium">
             {new Date(pub.date).toLocaleDateString(locale, { dateStyle: 'long' })}
           </time>
@@ -97,11 +132,13 @@ export default function PublicationDetailPage() {
             <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
             {readingMinutes} {t('publications.readingTime')}
           </span>
-          {/* Marque d'exemple toujours visible */}
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-champagne/15 px-3 py-1 font-semibold text-champagne-700">
-            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-            {t('publications.sampleBadge')}
-          </span>
+          {/* Repli de démonstration : la marque « Exemple » ne quitte jamais le contenu */}
+          {pub.sample && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-champagne/15 px-3 py-1 font-semibold text-champagne-700">
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              {t('publications.sampleBadge')}
+            </span>
+          )}
         </div>
 
         {/* Aperçu */}
@@ -138,7 +175,7 @@ export default function PublicationDetailPage() {
         </Link>
       </article>
 
-      {/* Publications liées */}
+      {/* Publications liées — servies par le détail (même catégorie) */}
       {related.length > 0 && (
         <section className="bg-white py-section-sm">
           <div className="mx-auto max-w-4xl px-5 sm:px-8">
