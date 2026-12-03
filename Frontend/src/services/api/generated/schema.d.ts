@@ -2452,6 +2452,14 @@ export interface components {
             /** Format: uuid */
             id?: string;
             slug?: string;
+            /** @description Slugs par langue publiée (`fr`, `en`…). Toujours servi : il permet
+             *     au client de construire le sélecteur de langue et les liens
+             *     `hreflang` sans seconde requête. `slug` reste celui de la langue
+             *     demandée.
+             *      */
+            slugs?: {
+                [key: string]: string;
+            };
             title?: string;
             excerpt?: string | null;
             category_code?: string;
@@ -2479,10 +2487,6 @@ export interface components {
             titles?: {
                 [key: string]: string;
             };
-            /** @description Slugs par langue publiée (mêmes clés que `titles`). */
-            slugs?: {
-                [key: string]: string;
-            };
             /** @description Corps par langue publiée (mêmes clés que `titles`). */
             bodies?: {
                 [key: string]: string;
@@ -2495,6 +2499,14 @@ export interface components {
             authors?: {
                 [key: string]: string;
             };
+            /** @description Jusqu'à 3 publications publiées de la même catégorie que la
+             *     courante, hors la publication elle-même, de la plus récente à la
+             *     plus ancienne. Vide si la catégorie est inconnue ou si aucune
+             *     autre publication publiée ne la partage. Les brouillons et les
+             *     publications de démonstration (`source_key` `pub-N`) sont
+             *     exclus.
+             *      */
+            related?: components["schemas"]["PublicationRelated"][];
             /** @description Médias ordonnés : galerie et vidéos, par `position`. */
             media?: components["schemas"]["PublicationMedia"][];
             /** @description Dérivé de `media` (lecture seule). */
@@ -2506,6 +2518,18 @@ export interface components {
              *
              */
             cover_media_id?: string | null;
+        };
+        /** @description Publication liée du détail. Les scalaires suivent la langue demandée
+         *     (langue par défaut avec `lang=all`) ; `titles` et `excerpts` portent
+         *     chaque langue publiée, comme les cartes du détail.
+         *      */
+        PublicationRelated: components["schemas"]["PublicationSummary"] & {
+            titles?: {
+                [key: string]: string;
+            };
+            excerpts?: {
+                [key: string]: string;
+            };
         };
         PublicationList: {
             items: components["schemas"]["PublicationSummary"][];
@@ -3255,10 +3279,13 @@ export interface components {
             publications?: {
                 draft_count: number;
                 in_review_count: number;
-                /** @description Publications publiées dont la catégorie manque au référentiel
+                /**
+                 * @description Publications publiées dont la catégorie manque au référentiel
                  *     (`category_unknown`). Elles restent servies au public : ce
-                 *     compteur sert à les corriger.
-                 *      */
+                 *     compteur sert à les corriger. Optionnel — absence = 0.
+                 *
+                 * @default 0
+                 */
                 category_unknown_count: number;
             };
             /** @description Présent avec `pages:view`. */

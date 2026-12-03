@@ -3475,6 +3475,14 @@ components:
       properties:
         id: {type: string, format: uuid}
         slug: {type: string}
+        slugs:
+          type: object
+          additionalProperties: {type: string}
+          description: |
+            Slugs par langue publiée (`fr`, `en`…). Toujours servi : il permet
+            au client de construire le sélecteur de langue et les liens
+            `hreflang` sans seconde requête. `slug` reste celui de la langue
+            demandée.
         title: {type: string}
         excerpt: {type: string, nullable: true}
         category_code: {type: string}
@@ -3504,10 +3512,6 @@ components:
               description: |
                 Titres par langue publiée. Présent avec `lang=all` ; les champs
                 scalaires restent ceux de la langue par défaut.
-            slugs:
-              type: object
-              additionalProperties: {type: string}
-              description: Slugs par langue publiée (mêmes clés que `titles`).
             bodies:
               type: object
               additionalProperties: {type: string}
@@ -3520,6 +3524,17 @@ components:
               type: object
               additionalProperties: {type: string}
               description: Auteurs par langue publiée, absents quand non renseignés.
+            related:
+              type: array
+              maxItems: 3
+              description: |
+                Jusqu'à 3 publications publiées de la même catégorie que la
+                courante, hors la publication elle-même, de la plus récente à la
+                plus ancienne. Vide si la catégorie est inconnue ou si aucune
+                autre publication publiée ne la partage. Les brouillons et les
+                publications de démonstration (`source_key` `pub-N`) sont
+                exclus.
+              items: {$ref: '#/components/schemas/PublicationRelated'}
             media:
               type: array
               description: 'Médias ordonnés : galerie et vidéos, par `position`.'
@@ -3534,6 +3549,23 @@ components:
               description: |
                 Dérivé (lecture seule) : média de plus petite `position`, ou son
                 `poster_media_id` s'il s'agit d'une vidéo.
+    PublicationRelated:
+      type: object
+      description: |
+        Publication liée du détail. Les scalaires suivent la langue demandée
+        (langue par défaut avec `lang=all`) ; `titles` et `excerpts` portent
+        chaque langue publiée, comme les cartes du détail.
+      allOf:
+        - $ref: '#/components/schemas/PublicationSummary'
+        - type: object
+          properties:
+            titles:
+              type: object
+              additionalProperties: {type: string}
+            excerpts:
+              type: object
+              additionalProperties: {type: string}
+
     PublicationList:
       type: object
       required: [items]
@@ -4431,17 +4463,18 @@ components:
         publications:
           type: object
           description: Présent avec `publications:view`.
-          required: [draft_count, in_review_count, category_unknown_count]
+          required: [draft_count, in_review_count]
           properties:
             draft_count: {type: integer, minimum: 0}
             in_review_count: {type: integer, minimum: 0}
             category_unknown_count:
               type: integer
               minimum: 0
+              default: 0
               description: |
                 Publications publiées dont la catégorie manque au référentiel
                 (`category_unknown`). Elles restent servies au public : ce
-                compteur sert à les corriger.
+                compteur sert à les corriger. Optionnel — absence = 0.
 
         content:
           type: object

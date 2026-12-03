@@ -22,7 +22,8 @@ Voir `src/types/content.ts` : `LocalizedText`, `Publication`,
 [
   {
     "id": "string (uuid)",
-    "slug": "string — URL-safe, unique",
+    "slug": "string — slug de la langue demandée",
+    "slugs": { "fr": "string", "en": "string" },  // slugs par langue publiée
     "title": { "fr": "string", "en": "string" },
     "excerpt": { "fr": "string ≤ 320", "en": "string ≤ 320" },
     "body": [ { "fr": ["para", "…"], "en": ["para", "…"] } ]  // optionnel
@@ -44,6 +45,10 @@ Voir `src/types/content.ts` : `LocalizedText`, `Publication`,
   cartes `titles`, `slugs`, `bodies`, `excerpts`, `authors` portent chaque
   langue publiée.
   Mode rétrocompatible : paramètre optionnel, champs ajoutés optionnels.
+- `related` : jusqu'à 3 publications publiées de la même catégorie, hors la
+  courante, de la plus récente à la plus ancienne. Chaque entrée porte `slugs`
+  (liste/hreflang) et les cartes `titles` / `excerpts` par langue publiée.
+  Vide si la catégorie est inconnue ; brouillons et démonstrations exclus.
 
 ## POST /contact
 - Requête :
