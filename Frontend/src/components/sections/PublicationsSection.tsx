@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, BookOpen, Loader2, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Loader2, RotateCcw } from 'lucide-react';
 import { Section, SectionHeading } from '@/components/ui/Section';
 import { Reveal } from '@/components/ui/Reveal';
 import { fetchPublications } from '@/services/api/api';
 import { readText, type SectionContent } from '@/services/api/pageSections';
 import { Lang, Publication } from '@/types/content';
 import { Badge } from '@/components/ui/Card';
+import { PublicationCover } from '@/components/ui/PublicationCover';
 
 /**
  * Section 9 — aperçu des publications. Les trois publications publiées les
@@ -97,22 +98,24 @@ export function PublicationsSection({ content }: { content?: SectionContent }) {
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {items.map((pub, i) => (
             <Reveal key={pub.id} delay={i * 0.08}>
-              <article className="group flex h-full flex-col rounded-card border border-ink/8 bg-ivory p-7 shadow-card transition-all hover:-translate-y-1 hover:border-turquoise-400/60 hover:shadow-cardHover">
-                <BookOpen className="h-6 w-6 text-turquoise-600" aria-hidden="true" />
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <Badge className="w-fit">
-                    {pub.category ? t(`pubCat.${pub.category}`) : t('pubCat.unknown')}
-                  </Badge>
+              <article className="group flex h-full flex-col overflow-hidden rounded-card border border-ink/8 bg-ivory shadow-card transition-all hover:-translate-y-1 hover:border-turquoise-400/60 hover:shadow-cardHover">
+                <PublicationCover pub={pub} lang={l} className="aspect-[16/7] w-full" />
+                <div className="flex flex-1 flex-col p-7">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge className="w-fit">
+                      {pub.category ? t(`pubCat.${pub.category}`) : t('pubCat.unknown')}
+                    </Badge>
+                  </div>
+                  <h3 className="mt-4 font-display text-xl leading-snug">{pub.title[l]}</h3>
+                  <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">
+                    {pub.excerpt[l]}
+                  </p>
+                  <p className="mt-5 text-xs text-slate-500">
+                    <time dateTime={pub.date}>
+                      {new Date(pub.date).toLocaleDateString(locale, { dateStyle: 'long' })}
+                    </time>
+                  </p>
                 </div>
-                <h3 className="mt-4 font-display text-xl leading-snug">{pub.title[l]}</h3>
-                <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">
-                  {pub.excerpt[l]}
-                </p>
-                <p className="mt-5 text-xs text-slate-500">
-                  <time dateTime={pub.date}>
-                    {new Date(pub.date).toLocaleDateString(locale, { dateStyle: 'long' })}
-                  </time>
-                </p>
               </article>
             </Reveal>
           ))}

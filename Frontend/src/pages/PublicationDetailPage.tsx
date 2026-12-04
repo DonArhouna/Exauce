@@ -7,6 +7,7 @@ import { PageHero } from '@/components/layout/PageHero';
 import { Reveal } from '@/components/ui/Reveal';
 import { Badge } from '@/components/ui/Card';
 import { MediaGallery } from '@/components/ui/MediaGallery';
+import { PublicationCover } from '@/components/ui/PublicationCover';
 import { loadDemoPublications } from '@/data/publications';
 import { fetchPublicationBySlug } from '@/services/api/api';
 import { registerSlugPairs, resolveFromSlug } from '@/lib/routes';
@@ -117,6 +118,15 @@ export default function PublicationDetailPage() {
       />
 
       <article className="mx-auto max-w-2xl px-5 py-section-sm sm:px-8 md:py-section">
+        {/* Couverture : média si la publication en porte, motif de catégorie sinon */}
+        <figure className="mb-10">
+          <PublicationCover
+            pub={pub}
+            lang={l}
+            className="aspect-[21/9] w-full rounded-card border border-ink/8"
+          />
+        </figure>
+
         {/* Meta */}
         <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
           <Badge>{pub.category ? t(`pubCat.${pub.category}`) : t('pubCat.unknown')}</Badge>
@@ -186,10 +196,18 @@ export default function PublicationDetailPage() {
                   <li key={p.id}>
                     <Link
                       to={`/${l}/publications/${p.slug[l]}`}
-                      className="group block rounded-card border border-ink/8 bg-ivory p-6 shadow-card transition-all hover:-translate-y-0.5 hover:border-turquoise-400/60 hover:shadow-cardHover"
+                      className="group flex items-center gap-4 rounded-card border border-ink/8 bg-ivory p-4 shadow-card transition-all hover:-translate-y-0.5 hover:border-turquoise-400/60 hover:shadow-cardHover"
                     >
-                      <p className="font-display text-lg">{p.title[l]}</p>
-                      <p className="mt-2 text-sm text-slate-600">{p.excerpt[l]}</p>
+                      <PublicationCover
+                        pub={p}
+                        lang={l}
+                        size="thumb"
+                        className="h-20 w-28 shrink-0 rounded-lg border border-ink/8"
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-display text-lg">{p.title[l]}</span>
+                        <span className="mt-1 block text-sm text-slate-600">{p.excerpt[l]}</span>
+                      </span>
                     </Link>
                   </li>
                 ))}

@@ -15,12 +15,13 @@ import { Page } from '@/components/layout/Page';
 import { PageHero } from '@/components/layout/PageHero';
 import { Reveal } from '@/components/ui/Reveal';
 import { Badge } from '@/components/ui/Card';
+import { PublicationCover } from '@/components/ui/PublicationCover';
 import { fetchPublications } from '@/services/api/api';
 import { PUBLICATION_CATEGORIES } from '@/data/content.data';
 import { loadDemoPublications } from '@/data/publications';
 import { registerSlugPairs } from '@/lib/routes';
 import { cn } from '@/lib/utils';
-import { pubCover, pubHasVideo, pubMediaCount } from '@/lib/media';
+import { pubHasVideo, pubMediaCount } from '@/lib/media';
 import type { Lang, Publication, PublicationCategory } from '@/types/content';
 
 /** Cartes par page (décision design 2026-12-04, pagination dans l'URL). */
@@ -277,10 +278,8 @@ export function PubCard({
   const locale = i18n.language === 'en' ? 'en-GB' : 'fr-FR';
   // Dérivés : jamais stockés dans la donnée (voir lib/media.ts).
   const categoryLabel = pub.category ? t(`pubCat.${pub.category}`) : t('pubCat.unknown');
-  const cover = pubCover(pub);
   const mediaCount = pubMediaCount(pub);
   const hasVideo = pubHasVideo(pub);
-  const coverSrc = cover ? (cover.type === 'image' ? cover.src : cover.poster ?? cover.src) : null;
 
   return (
     <Link
@@ -290,27 +289,23 @@ export function PubCard({
         featured && 'lg:flex-row',
       )}
     >
-      {/* Couverture (dérivée) + badges média */}
+      {/* Couverture (média en développement, motif de catégorie sinon) + badges */}
       <div
         className={cn(
-          'relative aspect-video w-full overflow-hidden bg-slate-900',
+          'relative overflow-hidden',
           featured
-            ? 'rounded-t-card lg:aspect-auto lg:w-2/5 lg:shrink-0 lg:rounded-l-card lg:rounded-tr-none'
+            ? 'rounded-t-card lg:w-2/5 lg:shrink-0 lg:rounded-l-card lg:rounded-tr-none'
             : 'rounded-t-card',
         )}
       >
-        {coverSrc ? (
-          <img
-            src={coverSrc}
-            alt={cover?.alt[l] ?? ''}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            loading="lazy"
-          />
-        ) : (
-          <div className="flex h-full min-h-40 w-full items-center justify-center bg-turquoise-500/10">
-            <BookOpen className="h-9 w-9 text-turquoise-600" aria-hidden="true" />
-          </div>
-        )}
+        <PublicationCover
+          pub={pub}
+          lang={l}
+          className={cn(
+            'aspect-video w-full',
+            featured && 'lg:aspect-auto lg:h-full lg:min-h-56',
+          )}
+        />
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="dark">{categoryLabel}</Badge>
