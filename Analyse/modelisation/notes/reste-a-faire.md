@@ -1,0 +1,245 @@
+# Reste réellement à faire pour boucler le projet
+
+Date : 2026-12-04. Périmètre : dépôt `main`, 40 commits d'avance sur
+`origin/main`, rien de poussé par l'agent. Aucune date n'est proposée : les
+durées dépendent de décisions et de contenus qui ne sont pas dans le dépôt.
+
+**Comment lire les taux.** Chaque phase a un critère explicite et un rapport
+« critères remplis / critères listés ». Ce n'est ni un pourcentage de temps ni
+une impression : un critère est rempli quand un test, une route ou un commit le
+prouve. Les preuves sont citées entre parenthèses.
+
+## a. Par phase
+
+### 1. Contenu et pages — 10 blocs sur 33 servis par l'API (30 %)
+
+- **Fait.** Les 11 pages publiques existent et sont routées en FR/EN
+  (`Frontend/src/lib/routes.ts`, `App.tsx`) ; l'accueil lit ses 10 blocs et son
+  SEO depuis `GET /pages/home` (`HomePage.tsx` → `fetchPage`) ; les six
+  référentiels structurés sont lus sur l'API avec repli local : services
+  (`/services-tree`), secteurs, interventions, bureaux, équipe, partenaires
+  (`api.ts`, tests `public-referentials-api.spec.tsx`,
+  `public-services-tree.spec.tsx`).
+- **Reste.** Sur les 33 blocs semés (`app/seed/payload.py`,
+  `SECTION_INSTANCES`), seuls les 10 de l'accueil sont consommés (5 blocs
+  `page_header` ne sont pas rendus du tout) : services,
+  interventions, secteurs, à propos, contact, mentions légales, espace client
+  gardent leurs titres, intros et blocs dans `i18n` / `content.data.ts`.
+  `nav_label` n'est lu par aucune page (couverture publique de
+  `Backoffice/docs/editorial-gaps.md` : 0/82). La recherche du site
+  (`SearchOverlay`) cherche dans les données locales, pas dans `GET /search`.
+  L'Espace client est une interface seule (`mockLogin` échoue volontairement).
+- **Preuve.** `git log` : `293edda` (aperçu accueil), `04f3161` (publications
+  par l'API) ; note `slice-pages-liaison-publique.md` (tableau page par page).
+
+### 2. Publications — 7 critères sur 10
+
+- **Fait.** Liste par l'API en une requête (`GET /publications`, slugs par
+  langue), détail par slug toutes langues (`GET /publications/{slug}?lang=all`,
+  `related`), filtres catégorie et recherche locales, pagination 6 cartes,
+  publication à la une (`featured`, repli sur la plus récente), images de
+  démonstration simulées, démonstrations exclues en production (filtre
+  `pub-` + test `test_demonstration_publiee_jamais_servie_en_production`).
+- **Reste.** Écran Backoffice `/publications` (3c) toujours « bientôt
+  disponible » ; pagination par curseur non utilisée (`limit=100`, `next_cursor`
+  ignoré) ; `featured` et la catégorie de partenaire ne sont pas au contrat ;
+  images réelles absentes (médias gelés) ; redirection 301 vers le slug
+  canonique non implémentée (le détail résout le slug et répond 200).
+- **Preuve.** Commits `aca67f4`, `04f3161`, `3912a81`, `2ef1e0d` ; tests
+  `publications-api.spec.tsx`, `publications-featured.spec.tsx`,
+  `home-publications.spec.tsx` (parité avec une réponse figée).
+
+### 3. Médias — 2 critères sur 5 (infrastructure seulement)
+
+- **Fait.** Tables `medias` / `publication_media` et migration
+  `0002` existent ; routes d'administration média présentes au contrat et au
+  Backend ; composants de médiathèque sur `wip/backoffice-esquisses`.
+- **Reste.** Aucun stockage, aucun téléversement, aucun rendu réel : les
+  images de publication viennent de `publications.demo` en développement
+  (note `conception-medias-images-videos.md` gelée). Le Backoffice ne peut ni
+  ajouter ni remplacer un visuel.
+- **Preuve.** `Backend/app/models/media.py`, `alembic/versions` (0002) ;
+  `git show wip/backoffice-esquisses:Backoffice/src/features/mediatheque/MediathequePage.tsx`.
+
+### 4. Publication et SEO — 6 critères sur 9
+
+- **Fait.** `GET /sitemap.xml` dynamique côté Backend ; `robots.txt` avec renvoi
+  au sitemap ; métadonnées par page (`pageKey` → `seo_title`,
+  `seo_description`, Open Graph, `BreadcrumbJsonLd`) ; `hreflang` FR/EN par
+  paires de slugs ; jobs de publication et statut temps réel côté Backend
+  (`publication-jobs`, `publication-status`).
+- **Reste.** **Prérendu (Q-107, option A) non implémenté** : le HTML servi est
+  une coquille Vite, les balises SEO sont posées côté client, un robot sans
+  JavaScript ne les voit pas. Écran Backoffice `/publication` et `/redirections`
+  « bientôt disponible ». `sitemap.xml` statique dans `Frontend/public`
+  (33 URL) doublonne la route dynamique et diverge du doc 13 (29 URL).
+- **Preuve.** `docs/17-seo-rendu.md` §5 ; `Backend/app/api/public_sitemap.py` ;
+  `Frontend/public/sitemap.xml` ; `lib/seo.ts`.
+
+### 5. Déploiement — 2 critères sur 7
+
+- **Fait.** `Backend/Dockerfile` construit (job CI `docker`) ; CI en six jobs
+  (lint/tests backend, frontend, backoffice, sécurité, contrat, docker).
+- **Reste.** Aucun environnement servi : pas d'hébergement, pas de domaine ni
+  TLS, pas de secrets de production, pas de sauvegarde de base, pas de
+  supervision, **CI non vérifiée sur les 40 commits** (aucun run vert constaté
+  depuis la machine de l'agent).
+- **Preuve.** `.github/workflows/ci.yml` ; `Backend/Dockerfile` ; aucun
+  `deploy` dans le dépôt.
+
+### 6. Conformité — 2 critères sur 7
+
+- **Fait.** Bandeau cookies (refus possible, aucun traceur actif) ; les trois
+  pages légales existent et portent la mention « à compléter par le cabinet ».
+- **Reste.** Consentement non enregistré côté serveur (EF-109) ; mentions,
+  politique de confidentialité et cookies encore des modèles ; pas de registre
+  de traitement ni de contact DPO ; pas de politique de rétention sur les leads.
+- **Preuve.** `LegalPage.tsx`, `i18n` `legal.*` ; doc 02 §J (à valider
+  juridiquement).
+
+### 7. Qualité — 6 critères sur 10
+
+- **Fait.** Backend : `ruff format --check`, `ruff check`, `mypy` à 0 erreur,
+  **273 tests collectés / 271 passés / 2 sautés** (run
+  `Backend/test-runs/20261204T123120Z`). Frontend : eslint, `tsc -b`, **111
+  tests** (20 fichiers), build Vite et garde de bundle. Backoffice : **93 tests**
+  (93/93, relancés le 2026-12-04), aucun fichier modifié. Pip-audit vert après
+  retrait de `time-machine`.
+- **Reste.** CI non constatée verte ; pas de seuil de couverture appliqué ;
+  avertissements Spectral non bloquants ; pas d'audit d'accessibilité
+  (RGAA/WCAG) ; vérification visuelle partielle (voir §e).
+- **Preuve.** Commits `36505df`, `345bb0c` ; logs cités ci-dessus.
+
+### 8. Contenus du cabinet — 0 critère sur 6
+
+- **Reste.** Textes définitifs des pages, coordonnées validées, mentions
+  légales, logos et photos réelles, publications réelles, partenaires réels :
+  tout le contenu servi aujourd'hui est de démonstration (`sample`, `pub-`,
+  « Partenaire Alpha »…). Aucune valeur n'a été inventée pour combler.
+- **Preuve.** `content.data.ts` (`ORGANIZATION` = valeurs du document source),
+  `publications.demo.ts`, `partners.demo.ts`, notice de la page Partenaires.
+
+## b. Contrat, écrans, pages publiques
+
+### Contrat
+
+- **102 routes, 123 opérations** déclarées (`openapi.yaml`), **87 opérations
+  exposées** par le Backend (`@router.*`), soit **71 %**.
+- **26 routes sans client** (ni Frontend ni Backoffice) : `/health` ;
+  `/familles/{slug}`, `/domains/{slug}` (le site ne lit que `/services-tree`) ;
+  `/settings/public` ; `/languages/active` ; `/search` ; `/sitemap.xml` (consommé
+  par les robots, pas par un écran) ; `/client/auth/activate`,
+  `/client/auth/login`, `/client/documents`,
+  `/client/documents/{id}/download` ; `/admin/auth/mfa/recovery-codes`,
+  `/admin/users/{id}/mfa/reset` ; `/admin/search` ; `/admin/publications`
+  (GET, POST) ; `/admin/publications/{id}/media` (GET, POST) et
+  `/admin/publications/{id}/media/{media_id}` (DELETE, PATCH) ;
+  `/admin/media/limits` ; `/admin/redirects` (GET, POST) et
+  `/admin/redirects/{id}` (DELETE) ; `/admin/users` (GET, POST),
+  `/admin/users/{id}` (GET, PATCH), `/admin/users/{id}/deactivate` ;
+  `/admin/roles` ; `/admin/permissions` ; `/admin/audit`.
+- **44 champs** déclarés et jamais lus (détail et méthode :
+  `contrat-champs-routes-sans-client.md`).
+
+### Écrans du Backoffice
+
+| État | Écrans |
+|---|---|
+| Codés | Tableau de bord, Pages (liste + éditeur), Demandes, Bureaux, Équipe, Partenaires, Secteurs, Interventions, Services, Paramètres, Connexion, Mot de passe oublié, Réinitialisation, Activation |
+| « Bientôt disponible » (`ComingSoon`) | Publications, Médiathèque, Redirections, Versions, Publication, Utilisateurs, Rôles, Audit, Profil, Mot de passe, Préférences |
+| Esquisse sur `wip/backoffice-esquisses` (non relue, non reprise) | Publications, Médiathèque, Aperçu, Publication en ligne, Audit du site, Versions, profils/permissions |
+
+### Pages publiques
+
+| Page | Source |
+|---|---|
+| Accueil | API (`/pages/home` : titre, SEO, 10 blocs) |
+| Partenaires | API (`/partners`) + démo de développement |
+| Publications (liste, détail) | API (`/publications`, `/publications/{slug}`) + démo en développement |
+| Services (index, domaine) | API (`/services-tree`) |
+| Secteurs, Interventions | API (`/sectors`, `/intervention-types`) |
+| Contact | API pour les bureaux (`/offices`) ; formulaires et textes locaux |
+| À propos | API partielle (`fetchPage`), textes locaux |
+| Mentions légales, Espace client, 404 | Locales (i18n), par conception pour l'instant |
+
+## c. Ce qui reste, par taille
+
+| # | Reste | Taille | Dépendances | Risque | Ce qu'il faut de vous |
+|---|---|---|---|---|---|
+| 1 | Contenus définitifs (pages, coordonnées, mentions légales) | M | Rédaction cabinet | Élevé : tout le site est en démonstration | Textes validés, informations légales |
+| 2 | Écran Backoffice Publications (3c) | M | Décision média | Moyen : publier sans visuel réel | Décision : média gelé accepté en v1 ? |
+| 3 | Médias (stockage, téléversement, rendu) | L | Hébergement/stockage, analyse antivirus, quotas | Élevé : images de démonstration en ligne | Choix d'hébergement, accès |
+| 4 | Prérendu SSG (Q-107) | M | Pipeline de publication + CI | Élevé : SEO sans JS | Confirmer l'option A et l'hébergeur |
+| 5 | Déploiement (hébergement, domaine, TLS, sauvegardes, supervision) | M/L | Décisions 2 et 4 | Élevé | Accès, domaine, budget d'hébergement |
+| 6 | CI verte sur `main` | S/M | Logs du run poussé | Moyen : 40 commits non vérifiés | Les logs du prochain run |
+| 7 | Partenaires réels et catégories au contrat | S/M | Liste réelle des partenaires | Faible (démo assumée) | Noms/logos autorisés, décision contrat |
+| 8 | `featured` et `category` au contrat + Backoffice | S | Décision média/publications | Faible | Décision d'ajouter ces champs |
+| 9 | Recherche serveur (`/search`) | M | Contenus réels indexés | Moyen | Priorité v1 ou v1.1 |
+| 10 | Écrans Utilisateurs/Rôles/Redirections/Audit | M chacun | CI verte, priorités | Moyen | Priorisation |
+| 11 | Espace client | L | Authentification client, documents | Élevé | Périmètre v2 (déjà Q-005) |
+| 12 | Audit d'accessibilité et visuel complet | S | Pages stabilisées | Faible | Validation des écrans |
+
+## d. Chemin critique vers une première mise en ligne
+
+1. **Contenus et conformité** (textes, coordonnées, mentions) : sans eux, le site
+   public ne peut pas être présenté comme celui du cabinet.
+2. **Décision média** : soit les images simulées restent en production (à
+   assumer explicitement), soit la chaîne média est livrée (point 3).
+3. **Prérendu + sitemap unique** : la décision Q-107 est prise, l'implémentation
+   manque ; le sitemap statique doit céder la place au dynamique.
+4. **CI verte puis déploiement** : hébergement, domaine, TLS, sauvegardes,
+   supervision et secrets.
+5. **Recette visuelle et accessibilité** sur l'environnement réel.
+
+Peut attendre une v1.1 : espace client, recherche serveur, écrans Utilisateurs /
+Rôles / Redirections / Audit, médiathèque complète si les images simulées sont
+assumées, notifications et exports avancés.
+
+## e. Dette connue
+
+- **Tests sautés** : 2 sur 273 en local, faute de PostgreSQL joignable
+  (`conftest.py`, `_connect_or_skip`) ; ils tournent en CI avec le service.
+- **CI non vérifiée** : aucun run vert constaté sur les 40 commits ; les jobs
+  Spectral et types générés n'ont pas été rejoués localement.
+- **Avertissements Spectral** : `operation-description` sur les routes
+  d'administration et composants non utilisés, non bloquants (doc 11 / note CI).
+- **Vérifications visuelles** : captures à 360 px (FR) et 1280 px (FR/EN) des
+  deux pages ; **768 et 1920 px non capturés**, et les animations de révélation
+  ont été forcées à leur état final pour la capture. Non vérifié : Safari,
+  contraste, clavier.
+- **Comptes de démonstration** : `demo-admin`, `demo-editor`, `demo-reviewer`,
+  `demo-crm`, `demo-viewer` sont semés **sans mot de passe**
+  (`password_hash: None`) : il faut passer par l'invitation/activation. Aucun
+  identifiant n'est donc utile pour les pages publiques, qui n'en demandent pas.
+- **Mot de passe de développement** : le seed ne pose aucun secret ; la CI
+  utilise un mot de passe PostgreSQL jetable et un `EXAUCE_SECRET_KEY` de test
+  explicitement non réutilisable.
+- **Données de démonstration divergentes** : 6 publications dans
+  `publications.demo.ts`, 3 dans le seed Backend (`pub-1..3`) ; la page affiche
+  6 cartes sans API, 3 avec.
+- **WIP non repris** : `wip/backoffice-esquisses` (écrans média/publication),
+  `wip/backend-rate-limit`, `slice/frontend-deps`, `backup/*`.
+- **Contrat en retard sur le design** : `featured` (publication) et `category`
+  (partenaire) sont des attributs d'affichage locaux, lus de l'API s'ils
+  arrivent mais non déclarés.
+- **Défaut visuel corrigé** : `text-display-*` était supprimé par
+  `tailwind-merge` (titres à 16 px sur tout le site) — corrigé dans `345bb0c`,
+  à revoir sur les pages non parcourues.
+- **Nav FR** : « À propos de nous » passe sur trois lignes à 1280 px (en-tête
+  existant, non modifié ici).
+
+## f. Écarts entre la documentation d'analyse et le code
+
+| Doc | Ce qu'elle affirme | État réel |
+|---|---|---|
+| 02 §A (EF-102) | le détail d'un domaine renvoie `prev`/`next` | le site calcule la navigation localement (`ALL_DOMAINS`, `domainNeighbors`) ; la route de détail n'est pas consommée |
+| 02 §A (EF-105) | slug demandé dans la « mauvaise » langue → **301** vers le slug canonique | le détail résout le slug dans toutes les langues et répond 200 |
+| 02 §A (EF-106) | aucune coordonnée en dur dans le frontend | `content.data.ts` porte encore `ORGANIZATION` ; `/settings/public` n'est pas lu |
+| 02 §B | recherche plein texte indexée par langue via `/search` | recherche locale dans les données du bundle ; `/search` sans client |
+| 02 §J / EF-109 | consentement horodaté enregistré côté serveur | bandeau local, aucune persistance serveur |
+| 06 | modèle de données complet (médias, catégories) et « les 29 blocs » | tables présentes, mais 33 blocs semés ; ni `featured` (publication) ni `category` (partenaire) ; médias non servis |
+| 08 §2 | pagination par curseur, `fields` sparse, tri `-published_at` | liste publique bornée à `limit=100` ; `next_cursor` ignoré ; pas de `fields` côté clients |
+| 10 §3 | écrans Publications, Médiathèque, Redirections, Publication, Utilisateurs, Rôles, Audit | tous « bientôt disponible » ; esquisses non reprises |
+| 13 §5 | 6 catégories / **3 publications** importées, sitemap **29** URL | 3 publications au seed (conforme) mais **6** dans la démo frontend ; sitemap statique à **33** URL, doublé par la route dynamique |
+| 15 / 16 | contenu intégralement éditable, `nav_label` servi | 10 blocs sur 33 lus par le site ; `nav_label` lu par aucune page ; 0/82 sur la couverture publique |
+| 17 §5 | prérendu au build retenu (Q-107) | non implémenté : SPA Vite, SEO posé côté client |
