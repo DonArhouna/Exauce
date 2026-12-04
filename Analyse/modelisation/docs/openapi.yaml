@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EXAUCE Backend — Contrat API v1
-  version: 1.0.0-M3.2
+  version: 1.0.0-M3.3
   description: |
     Contrat d'API de référence pour le Backend (FastAPI + PostgreSQL) d'EXAUCE
     Audit & Conseils SAS.
@@ -321,6 +321,26 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PartnerList'}
         '404': {$ref: '#/components/responses/Eproblem'}
+        '422': {$ref: '#/components/responses/Eproblem'}
+
+  /partner-categories:
+    get:
+      operationId: listPartnerCategories
+      tags: [public-content]
+      summary: Catégories de partenaires représentées (liste fermée)
+      description: |
+        Liste **fermée** des catégories de partenaires (Conseil, Audit,
+        Formation, Technologie, Institution), restreinte à celles qui comptent
+        au moins un partenaire visible. Une catégorie vide n'est jamais
+        renvoyée : le client n'affiche pas de filtre qui mène à une liste vide.
+        Les catégories sont éditables dans les Paramètres (`partners` /
+        `categories`), ordonnées comme le réglage.
+      responses:
+        '200':
+          description: Catégories représentées
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PartnerCategoryList'}
         '422': {$ref: '#/components/responses/Eproblem'}
 
   /settings/public:
@@ -3497,6 +3517,14 @@ components:
             d'administration pour rendre l'anomalie corrigeable.
         published_at: {type: string, format: date-time}
         cover_url: {type: string, nullable: true}
+        featured:
+          type: boolean
+          default: false
+          description: |
+            Publication « à la une ». **Au plus une** publication publiée porte
+            `featured: true` : le service garantit l'unicité (activer une
+            publication désactive la précédente). Absent ou `false` : le client
+            retombe sur la publication la plus récente pour la une.
         is_fallback: {type: boolean}
 
     PublicationDetail:
@@ -3956,6 +3984,14 @@ components:
         website_url: {type: string, format: uri, nullable: true}
         position: {type: integer}
         is_active: {type: boolean}
+        category:
+          type: string
+          nullable: true
+          enum: [advisory, audit, training, technology, institution]
+          description: |
+            Catégorie d'affichage, prise dans la liste **fermée** (Conseil,
+            Audit, Formation, Technologie, Institution). Absente ou `null` pour
+            un partenaire non classé ; le client le garde visible sous « Tous ».
         is_fallback: {type: boolean}
         translations:
           type: object
@@ -3975,6 +4011,10 @@ components:
         website_url: {type: string, nullable: true}
         position: {type: integer}
         is_active: {type: boolean}
+        category:
+          type: string
+          nullable: true
+          enum: [advisory, audit, training, technology, institution]
         status: {type: string, enum: [draft, in_review, approved, published]}
         revision: {type: integer}
         published_langs:
@@ -4002,12 +4042,34 @@ components:
         website_url: {type: string, maxLength: 500, nullable: true}
         position: {type: integer, minimum: 0}
         is_active: {type: boolean, default: true}
+        category:
+          type: string
+          nullable: true
+          enum: [advisory, audit, training, technology, institution]
         translations:
           type: object
           required: [fr]
           properties:
             fr: {$ref: '#/components/schemas/PartnerTranslationInput'}
             en: {$ref: '#/components/schemas/PartnerTranslationInput'}
+
+    PartnerCategoryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [code, count]
+            properties:
+              code:
+                type: string
+                enum: [advisory, audit, training, technology, institution]
+              count:
+                type: integer
+                minimum: 1
+                description: Nombre de partenaires visibles dans la catégorie.
 
     PartnerList:
       type: object

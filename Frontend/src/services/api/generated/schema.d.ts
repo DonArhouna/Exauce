@@ -232,6 +232,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partner-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catégories de partenaires représentées (liste fermée)
+         * @description Liste **fermée** des catégories de partenaires (Conseil, Audit,
+         *     Formation, Technologie, Institution), restreinte à celles qui comptent
+         *     au moins un partenaire visible. Une catégorie vide n'est jamais
+         *     renvoyée : le client n'affiche pas de filtre qui mène à une liste vide.
+         *     Les catégories sont éditables dans les Paramètres (`partners` /
+         *     `categories`), ordonnées comme le réglage.
+         *
+         */
+        get: operations["listPartnerCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/public": {
         parameters: {
             query?: never;
@@ -2476,6 +2502,15 @@ export interface components {
             /** Format: date-time */
             published_at?: string;
             cover_url?: string | null;
+            /**
+             * @description Publication « à la une ». **Au plus une** publication publiée porte
+             *     `featured: true` : le service garantit l'unicité (activer une
+             *     publication désactive la précédente). Absent ou `false` : le client
+             *     retombe sur la publication la plus récente pour la une.
+             *
+             * @default false
+             */
+            featured: boolean;
             is_fallback?: boolean;
         };
         PublicationDetail: components["schemas"]["PublicationSummary"] & {
@@ -2842,6 +2877,14 @@ export interface components {
             website_url?: string | null;
             position: number;
             is_active: boolean;
+            /**
+             * @description Catégorie d'affichage, prise dans la liste **fermée** (Conseil,
+             *     Audit, Formation, Technologie, Institution). Absente ou `null` pour
+             *     un partenaire non classé ; le client le garde visible sous « Tous ».
+             *
+             * @enum {string|null}
+             */
+            category?: "advisory" | "audit" | "training" | "technology" | "institution" | null;
             is_fallback?: boolean;
             /** @description Nom et description par langue (`fr`, `en`). */
             translations?: {
@@ -2861,6 +2904,8 @@ export interface components {
             website_url?: string | null;
             position?: number;
             is_active?: boolean;
+            /** @enum {string|null} */
+            category?: "advisory" | "audit" | "training" | "technology" | "institution" | null;
             /** @enum {string} */
             status?: "draft" | "in_review" | "approved" | "published";
             revision?: number;
@@ -2882,10 +2927,20 @@ export interface components {
             position?: number;
             /** @default true */
             is_active: boolean;
+            /** @enum {string|null} */
+            category?: "advisory" | "audit" | "training" | "technology" | "institution" | null;
             translations: {
                 fr: components["schemas"]["PartnerTranslationInput"];
                 en?: components["schemas"]["PartnerTranslationInput"];
             };
+        };
+        PartnerCategoryList: {
+            items: {
+                /** @enum {string} */
+                code: "advisory" | "audit" | "training" | "technology" | "institution";
+                /** @description Nombre de partenaires visibles dans la catégorie. */
+                count: number;
+            }[];
         };
         PartnerList: {
             items: components["schemas"]["AdminPartner"][];
@@ -3706,6 +3761,27 @@ export interface operations {
                 };
             };
             404: components["responses"]["Eproblem"];
+            422: components["responses"]["Eproblem"];
+        };
+    };
+    listPartnerCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catégories représentées */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerCategoryList"];
+                };
+            };
             422: components["responses"]["Eproblem"];
         };
     };
