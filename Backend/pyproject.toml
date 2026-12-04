@@ -37,7 +37,6 @@ dev = [
   "mypy>=1.10",
   "schemathesis>=3.30",
   "asgi-lifespan>=2.1",
-  "time-machine>=2.14",
 ]
 
 [build-system]
