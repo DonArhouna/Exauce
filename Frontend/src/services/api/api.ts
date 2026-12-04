@@ -188,12 +188,14 @@ export async function fetchPublications(params?: {
   category?: PublicationCategory;
   q?: string;
   lang?: Lang;
+  /** Nombre demandé à l'API (défaut 100) — l'aperçu de l'accueil en demande 3. */
+  limit?: number;
 }): Promise<Publication[] | null> {
   void params?.category;
   void params?.q;
   const lang = params?.lang ?? 'fr';
   const [list, demo] = await Promise.all([
-    fetchPublicationJson<PublicationApiList>('publications', lang, 100),
+    fetchPublicationJson<PublicationApiList>('publications', lang, params?.limit ?? 100),
     demoMedia(),
   ]);
   if (!list || !Array.isArray(list.items)) return null;
