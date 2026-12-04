@@ -213,7 +213,13 @@ export default function PublicationsPage() {
           {!loading && !failed && (
             <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {displayed.map((pub, i) => (
-                <li key={pub.id} className="h-full">
+                <li
+                  key={pub.id}
+                  className={cn(
+                    'h-full',
+                    pub.id === featuredId && 'sm:col-span-2 lg:col-span-3',
+                  )}
+                >
                   <Reveal delay={(i % 3) * 0.07} className="h-full">
                     <PubCard pub={pub} lang={l} featured={pub.id === featuredId} />
                   </Reveal>
