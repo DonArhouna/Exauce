@@ -340,7 +340,8 @@ describe('Publications — lecture API et repli', () => {
     expect(fallbackView.text).toContain('Exemple — Juridique et fiscal');
     const hrefs = (view: { links: string[] }) => view.links.map((link) => link.split('|')[0]);
     expect(hrefs(fallbackView)).toEqual(hrefs(apiView));
-    expect(fallbackBadges).toBe(3);
+    // 6 cartes par page (décision design 2026-12-04) : six marques « Exemple ».
+    expect(fallbackBadges).toBe(6);
   });
 
   it('catégorie inconnue : la publication reste visible avec les autres', async () => {

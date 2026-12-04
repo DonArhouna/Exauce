@@ -19,11 +19,12 @@ import { fetchPublications } from '@/services/api/api';
 import { PUBLICATION_CATEGORIES } from '@/data/content.data';
 import { loadDemoPublications } from '@/data/publications';
 import { registerSlugPairs } from '@/lib/routes';
+import { cn } from '@/lib/utils';
 import { pubCover, pubHasVideo, pubMediaCount } from '@/lib/media';
 import type { Lang, Publication, PublicationCategory } from '@/types/content';
 
-/** Nombre de publications par page (pagination synchronisée dans l'URL). */
-const PAGE_SIZE = 3;
+/** Cartes par page (décision design 2026-12-04, pagination dans l'URL). */
+const PAGE_SIZE = 6;
 
 /** Tri d'affichage : de la plus récente à la plus ancienne. */
 const byDateDesc = (items: Publication[]) =>
@@ -90,13 +91,23 @@ export default function PublicationsPage() {
     );
   }, [publications, category, query, l]);
 
+  // « À la une » : la publication marquée `featured`, à défaut la plus récente.
+  // Elle ouvre la première page, puis les autres suivent par date décroissante.
+  const ordered = useMemo(() => {
+    const sorted = byDateDesc(filtered);
+    const featured = sorted.find((item) => item.featured) ?? sorted[0];
+    if (!featured) return sorted;
+    return [featured, ...sorted.filter((item) => item.id !== featured.id)];
+  }, [filtered]);
+  const featuredId = ordered[0]?.id;
+
   // Pagination synchronisée dans l'URL (?page=2). La page est bornée au nombre
   // de résultats filtrés : un filtre qui réduit la liste ramène naturellement
   // sur la dernière page valide.
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
   const pageParam = Number.parseInt(searchParams.get('page') ?? '1', 10);
   const page = Number.isFinite(pageParam) && pageParam > 0 ? Math.min(pageParam, totalPages) : 1;
-  const displayed = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const displayed = ordered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const setPage = (next: number) => {
     const nextParams = new URLSearchParams(searchParams);
@@ -204,7 +215,7 @@ export default function PublicationsPage() {
               {displayed.map((pub, i) => (
                 <li key={pub.id} className="h-full">
                   <Reveal delay={(i % 3) * 0.07} className="h-full">
-                    <PubCard pub={pub} lang={l} />
+                    <PubCard pub={pub} lang={l} featured={pub.id === featuredId} />
                   </Reveal>
                 </li>
               ))}
@@ -220,9 +231,10 @@ export default function PublicationsPage() {
                 onClick={() => setPage(page - 1)}
                 disabled={page <= 1}
                 aria-label={t('publications.paginationPrev')}
-                className="rounded-full border border-ink/15 p-2.5 text-ink transition-colors hover:border-turquoise-500 hover:text-turquoise-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-full border border-ink/15 bg-white px-4 py-2 text-sm text-ink transition-colors hover:border-turquoise-500 hover:text-turquoise-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                {t('publications.prevPage')}
               </button>
               <p className="text-sm text-slate-600" aria-live="polite">
                 {t('publications.pageOf', { current: page, total: totalPages })}
@@ -232,8 +244,9 @@ export default function PublicationsPage() {
                 onClick={() => setPage(page + 1)}
                 disabled={page >= totalPages}
                 aria-label={t('publications.paginationNext')}
-                className="rounded-full border border-ink/15 p-2.5 text-ink transition-colors hover:border-turquoise-500 hover:text-turquoise-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-full border border-ink/15 bg-white px-4 py-2 text-sm text-ink transition-colors hover:border-turquoise-500 hover:text-turquoise-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
+                {t('publications.nextPage')}
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </nav>
@@ -244,7 +257,16 @@ export default function PublicationsPage() {
   );
 }
 
-export function PubCard({ pub, lang: l }: { pub: Publication; lang: Lang }) {
+export function PubCard({
+  pub,
+  lang: l,
+  featured = false,
+}: {
+  pub: Publication;
+  lang: Lang;
+  /** Publication « à la une » : pleine largeur, badge et titre plus grand. */
+  featured?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en-GB' : 'fr-FR';
   // Dérivés : jamais stockés dans la donnée (voir lib/media.ts).
@@ -257,10 +279,20 @@ export function PubCard({ pub, lang: l }: { pub: Publication; lang: Lang }) {
   return (
     <Link
       to={`/${l}/publications/${pub.slug[l]}`}
-      className="group flex h-full flex-col rounded-card border border-ink/8 bg-white shadow-card transition-all hover:-translate-y-1 hover:border-turquoise-400/60 hover:shadow-cardHover"
+      className={cn(
+        'group flex h-full flex-col rounded-card border border-ink/8 bg-white shadow-card transition-all hover:-translate-y-1 hover:border-turquoise-400/60 hover:shadow-cardHover',
+        featured && 'lg:flex-row',
+      )}
     >
       {/* Couverture (dérivée) + badges média */}
-      <div className="relative aspect-video w-full overflow-hidden rounded-t-card bg-slate-900">
+      <div
+        className={cn(
+          'relative aspect-video w-full overflow-hidden bg-slate-900',
+          featured
+            ? 'rounded-t-card lg:aspect-auto lg:w-2/5 lg:shrink-0 lg:rounded-l-card lg:rounded-tr-none'
+            : 'rounded-t-card',
+        )}
+      >
         {coverSrc ? (
           <img
             src={coverSrc}
@@ -269,12 +301,19 @@ export function PubCard({ pub, lang: l }: { pub: Publication; lang: Lang }) {
             loading="lazy"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-turquoise-500/10">
+          <div className="flex h-full min-h-40 w-full items-center justify-center bg-turquoise-500/10">
             <BookOpen className="h-9 w-9 text-turquoise-600" aria-hidden="true" />
           </div>
         )}
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-          <Badge tone="dark">{categoryLabel}</Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="dark">{categoryLabel}</Badge>
+            {featured && (
+              <span className="rounded-full bg-champagne px-2 py-1 text-[11px] font-semibold text-ink">
+                {t('publications.featured')}
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             {pub.sample && (
               <span className="rounded-full bg-champagne px-2 py-1 text-[11px] font-semibold text-ink">
@@ -298,8 +337,15 @@ export function PubCard({ pub, lang: l }: { pub: Publication; lang: Lang }) {
           </div>
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-7">
-        <h2 className="font-display text-xl leading-snug">{pub.title[l]}</h2>
+      <div className={cn('flex flex-1 flex-col', featured ? 'p-7 lg:p-10' : 'p-7')}>
+        <h2
+          className={cn(
+            'font-display leading-snug',
+            featured ? 'text-2xl lg:text-3xl' : 'text-xl',
+          )}
+        >
+          {pub.title[l]}
+        </h2>
         <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">{pub.excerpt[l]}</p>
         <p className="mt-5 text-xs text-slate-500">
           <time dateTime={pub.date}>{new Date(pub.date).toLocaleDateString(locale, { dateStyle: 'long' })}</time>
