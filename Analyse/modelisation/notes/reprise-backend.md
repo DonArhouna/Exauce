@@ -41,6 +41,13 @@ Chacun en **commit séparé** sur `backend/main`, PR vers `main` uniquement.
   média** : en attente de la validation du propriétaire sur la note
   `a06cad0` (`Analyse/modelisation/notes/conception-medias-images-videos.md`).
   Tant que non validé : aucune migration 0002, aucun code média.
+  - **`publications.is_demo`** — chantier à reprendre avec la migration média
+    (dégelée plus tard) : colonne booléenne + reprise des lignes `pub-1..3`.
+    En attendant, la lecture publique écarte les démonstrations par préfixe
+    `source_key` (`pub-%`, `app/services/public_content.py`, testé sous
+    `EXAUCE_ENV=production`) et le sitemap le fait dès que la colonne existe.
+    La colonne remplacera ce filtre et couvrira aussi `is_demo` côté
+    administration.
 - **PR de contrat unique** : le Backoffice porte le commit unique depuis
   `f33e915` ; je relis. Ma note (`95ad459`) lui fournit le §6 login 3 états à
   intégrer.

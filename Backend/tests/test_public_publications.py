@@ -21,7 +21,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.core.config import get_settings
+from app.core import config
+from app.core.config import Settings, get_settings
 from app.models.content import Category, Publication
 from app.models.i18n import EntityTranslation
 
@@ -276,3 +277,68 @@ async def test_related_vide_sans_categorie_connue(
     response = client.get(f"{PUBLICATIONS}/{slug_fr}", params={"lang": "fr"})
     assert response.status_code == 200
     assert response.json()["related"] == []
+
+
+async def test_demonstration_publiee_jamais_servie_en_production(
+    client: TestClient,
+    session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`EXAUCE_ENV=production` : une démo publiée par erreur reste invisible.
+
+    Le filtre `source_key NOT LIKE 'pub-%'` est **inconditionnel** : il ne dépend
+    ni de l'environnement, ni des options de seed. Ce test le fige sous un objet
+    de configuration de production (secrets réels, base non-dev), pour qu'une
+    régression du filtre échoue ici plutôt qu'en ligne — liste, détail,
+    `related` et recherche compris.
+    """
+    production = Settings(
+        env="production",
+        secret_key="production-secret-not-a-dev-value-0123456789",
+        invitation_secret_key="production-invitation-secret-0123456789",
+        database_url="postgresql+asyncpg://exauce:production-password@db.example.com:5432/exauce",
+    )
+    assert production.is_production
+    monkeypatch.setattr(config, "get_settings", lambda: production)
+
+    # Dates futures : l'ordre ne dépend pas du contenu de la base de dev, et la
+    # démo sortirait en tête si le filtre cédait.
+    now = datetime.now(UTC)
+    demo_fr, _, demo_id = await _publication(
+        session,
+        category_code="audit",
+        source_key=f"pub-{uuid.uuid4().hex[:8]}",
+        published_at=now + timedelta(days=3),
+    )
+    real_fr, _, real_id = await _publication(
+        session, category_code="audit", published_at=now + timedelta(days=2)
+    )
+    current_fr, _, _ = await _publication(
+        session, category_code="audit", published_at=now + timedelta(days=1)
+    )
+
+    listing = client.get(PUBLICATIONS, params={"lang": "fr", "limit": 100})
+    assert listing.status_code == 200
+    items = {item["id"]: item for item in listing.json()["items"]}
+    assert str(real_id) in items
+    assert str(demo_id) not in items
+    assert demo_fr not in {item["slug"] for item in items.values()}
+
+    # Détail : la démo n'est pas résolvable, même en connaissant son slug.
+    assert client.get(f"{PUBLICATIONS}/{demo_fr}", params={"lang": "fr"}).status_code == 404
+
+    # Liées : la démo de la même catégorie ne remplace pas une vraie publication.
+    detail = client.get(f"{PUBLICATIONS}/{current_fr}", params={"lang": "fr"})
+    assert detail.status_code == 200
+    related_ids = [item["id"] for item in detail.json()["related"]]
+    assert str(demo_id) not in related_ids
+    assert str(real_id) in related_ids
+
+    # Recherche : aucun résultat ne pointe vers la démo.
+    found = client.get(f"{API_PREFIX}/search", params={"q": "Titre", "lang": "fr"})
+    assert found.status_code == 200
+    assert str(demo_id) not in {
+        str(hit["entity_id"])
+        for hit in found.json()["results"]
+        if hit["entity_type"] == "publication"
+    }
