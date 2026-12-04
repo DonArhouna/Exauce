@@ -836,6 +836,7 @@
     "groupEmpty": "Ce groupe ne contient aucune clé.",
     "recipientsHint": "Une adresse e-mail par ligne. Laisser vide pour utiliser les comptes CRM actifs (repli administrateurs).",
     "cookiesHint": "Texte affiché dans le panneau de personnalisation des cookies.",
+    "partnerCategoriesHint": "Une catégorie par ligne, parmi : advisory (Conseil), audit (Audit), training (Formation), technology (Technologie), institution (Institution). Une catégorie sans partenaire n'apparaît pas sur le site.",
     "readOnly": "Vous avez un accès en lecture seule à ces paramètres.",
     "invalidJson": "Valeur JSON invalide pour « {{key}} ».",
     "groups": {
@@ -844,6 +845,7 @@
       "ui_copy": "Libellés communs et 404",
       "cookies": "Cookies",
       "seo": "SEO",
+      "partners": "Partenaires",
       "features": "Fonctionnalités",
       "retention": "Conservation"
     },
@@ -861,7 +863,9 @@
       "accept_label": "Bouton « Accepter »",
       "refuse_label": "Bouton « Continuer sans accepter »",
       "custom_label": "Bouton « Personnaliser »",
-      "custom_text": "Texte de personnalisation"
+      "custom_text": "Texte de personnalisation",
+      "categories": "Catégories de partenaires",
+      "demo_content": "Contenu de démonstration (développement)"
     }
   },
   "tree": {

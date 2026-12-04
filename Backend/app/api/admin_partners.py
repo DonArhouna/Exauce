@@ -22,7 +22,7 @@ from app.api.deps import AuthContext, require
 from app.core.db import get_session
 from app.core.errors import ApiError
 from app.models.i18n import EntityTranslation
-from app.models.partners import Partner
+from app.models.partners import PARTNER_CATEGORIES, Partner
 from app.services.editorial import (
     LANGS,
     audit,
@@ -67,6 +67,7 @@ class PartnerWrite(BaseModel):
     """Corps commun à la création et à la modification (`PartnerUpsert`)."""
 
     code: str | None = Field(default=None, max_length=60)
+    category: str | None = Field(default=None, max_length=40)
     website_url: str | None = Field(default=None, max_length=500)
     position: int | None = Field(default=None, ge=0)
     is_active: bool = True
@@ -80,6 +81,17 @@ class PartnerWrite(BaseModel):
         value = value.strip().lower()
         if not CODE_PATTERN.match(value):
             raise ValueError("code invalide (2 à 60 caractères a-z, 0-9 ou -)")
+        return value
+
+    @field_validator("category")
+    @classmethod
+    def _category(cls, value: str | None) -> str | None:
+        """Liste fermée : une catégorie inconnue est refusée, jamais stockée."""
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if value not in PARTNER_CATEGORIES:
+            raise ValueError(f"catégorie inconnue (attendu : {', '.join(PARTNER_CATEGORIES)})")
         return value
 
     @field_validator("website_url")
@@ -98,6 +110,16 @@ def _published_langs(translations: dict[str, EntityTranslation]) -> list[str]:
     return sorted(lang for lang, row in translations.items() if row.published_data is not None)
 
 
+def _category_of(translations: dict[str, EntityTranslation]) -> str | None:
+    """Catégorie du brouillon (FR d'abord), dans la liste fermée."""
+    for lang in ("fr", "en"):
+        row = translations.get(lang)
+        value = dict(row.data).get("category") if row is not None else None
+        if value in PARTNER_CATEGORIES:
+            return str(value)
+    return None
+
+
 def _serialize(partner: Partner, translations: dict[str, EntityTranslation]) -> dict[str, Any]:
     payload: dict[str, Any] = {}
     for lang in LANGS:
@@ -110,6 +132,7 @@ def _serialize(partner: Partner, translations: dict[str, EntityTranslation]) -> 
     return {
         "id": partner.id,
         "code": partner.source_key,
+        "category": _category_of(translations),
         "logo_media_id": partner.logo_media_id,
         "website_url": partner.website_url,
         "position": partner.position,
@@ -199,7 +222,7 @@ async def create_partner(
             entity_type="partner",
             entity_id=partner.id,
             lang=lang,
-            data=translation.model_dump(),
+            data={**translation.model_dump(), "category": payload.category},
             slug=await unique_slug(db, entity_type="partner", lang=lang, base=translation.name),
             published=False,
         )
@@ -242,7 +265,7 @@ async def update_partner(
             entity_type="partner",
             entity_id=partner.id,
             lang=lang,
-            data=translation.model_dump(),
+            data={**translation.model_dump(), "category": payload.category},
             slug=None,
             published=False,
         )

@@ -171,6 +171,14 @@ async def list_partners(
     return await public_content.partners_list(db, lang=requested, default_lang=default)
 
 
+@router.get("/partner-categories", summary="Catégories de partenaires représentées (liste fermée)")
+async def list_partner_categories(
+    db: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Une catégorie vide n'est jamais renvoyée (voir le contrat)."""
+    return await public_content.partner_categories(db)
+
+
 @router.get("/settings/public", summary="Coordonnées, identité et SEO (EF-106)")
 async def get_public_settings(
     db: Annotated[AsyncSession, Depends(get_session)],

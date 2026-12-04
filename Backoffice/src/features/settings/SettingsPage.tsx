@@ -13,7 +13,16 @@ import { ApiError } from '@/services/api/problem';
 import { hasAnyPermission } from '@/services/auth/permissions';
 import { useAuth } from '@/services/auth/useAuth';
 
-const GROUP_ORDER = ['identity', 'contact', 'ui_copy', 'cookies', 'seo', 'features', 'retention'];
+const GROUP_ORDER = [
+  'identity',
+  'contact',
+  'ui_copy',
+  'cookies',
+  'seo',
+  'partners',
+  'features',
+  'retention',
+];
 
 /** Un texte multiligne est plus lisible pour ces clés. */
 const LONG_FIELDS = new Set(['custom_text', 'legal_name']);
@@ -195,7 +204,9 @@ export default function SettingsPage() {
                       ? t('settings.recipientsHint')
                       : key === 'custom_text'
                         ? t('settings.cookiesHint')
-                        : undefined;
+                        : key === 'categories'
+                          ? t('settings.partnerCategoriesHint')
+                          : undefined;
 
                   if (isStringArray(value)) {
                     return (

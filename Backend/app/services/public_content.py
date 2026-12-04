@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import config
 from app.core.errors import ApiError
 from app.models.content import (
     Category,
@@ -29,8 +30,10 @@ from app.models.content import (
     Sector,
 )
 from app.models.i18n import EntityTranslation, Language
-from app.models.partners import Partner
+from app.models.partners import PARTNER_CATEGORIES, Partner
 from app.models.site import Office, SiteSetting, TeamMember
+from app.services import featured as featured_service
+from app.services.site_settings import read_setting
 
 logger = logging.getLogger(__name__)
 
@@ -504,25 +507,40 @@ RELATED_LIMIT = 3
 DEMO_PUBLICATION_PREFIX = "pub-"
 
 
-def _publication_rows() -> Any:
-    """Publications publiées, hors démonstration.
+def _publication_rows(*, include_demo: bool = False) -> Any:
+    """Publications publiées ; démonstration exclue par défaut.
 
-    Le seed `--with-demo` laisse ses publications (`source_key` `pub-N`) en
-    brouillon ; le filtre est doublé ici pour qu'une démo publiée par erreur ne
-    fuie ni dans la liste, ni dans la recherche, ni dans les publications liées.
+    Le seed `--with-demo` marque ses publications (`source_key` `pub-N`) et
+    active le réglage `features.demo_content` : en développement, la liste peut
+    alors les servir pour éprouver la pagination avec l'API. En production le
+    réglage est ignoré, et le préfixe reste un second verrou : une démo publiée
+    par erreur ne fuit ni dans la liste, ni dans la recherche, ni dans les
+    publications liées.
     """
-    stmt = (
-        select(Publication, Category.code)
-        .outerjoin(Category, Category.id == Publication.category_id)
-        .where(
-            Publication.status == "published",
+    conditions = [Publication.status == "published"]
+    if not include_demo:
+        conditions.append(
             or_(
                 Publication.source_key.is_(None),
                 Publication.source_key.not_like(f"{DEMO_PUBLICATION_PREFIX}%"),
-            ),
+            )
         )
+    stmt = (
+        select(Publication, Category.code)
+        .outerjoin(Category, Category.id == Publication.category_id)
+        .where(*conditions)
     )
     return stmt.order_by(Publication.published_at.desc().nulls_last(), Publication.id)
+
+
+async def _include_demo(session: AsyncSession) -> bool:
+    """Vrai en développement quand le seed de démonstration l'a activé.
+
+    Jamais en production : l'environnement prime sur le réglage.
+    """
+    if config.get_settings().is_production:
+        return False
+    return bool(await read_setting(session, "features", "demo_content", False))
 
 
 async def _publication_translations(
@@ -574,10 +592,13 @@ def _publication_summary(
     translation: EntityTranslation | None,
     is_fallback: bool,
     slugs: dict[str, str],
+    *,
+    featured: bool = False,
 ) -> dict[str, Any]:
     code = _publication_category(publication, category_code)
     return {
         "id": publication.id,
+        "featured": featured,
         "slug": _slug(translation),
         "slugs": slugs,
         "title": _text(translation, "title"),
@@ -598,6 +619,7 @@ def _related_publications(
     category_code: str | None,
     lang: str,
     default_lang: str,
+    featured_id: uuid.UUID | None,
 ) -> list[dict[str, Any]]:
     """Jusqu'à 3 publications publiées de la même catégorie, hors la courante.
 
@@ -618,7 +640,12 @@ def _related_publications(
             continue
         published = _published(by_lang)
         item = _publication_summary(
-            publication, code, chosen, is_fallback, _publication_slugs(by_lang)
+            publication,
+            code,
+            chosen,
+            is_fallback,
+            _publication_slugs(by_lang),
+            featured=publication.id == featured_id,
         )
         item["titles"] = {card_lang: _text(row, "title") for card_lang, row in published.items()}
         item["excerpts"] = {
@@ -654,7 +681,8 @@ async def publications(
     category: str | None,
 ) -> dict[str, Any]:
     offset = _decode_cursor(cursor)
-    stmt = _publication_rows()
+    featured_id = await featured_service.featured_publication_id(session)
+    stmt = _publication_rows(include_demo=await _include_demo(session))
     if category is not None:
         stmt = stmt.where(Category.code == category)
     rows = list((await session.execute(stmt.offset(offset).limit(limit + 1))).all())
@@ -679,6 +707,7 @@ async def publications(
                 chosen,
                 is_fallback,
                 _publication_slugs(by_lang),
+                featured=publication.id == featured_id,
             )
         )
     return {
@@ -702,7 +731,10 @@ async def publication_detail(
     scalaires restent ceux de la langue demandée (`lang`), donc la réponse d'un
     client existant ne change pas. `related` accompagne toujours le détail.
     """
-    rows = list((await session.execute(_publication_rows())).all())
+    featured_id = await featured_service.featured_publication_id(session)
+    rows = list(
+        (await session.execute(_publication_rows(include_demo=await _include_demo(session)))).all()
+    )
     entities = [row[0] for row in rows]
     translations = await _publication_translations(
         session, entities, await _publication_langs(session, lang, default_lang)
@@ -725,6 +757,7 @@ async def publication_detail(
             chosen,
             is_fallback,
             _publication_slugs(by_lang),
+            featured=publication.id == featured_id,
         )
         summary["body"] = _localized(chosen, "body", is_fallback)
         summary["author_name"] = _text(chosen, "author_name") or None
@@ -745,6 +778,7 @@ async def publication_detail(
             category_code=category_code,
             lang=lang,
             default_lang=default_lang,
+            featured_id=featured_id,
         )
         return summary
     raise ApiError(404, "CONTENT_NOT_FOUND", "Publication introuvable.")
@@ -841,6 +875,64 @@ async def page_detail(
     }
 
 
+def _partner_category(by_lang: dict[str, EntityTranslation]) -> str | None:
+    """Catégorie publiée d'un partenaire, dans la liste fermée.
+
+    La catégorie n'est pas traduite : elle est écrite dans les données de
+    chaque langue du partenaire. On lit la première version publiée qui en
+    porte une (FR d'abord), et une valeur hors liste est ignorée — le
+    partenaire reste visible, non classé.
+    """
+    for code in ("fr", "en"):
+        row = by_lang.get(code)
+        if row is None or row.published_data is None:
+            continue
+        value = row.published_data.get("category")
+        if value in PARTNER_CATEGORIES:
+            return str(value)
+    return None
+
+
+async def partner_categories(session: AsyncSession) -> dict[str, Any]:
+    """Catégories de partenaires représentées, une catégorie vide exclue.
+
+    Seules les catégories comptant au moins un partenaire visible sont
+    renvoyées : le client n'affiche jamais une puce qui mène à une liste vide.
+    L'ordre suit le réglage `partners` / `categories` (éditable dans les
+    Paramètres), sinon la liste fermée de référence.
+    """
+    configured = await read_setting(session, "partners", "categories", list(PARTNER_CATEGORIES))
+    order = [
+        code
+        for code in (configured if isinstance(configured, list) else PARTNER_CATEGORIES)
+        if code in PARTNER_CATEGORIES
+    ]
+
+    partners = list(
+        (await session.execute(select(Partner).where(Partner.is_active.is_(True)))).scalars()
+    )
+    translations = await _translations(
+        session,
+        entity_type="partner",
+        entity_ids=[partner.id for partner in partners],
+        langs=("fr", "en"),
+    )
+    counts: dict[str, int] = {}
+    for partner in partners:
+        by_lang = _published(translations.get(partner.id, {}))
+        if not by_lang:
+            continue
+        category = _partner_category(by_lang)
+        if category is not None:
+            counts[category] = counts.get(category, 0) + 1
+
+    return {
+        "items": [
+            {"code": code, "count": counts[code]} for code in order if counts.get(code, 0) > 0
+        ]
+    }
+
+
 async def partners_list(session: AsyncSession, *, lang: str, default_lang: str) -> dict[str, Any]:
     """Partenaires actifs triés par position, avec repli de langue explicite."""
     partners = list(
@@ -873,6 +965,7 @@ async def partners_list(session: AsyncSession, *, lang: str, default_lang: str) 
                 "website_url": partner.website_url,
                 "position": partner.position,
                 "is_active": partner.is_active,
+                "category": _partner_category(by_lang),
                 "is_fallback": fallback,
                 "translations": {
                     code: {
@@ -1023,7 +1116,9 @@ async def search(
                 }
             )
 
-    rows = list((await session.execute(_publication_rows())).all())
+    rows = list(
+        (await session.execute(_publication_rows(include_demo=await _include_demo(session)))).all()
+    )
     entities = [row[0] for row in rows]
     translations = await _publication_translations(session, entities, (lang, default_lang))
     for publication, _category in rows:

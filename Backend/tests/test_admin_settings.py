@@ -61,8 +61,10 @@ async def test_settings_list_groups(client: TestClient, auth_env) -> None:  # no
     assert response.status_code == 200
     groups = {group["group_key"]: group["settings"] for group in response.json()}
     # Groupes semés : les 3 du doc 15 + `contact.lead_alert_recipients`
-    # (tranche 2, valeur par défaut hors doc 15).
-    assert set(groups) == {"contact", "cookies", "identity", "ui_copy"}
+    # (tranche 2, valeur par défaut hors doc 15), puis les catégories de
+    # partenaires et le réglage de démonstration (ajouts postérieurs : la
+    # base de dev peut précéder un reseed, d'où l'inclusion et non l'égalité).
+    assert {"contact", "cookies", "identity", "ui_copy"} <= set(groups)
     assert groups["contact"]["lead_alert_recipients"] == []
     assert groups["identity"]["legal_name"] == "EXAUCE Audit & Conseils SAS"
     assert {"accept_label", "refuse_label", "custom_label", "custom_text"} <= set(groups["cookies"])

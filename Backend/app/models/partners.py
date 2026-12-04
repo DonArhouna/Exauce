@@ -25,6 +25,16 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Timestamped, UUIDPk
 
+#: Liste **fermée** des catégories de partenaires (contrat `PartnerCategory`).
+#: Conseil, Audit, Formation, Technologie, Institution.
+PARTNER_CATEGORIES: tuple[str, ...] = (
+    "advisory",
+    "audit",
+    "training",
+    "technology",
+    "institution",
+)
+
 
 class Partner(UUIDPk, Timestamped, Base):
     """Partenaire affiché sur `/partenaires` (FR) et `/partners` (EN).
@@ -70,4 +80,4 @@ class Partner(UUIDPk, Timestamped, Base):
     )
 
 
-__all__ = ["Partner"]
+__all__ = ["PARTNER_CATEGORIES", "Partner"]

@@ -23,7 +23,16 @@ router = APIRouter(prefix="/admin/settings", tags=["admin-settings"])
 
 #: Groupes ouverts au contrat (`GET /admin/settings/{group_key}` enum).
 GROUP_KEYS = frozenset(
-    {"identity", "contact", "cookies", "ui_copy", "features", "seo", "retention"}
+    {
+        "identity",
+        "contact",
+        "cookies",
+        "ui_copy",
+        "features",
+        "seo",
+        "retention",
+        "partners",
+    }
 )
 
 
