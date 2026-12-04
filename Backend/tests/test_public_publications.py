@@ -25,6 +25,7 @@ from app.core import config
 from app.core.config import Settings, get_settings
 from app.models.content import Category, Publication
 from app.models.i18n import EntityTranslation
+from app.models.site import SiteSetting
 
 PUBLICATIONS = f"{API_PREFIX}/publications"
 
@@ -200,7 +201,27 @@ async def test_liste_sert_les_slugs_et_ecarte_les_demonstrations(
     client: TestClient,
     session: AsyncSession,
 ) -> None:
-    """La liste porte les slugs par langue et ne sert jamais une démonstration."""
+    """La liste porte les slugs par langue et ne sert jamais une démonstration.
+
+    Les publications `pub-*` ne sont servies qu'en développement, quand le
+    réglage `features.demo_content` est actif (seed `--with-demo`). Ici il est
+    désactivé : le préfixe suffit à les écarter.
+    """
+    flag = (
+        await session.execute(
+            select(SiteSetting).where(
+                SiteSetting.group_key == "features",
+                SiteSetting.setting_key == "demo_content",
+            )
+        )
+    ).scalar_one_or_none()
+    if flag is None:
+        flag = SiteSetting(group_key="features", setting_key="demo_content", value={"value": False})
+        session.add(flag)
+    previous = flag.value
+    flag.value = {"value": False}
+    await session.commit()
+
     slug_fr, slug_en, _ = await _publication(session, category_code="legal")
     demo_slug, _, _ = await _publication(
         session, category_code="legal", source_key=f"pub-{uuid.uuid4().hex[:8]}"
@@ -214,6 +235,9 @@ async def test_liste_sert_les_slugs_et_ecarte_les_demonstrations(
     # Une publication de démonstration publiée par erreur ne fuit pas.
     assert demo_slug not in items
     assert client.get(f"{PUBLICATIONS}/{demo_slug}", params={"lang": "fr"}).status_code == 404
+
+    flag.value = previous
+    await session.commit()
 
 
 async def test_related_limite_aux_publiees_de_meme_categorie(

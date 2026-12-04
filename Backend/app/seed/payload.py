@@ -346,6 +346,17 @@ SETTINGS_TRANSLATABLE: dict[str, bool] = {
 # l'alerte « nouvelle demande ». Vide par defaut = resolution automatique
 # (comptes actifs `crm`, repli `admin`). Valeur enveloppee `{"value": []}`.
 SETTINGS_DEFAULTS: dict[tuple[str, str], Any] = {
+    # Catégories de partenaires proposées au filtre public (liste fermée).
+    ("partners", "categories"): [
+        "advisory",
+        "audit",
+        "training",
+        "technology",
+        "institution",
+    ],
+    # Démonstration servie par l'API en développement seulement ; le seed
+    # `--with-demo` la passe à True, la production l'ignore.
+    ("features", "demo_content"): False,
     ("contact", "lead_alert_recipients"): [],
     # Coordonnees affichees par le CTA de contact (repli : bureau siege).
     ("contact", "email"): "contact@exauceac.com",
@@ -846,20 +857,176 @@ def _apply_partners_copy(payload: SeedPayload) -> None:
             section["translations"][lang]["data"].update(copy.get(lang, {}))
 
 
+#: Publications de démonstration (`--with-demo`) : 6 publiées + 1 brouillon.
+#: Les 6 publiées permettent d'éprouver la pagination du frontend (6 cartes par
+#: page) avec l'API ; la 7e reste en brouillon pour voir le workflow. Toutes
+#: portent le préfixe `pub-` : `GET /publications` ne les sert qu'en
+#: développement (réglage `features.demo_content`), jamais en production.
+DEMO_PUBLICATIONS: tuple[dict[str, Any], ...] = (
+    {
+        "source_key": "pub-1",
+        "category": "governance",
+        "date": "2025-01-15",
+        "status": "published",
+        "slugs": {
+            "fr": "exemple-gouvernance-structure-des-assemblees",
+            "en": "sample-governance-shareholders-meetings",
+        },
+        "titles": {
+            "fr": "Exemple — Gouvernance : la structuration des assemblées",
+            "en": "Sample — Governance: structuring shareholders’ meetings",
+        },
+        "excerpts": {
+            "fr": "Exemple de publication. La structuration, l’organisation et le fonctionnement des assemblées des associés.",
+            "en": "Sample publication. Structuring, organizing and operating shareholders’ meetings.",
+        },
+    },
+    {
+        "source_key": "pub-2",
+        "category": "audit",
+        "date": "2025-02-15",
+        "status": "published",
+        "slugs": {
+            "fr": "exemple-cartographie-des-risques",
+            "en": "sample-risk-mapping",
+        },
+        "titles": {
+            "fr": "Exemple — Cartographie des risques",
+            "en": "Sample — Risk mapping",
+        },
+        "excerpts": {
+            "fr": "Exemple de publication. Élaboration, refonte ou mise à jour de cartographies des risques.",
+            "en": "Sample publication. Development, redesign or update of risk mappings.",
+        },
+    },
+    {
+        "source_key": "pub-3",
+        "category": "finance",
+        "date": "2025-03-15",
+        "status": "published",
+        "slugs": {"fr": "exemple-reporting-financier", "en": "sample-financial-reporting"},
+        "titles": {
+            "fr": "Exemple — Reporting financier",
+            "en": "Sample — Financial reporting",
+        },
+        "excerpts": {
+            "fr": "Exemple de publication. Mise en place, révision ou externalisation du reporting financier.",
+            "en": "Sample publication. Setting up, reviewing or outsourcing financial reporting.",
+        },
+    },
+    {
+        "source_key": "pub-4",
+        "category": "hr",
+        "date": "2025-04-15",
+        "status": "published",
+        "slugs": {
+            "fr": "exemple-ressources-humaines-cadrage",
+            "en": "sample-human-resources-scoping",
+        },
+        "titles": {
+            "fr": "Exemple — Ressources humaines : entretien de cadrage",
+            "en": "Sample — Human resources: scoping interview",
+        },
+        "excerpts": {
+            "fr": "Exemple de publication. Entretien de cadrage pour illustrer l’approche ressources humaines.",
+            "en": "Sample publication. Scoping interview illustrating the human resources approach.",
+        },
+    },
+    {
+        "source_key": "pub-5",
+        "category": "it",
+        "date": "2025-05-15",
+        "status": "published",
+        "slugs": {
+            "fr": "exemple-systemes-information-galerie",
+            "en": "sample-information-systems-gallery",
+        },
+        "titles": {
+            "fr": "Exemple — Systèmes d’information : galerie commentée",
+            "en": "Sample — Information systems: annotated gallery",
+        },
+        "excerpts": {
+            "fr": "Exemple de publication. Galerie d’illustrations pour un projet systèmes d’information.",
+            "en": "Sample publication. Illustration gallery for an information systems project.",
+        },
+    },
+    {
+        "source_key": "pub-6",
+        "category": "legal",
+        "date": "2025-06-15",
+        "status": "published",
+        "slugs": {
+            "fr": "exemple-juridique-fiscal-douze-reperes",
+            "en": "sample-legal-tax-twelve-markers",
+        },
+        "titles": {
+            "fr": "Exemple — Juridique et fiscal : douze repères",
+            "en": "Sample — Legal and tax: twelve markers",
+        },
+        "excerpts": {
+            "fr": "Exemple de publication. Douze repères pour parcourir les sujets juridiques et fiscaux.",
+            "en": "Sample publication. Twelve markers covering legal and tax topics.",
+        },
+    },
+    {
+        "source_key": "pub-7",
+        "category": "audit",
+        "date": "2025-07-15",
+        "status": "draft",
+        "slugs": {
+            "fr": "exemple-controle-interne-brouillon",
+            "en": "sample-internal-control-draft",
+        },
+        "titles": {
+            "fr": "Exemple — Contrôle interne (brouillon)",
+            "en": "Sample — Internal control (draft)",
+        },
+        "excerpts": {
+            "fr": "Exemple de publication en brouillon : visible seulement dans le back-office.",
+            "en": "Sample draft publication: visible in the back office only.",
+        },
+    },
+)
+
+
 def _build_publications(content: dict[str, Any]) -> list[dict[str, Any]]:
-    """3 publications « Exemple » (Q-104) — uniquement avec --with-demo."""
+    """7 publications de démonstration (Q-104) — uniquement avec --with-demo.
+
+    6 sont publiées (pagination du frontend à 6 cartes) et la 7e reste en
+    brouillon. `content["PUBLICATIONS_MOCK"]` ne fournit que 3 entrées
+    historiques ; les textes de démonstration viennent donc de
+    `DEMO_PUBLICATIONS`, et `_apply_editorial` continue d'écraser les champs
+    éditoriaux des identifiants qu'il connaît.
+    """
+    known = {pub["id"]: pub for pub in content["PUBLICATIONS_MOCK"]}
     publications: list[dict[str, Any]] = []
-    for pub in content["PUBLICATIONS_MOCK"]:
+    for demo in DEMO_PUBLICATIONS:
+        legacy = known.get(demo["source_key"], {})
+        titles = dict(demo["titles"])
+        excerpts = dict(demo["excerpts"])
+        if legacy:
+            titles = {lang: legacy["title"][lang] for lang in LANGS}
+            excerpts = {lang: legacy["excerpt"][lang] for lang in LANGS}
+        translations: dict[str, dict[str, Any]] = {}
+        for lang in LANGS:
+            translation = _translation(demo["slugs"][lang], demo["status"])
+            translation["data"].update(
+                {
+                    "title": titles[lang],
+                    "excerpt": excerpts[lang],
+                    "author_name": demo.get("author"),
+                }
+            )
+            translations[lang] = translation
         publications.append(
             {
-                "source_key": pub["id"],
-                "category": pub["category"],
-                "status": "draft",
-                "published_at": pub["date"],
-                # author_id reste NULL (Q-105) : variante data.author_name (doc 13) ;
-                # seul pub-1 porte un `author` dans le frontend.
-                "author_name": pub.get("author"),
-                "translations": {lang: _translation(pub["slug"][lang], "draft") for lang in LANGS},
+                "source_key": demo["source_key"],
+                "category": demo["category"],
+                "status": demo["status"],
+                "published_at": demo["date"],
+                # author_id reste NULL (Q-105) : variante data.author_name (doc 13).
+                "author_name": demo.get("author"),
+                "translations": translations,
             }
         )
     return publications
@@ -1015,7 +1182,7 @@ def _build_demo_users() -> list[dict[str, Any]]:
 
 
 def build_payload(*, with_demo: bool = False) -> SeedPayload:
-    """Construit le payload complet ; `with_demo` ajoute les 3 publications."""
+    """Construit le payload complet ; `with_demo` ajoute les 7 publications."""
     content = _load("content_data.json")
     editorial = _load("editorial_i18n.json")
     section_types_raw = _load("section_types.json")
@@ -1054,6 +1221,16 @@ def build_payload(*, with_demo: bool = False) -> SeedPayload:
     _apply_editorial(rows, payload)
     _apply_base(payload, content)
     _apply_partners_copy(payload)
+
+    if with_demo:
+        # La démonstration n'est servie par l'API qu'en développement : le
+        # réglage l'ouvre, `is_production` la referme quoiqu'il arrive.
+        for setting in payload.settings:
+            if (setting["group_key"], setting["setting_key"]) == (
+                "features",
+                "demo_content",
+            ):
+                setting["value"] = {"value": True}
 
     payload.editorial_targets = len(rows)
     payload.editorial_keys = len({row["key"] for row in rows})

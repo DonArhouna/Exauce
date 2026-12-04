@@ -10,10 +10,13 @@ Règles de sélection (doc 13 §6, mission Frontend 2026-11-07) :
   prestations), statut `published` ;
 - **interventions** et **secteurs** : les lignes semées (2 et 3), traduction
   publiée obligatoire ;
-- **publications** : `status='published'` **uniquement**. Les 3 publications
-  de démonstration sont `draft` : elles sont donc absentes. La colonne
-  `is_demo` n'existe pas encore en base (elle est prévue par la migration
-  0002) ; le filtre est activé automatiquement dès qu'elle existe.
+- **publications** : `status='published'` **uniquement**, et jamais une
+  publication de démonstration (`source_key` `pub-*`) : le sitemap est une
+  surface de production, il ne référence aucune donnée fictive — même en
+  développement, où l'API publique peut servir la démonstration pour éprouver
+  la pagination. La colonne `is_demo` n'existe pas encore en base (elle est
+  prévue par la migration 0002) ; le filtre est activé automatiquement dès
+  qu'elle existe.
 
 Le flux reprend le format du `generate-sitemap.mjs` du Frontend : une entrée
 `<url>` par paire logique FR/EN, `<loc>` sur la version FR et deux
@@ -28,7 +31,7 @@ from dataclasses import dataclass
 from typing import Any
 from xml.sax.saxutils import escape
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.content import (
@@ -227,8 +230,14 @@ async def _sector_entries(session: AsyncSession) -> list[SitemapUrl]:
 
 
 def _published_publications() -> Any:
-    """Publications publiées ; `is_demo` exclu dès que la colonne existe."""
-    stmt = select(Publication.id, Publication.published_at).where(Publication.status == "published")
+    """Publications publiées, hors démonstration ; `is_demo` exclu s'il existe."""
+    stmt = select(Publication.id, Publication.published_at).where(
+        Publication.status == "published",
+        or_(
+            Publication.source_key.is_(None),
+            Publication.source_key.not_like("pub-%"),
+        ),
+    )
     is_demo = getattr(Publication, "is_demo", None)
     if is_demo is not None:
         stmt = stmt.where(is_demo.is_(False))

@@ -32,7 +32,8 @@ def test_payload_without_demo_has_no_publications() -> None:
     production = build_payload(with_demo=False)
     assert production.publications == []
     assert production.demo_users == []
-    assert len(build_payload(with_demo=True).publications) == 3
+    # 6 publications de démonstration publiées + 1 brouillon.
+    assert len(build_payload(with_demo=True).publications) == 7
     assert len(build_payload(with_demo=True).demo_users) == 5
     # Permissions : registre fermé, identique en production (pas de démo dedans).
     assert len(production.permissions) == 95
@@ -134,11 +135,11 @@ async def test_production_run_inserts_no_publications(session: AsyncSession) -> 
     before = int(
         (await session.execute(select(func.count()).select_from(Publication))).scalar_one()
     )
-    assert before == 3
+    assert before == 7
 
     stats = await run_seed(session, production=True)
     after = int((await session.execute(select(func.count()).select_from(Publication))).scalar_one())
-    assert after == before == 3
+    assert after == before == 7
     assert "publications" not in stats.created
     assert "publications" not in stats.updated
 

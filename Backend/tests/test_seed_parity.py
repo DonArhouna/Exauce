@@ -75,8 +75,11 @@ def test_payload_parity_table() -> None:
     assert sum(1 for s in payload.sectors if s["kind"] == "subcategory") == 9
     assert all(s["approved"] is False for s in payload.sectors)
     assert len(payload.categories) == 6
-    assert len(payload.publications) == 3
-    assert all(p["status"] == "draft" for p in payload.publications)
+    # 7 publications de démonstration : 6 publiées (pagination) + 1 brouillon.
+    assert len(payload.publications) == 7
+    assert sum(1 for p in payload.publications if p["status"] == "published") == 6
+    assert sum(1 for p in payload.publications if p["status"] == "draft") == 1
+    assert all(p["source_key"].startswith("pub-") for p in payload.publications)
     assert len(payload.offices) == 1 and payload.offices[0]["is_headquarters"]
     assert len(payload.team_members) == 1 and payload.team_members[0]["is_founder"]
     assert len(payload.partners) == 8
@@ -338,8 +341,9 @@ async def test_db_parity_counts(seeded: AsyncSession) -> None:
     assert await _count(seeded, Sector, Sector.kind == "subcategory") == 9
     assert await _count(seeded, Sector, Sector.approved.is_(True)) == 0
     assert await _count(seeded, Category) == 6
-    assert await _count(seeded, Publication) == 3
-    assert await _count(seeded, Publication, Publication.status == "draft") == 3
+    assert await _count(seeded, Publication) == 7
+    assert await _count(seeded, Publication, Publication.status == "published") == 6
+    assert await _count(seeded, Publication, Publication.status == "draft") == 1
     assert await _count(seeded, Office) == 1
     assert await _count(seeded, Office, Office.is_headquarters.is_(True)) == 1
     assert await _count(seeded, TeamMember) == 1
@@ -350,7 +354,8 @@ async def test_db_parity_counts(seeded: AsyncSession) -> None:
     assert await _count(seeded, Redirect, Redirect.status_code == 301) == 4
     assert await _count(seeded, Language) == 2
     assert await _count(seeded, Language, Language.is_default.is_(True)) == 1
-    assert await _count(seeded, SiteSetting) == 14  # 11 du doc 15 + 3 du CTA contact
+    # 14 précédents + catégories de partenaires + réglage de démonstration.
+    assert await _count(seeded, SiteSetting) == 16
     assert await _count(seeded, SiteSetting, SiteSetting.group_key == "legal") == 0
     recipients = (
         await seeded.execute(
@@ -371,7 +376,7 @@ async def test_db_parity_counts(seeded: AsyncSession) -> None:
     assert await _count(seeded, User, User.email.like("demo-%")) == 5
     assert await _count(seeded, UserRole) == 6
     # Décision Q-105/U1 : auteur des publications = compte fondateur.
-    assert await _count(seeded, Publication, Publication.author_id.is_not(None)) == 3
+    assert await _count(seeded, Publication, Publication.author_id.is_not(None)) == 7
 
     legal_page = (
         await seeded.execute(select(Page).where(Page.page_key == "legal_notice"))
