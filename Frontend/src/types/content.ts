@@ -142,6 +142,8 @@ export interface Publication {
   coverId?: string;
   /** statut éditorial backend-ready */
   status: 'draft' | 'published';
+  /** Publication mise en avant (« à la une ») ; à défaut, la plus récente. */
+  featured?: boolean;
   /** Contenu de repli de démonstration : le badge « Exemple » reste affiché. */
   sample?: boolean;
   /** Publications liées servies par `GET /publications/{slug}` (même catégorie). */
@@ -174,10 +176,21 @@ export interface TeamMember {
   linkedinUrl?: string;
 }
 
+/**
+ * Catégories de partenaires — liste fermée (Conseil, Audit, Formation,
+ * Technologie, Institution). Le contrat ne la sert pas encore : `category`
+ * reste optionnelle et vient de la démo en développement.
+ */
+export type PartnerCategory = 'advisory' | 'audit' | 'training' | 'technology' | 'institution';
+
 /** Partenaire — repli local quand `GET /partners` est indisponible. */
 export interface Partner {
   id: string;
+  /** code stable côté backend (`source_key` du seed), utile au rapprochement. */
+  code?: string;
   name: string;              // nom générique fictif, ex. "Partenaire Alpha"
+  /** catégorie d'affichage, absente tant que le contrat ne la porte pas. */
+  category?: PartnerCategory;
   logo: string;              // chemin local dans /public/partners/
   alt: LocalizedText;        // texte alternatif FR/EN
   description: LocalizedText;

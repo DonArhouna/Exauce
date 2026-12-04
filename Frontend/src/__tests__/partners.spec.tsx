@@ -7,7 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import PartnersPage from '@/pages/PartnersPage';
 import { LogoMarquee } from '@/components/ui/LogoMarquee';
-import { PARTNERS_MOCK } from '@/data/content.data';
+import { PARTNERS_MOCK } from '@/data/partners.demo';
 
 describe('Page Partenaires', () => {
   beforeEach(async () => {

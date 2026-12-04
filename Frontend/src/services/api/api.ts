@@ -13,6 +13,7 @@ import {
 import type { components } from './generated/schema';
 import { API_URL } from './client';
 import { PUBLICATION_CATEGORIES } from '@/data/content.data';
+import { isPartnerCategory } from '@/lib/partners';
 
 export type PageDetail = components['schemas']['PageDetail'];
 
@@ -30,6 +31,8 @@ interface PublicationApiSummary {
   published_at: string | null;
   cover_url: string | null;
   is_fallback: boolean;
+  /** Publication « à la une » — servie par un contrat à venir. */
+  featured?: boolean;
 }
 
 /** Élément lié : résumé + cartes par langue (`titles`, `excerpts`). */
@@ -150,6 +153,7 @@ function mapPublication(item: PublicationApiSummary, demo: Publication[]): Publi
     category: publicationCategory(item),
     date: publicationDate(item.published_at),
     status: 'published',
+    featured: item.featured === true,
     ...simulatedMedia(slug, demo),
   };
 }
@@ -169,6 +173,7 @@ function mapRelated(card: PublicationApiCard, demo: Publication[]): Publication 
     category: publicationCategory(card),
     date: publicationDate(card.published_at),
     status: 'published',
+    featured: card.featured === true,
     ...simulatedMedia(slug, demo),
   };
 }
@@ -263,6 +268,7 @@ export async function fetchPublicationBySlug(slug: string): Promise<Publication 
     category: publicationCategory(detail),
     date: publicationDate(detail.published_at),
     status: 'published',
+    featured: detail.featured === true,
     ...simulatedMedia(slugs, demo),
     body: body.fr || body.en ? body : undefined,
     author: author || undefined,
@@ -359,6 +365,8 @@ export async function fetchPage(
 interface PartnerApiItem {
   id: string;
   code: string | null;
+  /** Catégorie de la liste fermée — servie par un contrat à venir. */
+  category?: string | null;
   logo_media_id: string | null;
   website_url: string | null;
   position: number;
@@ -371,6 +379,9 @@ function mapPartner(item: PartnerApiItem): Partner {
   const en = item.translations.en ?? { name: '', description: '' };
   return {
     id: item.id,
+    code: item.code ?? undefined,
+    // Liste fermée : une valeur inconnue est ignorée, jamais affichée brute.
+    category: isPartnerCategory(item.category) ? item.category : undefined,
     logo: item.logo_media_id ? `/medias/${item.logo_media_id}` : '',
     alt: { fr: fr.name, en: en.name },
     name: fr.name,

@@ -3,13 +3,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Garde du bundle : aucune publication de démonstration en production.
+ * Garde du bundle : aucune donnée de démonstration en production.
  *
- * La démo n'est chargée qu'en développement (`loadDemoPublications` derrière
- * `import.meta.env.DEV`) et les pages affichent un état d'erreur quand l'API est
- * injoignable. Cette vérification échoue si le bundle livré contient encore un
- * slug de démonstration — même garde que `check-bundle.mjs` du Backoffice pour
- * les mots de passe du mock.
+ * Publications et partenaires de démo ne sont chargés qu'en développement
+ * (`loadDemoPublications` / `loadDemoPartners`, derrière `import.meta.env.DEV`)
+ * et les pages affichent un état d'erreur quand l'API est injoignable. Cette
+ * vérification échoue si le bundle livré contient encore un slug de publication
+ * ou un nom de partenaire fictif — même garde que `check-bundle.mjs` du
+ * Backoffice pour les mots de passe du mock.
  */
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -33,6 +34,16 @@ function filesUnder(directory) {
   });
 }
 
+// Partenaires fictifs : le nom est la marque stable du module de démo.
+const partnerSource = readFileSync(join(root, 'src/data/partners.demo.ts'), 'utf8');
+const partnerNames = [
+  ...partnerSource.matchAll(/name:\s*'([^']+)'/g),
+].map((match) => match[1]);
+
+if (partnerNames.length === 0) {
+  throw new Error('Aucun nom de partenaire de démonstration trouvé dans le module de démo.');
+}
+
 const bundle = filesUnder(dist)
   .filter((path) => /\.(js|html|css)$/.test(path))
   .map((path) => readFileSync(path, 'utf8'))
@@ -47,4 +58,15 @@ if (leaked.length > 0) {
   );
 }
 
-console.log(`Bundle de production vérifié : ${slugs.length} slugs de démonstration absents.`);
+const leakedPartners = partnerNames.filter((name) => bundle.includes(name));
+if (leakedPartners.length > 0) {
+  throw new Error(
+    `Bundle de production : ${leakedPartners.length} nom(s) de partenaire de démonstration présent(s) (${leakedPartners
+      .slice(0, 3)
+      .join(', ')}…).`,
+  );
+}
+
+console.log(
+  `Bundle de production vérifié : ${slugs.length} slugs de publication et ${partnerNames.length} noms de partenaire de démonstration absents.`,
+);
