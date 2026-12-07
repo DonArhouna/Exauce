@@ -1,8 +1,10 @@
 # Reste réellement à faire pour boucler le projet
 
-Date : 2026-12-04 (mise à jour des compteurs et de la tranche 1–6). Périmètre :
-dépôt `main`, 47 commits d'avance sur `origin/main`, rien de poussé par l'agent. Aucune date n'est proposée : les
-durées dépendent de décisions et de contenus qui ne sont pas dans le dépôt.
+Date : 2026-12-07 (compteurs du script, connexion des trois applications).
+Périmètre : dépôt `main`, à jour de `origin/main` (`6243d59` au moment du
+relevé ; la CI a été relancée après correction du moyen de paiement GitHub, ses
+logs sont attendus). Aucune date n'est proposée : les durées dépendent de
+décisions et de contenus qui ne sont pas dans le dépôt.
 
 **Comment lire les taux.** Chaque phase a un critère explicite et un rapport
 « critères remplis / critères listés ». Ce n'est ni un pourcentage de temps ni
@@ -95,8 +97,9 @@ suivants citent ce script plutôt que de recompter à la main.
   (lint/tests backend, frontend, backoffice, sécurité, contrat, docker).
 - **Reste.** Aucun environnement servi : pas d'hébergement, pas de domaine ni
   TLS, pas de secrets de production, pas de sauvegarde de base, pas de
-  supervision, **CI non vérifiée sur les 40 commits** (aucun run vert constaté
-  depuis la machine de l'agent).
+  supervision, **CI non constatée verte** : le moyen de paiement GitHub a été
+  corrigé le 2026-12-07 et le run relancé, ses logs ne sont pas encore
+  parvenus.
 - **Preuve.** `.github/workflows/ci.yml` ; `Backend/Dockerfile` ; aucun
   `deploy` dans le dépôt.
 
@@ -113,11 +116,11 @@ suivants citent ce script plutôt que de recompter à la main.
 ### 7. Qualité — 6 critères sur 10
 
 - **Fait.** Backend : `ruff format --check`, `ruff check`, `mypy` à 0 erreur,
-  **273 tests collectés / 271 passés / 2 sautés** (run
-  `Backend/test-runs/20261204T123120Z`). Frontend : eslint, `tsc -b`, **111
-  tests** (20 fichiers), build Vite et garde de bundle. Backoffice : **93 tests**
-  (93/93, relancés le 2026-12-04), aucun fichier modifié. Pip-audit vert après
-  retrait de `time-machine`.
+  **281 tests collectés / 279 passés / 2 sautés** (run du 2026-12-07, 5 tests
+  d'intégration compris). Frontend : eslint, `tsc -b`, **120 tests** (22
+  fichiers), build Vite et garde de bundle. Backoffice : **97 tests** (97/97,
+  relancés le 2026-12-07), aucun fichier modifié. Pip-audit vert après retrait
+  de `time-machine`.
 - **Reste.** CI non constatée verte ; pas de seuil de couverture appliqué ;
   avertissements Spectral non bloquants ; pas d'audit d'accessibilité
   (RGAA/WCAG) ; vérification visuelle partielle (voir §e).
@@ -227,8 +230,9 @@ assumées, notifications et exports avancés.
 
 - **Tests sautés** : 2 sur 273 en local, faute de PostgreSQL joignable
   (`conftest.py`, `_connect_or_skip`) ; ils tournent en CI avec le service.
-- **CI non vérifiée** : aucun run vert constaté sur les 40 commits ; les jobs
-  Spectral et types générés n'ont pas été rejoués localement.
+- **CI non constatée verte** : moyen de paiement corrigé le 2026-12-07, run
+  relancé, logs attendus. Spectral et les types générés sont désormais
+  rejouables localement (`node scripts/contract-guard.mjs`).
 - **Avertissements Spectral** : `operation-description` sur les routes
   d'administration et composants non utilisés, non bloquants (doc 11 / note CI).
 - **Vérifications visuelles** : captures à 360 px (FR) et 1280 px (FR/EN) des
@@ -278,4 +282,33 @@ assumées, notifications et exports avancés.
 | 10 §3 | écrans Publications, Médiathèque, Redirections, Publication, Utilisateurs, Rôles, Audit | tous « bientôt disponible » ; esquisses non reprises |
 | 13 §5 | 6 catégories / **3 publications** importées, sitemap **29** URL | **7** publications de démonstration au seed (6 publiées, 1 brouillon) et 6 dans la démo frontend ; sitemap statique à **33** URL, doublé par la route dynamique |
 | 15 / 16 | contenu intégralement éditable, `nav_label` servi | 10 blocs sur 33 lus par le site ; `nav_label` lu par aucune page ; 0/82 sur la couverture publique |
-| 17 §5 | prérendu au build retenu (Q-107) | non implémenté : SPA Vite, SEO posé côté client |
+| 17 §5 | prérendu au build retenu (Q-107) | non implémenté : SPA Vite, SEO posé côté client (note `prerendu-ssg.md`) |
+| 02 §A (EF-105) / 06 | ancienne URL d'un contenu renommé → 301 | la table `redirects` est écrite, mais aucune route publique ne la lit : 404 |
+| 10 §2 | matrice RBAC (admin = `pages: publish`, reviewer = `review`) | conforme au code ; l'écran Pages n'explique pas le 403 d'approbation à un admin |
+
+## g. Intégration des trois applications (2026-12-07)
+
+- **Pile locale.** `compose.yaml` à la racine : PostgreSQL, MailHog, `migrate`
+  (Alembic + seed), API, Frontend et Backoffice ; une commande
+  `docker compose up --build`, ports 8000 / 5173 / 5174 / 8025 documentés dans
+  `README.md`. `Backend/Dockerfile` copie désormais `alembic.ini` et `alembic/`
+  pour le service de migration. **Non exécutée** : le moteur Docker du poste
+  était arrêté au moment du relevé.
+- **Configuration retenue.** CORS explicite côté API (`allow_credentials`,
+  jamais de joker), aucun proxy de développement : les deux interfaces vivent
+  sur des origines distinctes en développement comme en production. Cookies
+  testés dans les deux configurations (`test_integration_config.py`) :
+  host-only sur localhost, `Domain=.exauceac.com` + `Secure` en production ;
+  refus 403 sans `X-CSRF-Token` déjà couvert par `test_csrf.py`.
+- **Parcours de bout en bout.** `Backend/scripts/e2e_integration.py` contre
+  l'API réelle et PostgreSQL : **35 étapes prouvées, 1 écart, 0 échec**
+  (invitation, activation, MFA, codes de secours, édition FR/EN, relecture,
+  approbation, publication, brouillon invisible, contact, alerte sans donnée
+  personnelle, export CSV, refus RBAC, refus CSRF). Écart : 301 absent (ci-dessus).
+  Non vérifiés : rendu navigateur du Frontend, IHM MailHog, pile Docker.
+- **Garde du contrat.** `scripts/contract-guard.mjs` : régénère les deux clients
+  dans un dossier temporaire et exige, pour chaque opération, une route exposée
+  ou `x-status: a-venir` (36 opérations marquées). 124 opérations, 88 servies.
+- **Détail des écarts.** `integration-ecarts.md` (cause, gravité, correction).
+  Deux écarts de configuration corrigés : lien d'invitation vers le Backoffice
+  (5174) et `EXAUCE_ADMIN_BASE_URL` par défaut.
