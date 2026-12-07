@@ -14,7 +14,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Response
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
@@ -59,23 +59,33 @@ async def get_services_tree(
     return JSONResponse(content=jsonable_encoder(payload), headers={"ETag": etag})
 
 
-@router.get("/familles/{slug}", summary="Détail d'une famille de services")
+@router.get("/familles/{slug}", summary="Détail d'une famille de services", response_model=None)
 async def get_family(
     db: Annotated[AsyncSession, Depends(get_session)],
     slug: SlugPath,
     lang: LangQuery = None,
-) -> dict[str, Any]:
+) -> Response | dict[str, Any]:
     requested, default = await public_content.resolve_lang(db, lang)
+    redirect_target = await public_content.resolve_redirect(
+        db, f"/familles/{slug}", requested
+    )
+    if redirect_target:
+        return RedirectResponse(redirect_target, status_code=301)
     return await public_content.family_detail(db, slug=slug, lang=requested, default_lang=default)
 
 
-@router.get("/domains/{slug}", summary="Détail d'un domaine (EF-102)")
+@router.get("/domains/{slug}", summary="Détail d'un domaine (EF-102)", response_model=None)
 async def get_domain(
     db: Annotated[AsyncSession, Depends(get_session)],
     slug: SlugPath,
     lang: LangQuery = None,
-) -> dict[str, Any]:
+) -> Response | dict[str, Any]:
     requested, default = await public_content.resolve_lang(db, lang)
+    redirect_target = await public_content.resolve_redirect(
+        db, f"/domains/{slug}", requested
+    )
+    if redirect_target:
+        return RedirectResponse(redirect_target, status_code=301)
     return await public_content.domain_detail(db, slug=slug, lang=requested, default_lang=default)
 
 
@@ -134,15 +144,21 @@ async def list_publications(
     )
 
 
-@router.get("/publications/{slug}", summary="Détail d'une publication (EF-105)")
+@router.get("/publications/{slug}", summary="Détail d'une publication (EF-105)", response_model=None)
 async def get_publication(
     db: Annotated[AsyncSession, Depends(get_session)],
     slug: SlugPath,
     lang: DetailLangQuery = None,
-) -> dict[str, Any]:
+) -> Response | dict[str, Any]:
     """`lang=all` : toutes les langues publiées dans une seule réponse."""
     all_langs = lang == "all"
     requested, default = await public_content.resolve_lang(db, None if all_langs else lang)
+    redirect_lang = None if all_langs else requested
+    redirect_target = await public_content.resolve_redirect(
+        db, f"/publications/{slug}", redirect_lang
+    )
+    if redirect_target:
+        return RedirectResponse(redirect_target, status_code=301)
     return await public_content.publication_detail(
         db,
         slug=slug,
@@ -152,13 +168,18 @@ async def get_publication(
     )
 
 
-@router.get("/pages/{key}", summary="Page éditoriale et sections (EF-107/108)")
+@router.get("/pages/{key}", summary="Page éditoriale et sections (EF-107/108)", response_model=None)
 async def get_page(
     db: Annotated[AsyncSession, Depends(get_session)],
     key: str,
     lang: LangQuery = None,
-) -> dict[str, Any]:
+) -> Response | dict[str, Any]:
     requested, default = await public_content.resolve_lang(db, lang)
+    redirect_target = await public_content.resolve_redirect(
+        db, f"/pages/{key}", requested
+    )
+    if redirect_target:
+        return RedirectResponse(redirect_target, status_code=301)
     return await public_content.page_detail(db, key=key, lang=requested, default_lang=default)
 
 

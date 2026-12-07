@@ -29,7 +29,7 @@ from app.models.content import (
     Publication,
     Sector,
 )
-from app.models.i18n import EntityTranslation, Language
+from app.models.i18n import EntityTranslation, Language, Redirect
 from app.models.partners import PARTNER_CATEGORIES, Partner
 from app.models.site import Office, SiteSetting, TeamMember
 from app.services import featured as featured_service
@@ -59,6 +59,30 @@ async def resolve_lang(session: AsyncSession, lang: str | None) -> tuple[str, st
     if active is None:
         raise ApiError(422, "UNKNOWN_LANG", f"Langue inconnue ou inactive : {lang}.")
     return lang, default
+
+
+async def resolve_redirect(
+    session: AsyncSession, old_path: str, lang: str | None = None
+) -> str | None:
+    """Vérifie si `old_path` correspond à une ligne de la table `redirects`.
+
+    Tente d'abord avec le préfixe de langue (ex. `/fr/ancien-slug`), puis sans.
+    Retourne le `target_path` si trouvé, `None` sinon.
+    """
+    candidates: list[str] = []
+    if lang:
+        candidates.append(f"/{lang}{old_path}")
+    candidates.append(old_path)
+
+    for candidate in candidates:
+        row = (
+            await session.execute(
+                select(Redirect).where(Redirect.old_path == candidate)
+            )
+        ).scalar_one_or_none()
+        if row is not None:
+            return row.target_path
+    return None
 
 
 async def active_languages(session: AsyncSession) -> list[dict[str, Any]]:
