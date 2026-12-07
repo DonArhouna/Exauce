@@ -42,9 +42,9 @@ utilisées.
 | `/admin/users/{id}/mfa/reset` | POST | module Utilisateurs non commencé |
 | `/admin/search` | GET | pas de recherche globale en Backoffice |
 | `/admin/publications` | GET, POST | écran Publications non commencé (3c) |
-| `/admin/publications/{id}/media` | GET, POST | tranche média dégelée (2026-12-07), non commencée : migration 0002 en attente de « note validée » |
+| `/admin/publications/{id}/media` | GET, POST | tranche média **validée le 2026-12-07**, non commencée : migration 0002 puis pipeline |
 | `/admin/publications/{id}/media/{media_id}` | DELETE, PATCH | idem |
-| `/admin/media/limits` | GET | limite connue en dur (`MAX_UPLOAD_BYTES`) |
+| `/admin/media/limits` | GET | limite connue en dur (`MAX_UPLOAD_BYTES`) ; valeurs de la note média validée à exposer |
 | `/admin/redirects` | GET, POST | écran Redirections non commencé |
 | `/admin/redirects/{id}` | DELETE | idem |
 | `/admin/users` | GET, POST | module Utilisateurs non commencé |

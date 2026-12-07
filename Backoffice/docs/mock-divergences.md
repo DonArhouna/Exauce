@@ -37,10 +37,11 @@ hors ligne.
   `ROLE_PERMISSIONS`) ne donne à `admin` que `pages:publish`,
   `publications:publish` et huit modules, **sans `media` ni `leads`**. Le mock
   suit la décision, pas le seed. À transmettre au Backend.
-- **`editor` et `media`** : décision du propriétaire — `media:view`,
-  `media:create`, `media:edit`, **sans `media:delete`** (suppression réservée à
-  `admin`). Le seed actuel donne `media` complet à `editor` ; à transmettre au
-  Backend.
+- **`editor` et `media`** : décision du propriétaire (2026-12-07) — **`admin`
+  est le seul téléverseur** ; `editor` n'a **aucun écran de téléversement** et
+  la route d'envoi contrôle le rôle `admin`. La **matrice n'est pas modifiée**
+  (le seed garde `media:view|create|edit` pour `editor`, suppression réservée à
+  `admin`) ; le contrôle de rôle prime sur l'appel direct.
 - **`viewer`** : le seed ne donne aucune permission. Le compte de démo
   `lecteur@exauceac.com` du mock conserve `pages:view` et `publications:view`
   (nécessaire aux tests du tableau de bord et de l'écran Pages). Écart connu.

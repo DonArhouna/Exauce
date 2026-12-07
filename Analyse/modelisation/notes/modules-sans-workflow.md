@@ -73,7 +73,7 @@ sort tout secteur ayant au moins une version publiée. Le passer à `true` exige
 
 Médias **hors de cette tranche** : `logo_media_id` (partenaires) et `media_id`
 (équipe) restent dans le contrat mais ne sont pas éditables à l'écran. La
-tranche média est **dégelée depuis le 2026-12-07** (note
-`conception-medias-images-videos.md`) mais n'est pas commencée : aucun code
-avant la mention « note validée ». Aucun binaire en base, seulement des chemins
-relatifs.
+tranche média est **validée le 2026-12-07** (note
+`conception-medias-images-videos.md`) et non commencée : migration 0002 puis
+pipeline. Périmètre visuel v1 : publications, logos de partenaires, photo du
+fondateur. Aucun binaire en base, seulement des chemins relatifs.

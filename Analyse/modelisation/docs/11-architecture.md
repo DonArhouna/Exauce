@@ -152,6 +152,26 @@ conteneur dédié avant la bascule (§9).
   tableau de bord ;
 - runbook de restauration écrit pas à pas et répété.
 
+### 6.1 Décisions du propriétaire (2026-12-07)
+
+- **Base** : sauvegarde **chaque jour** (`pg_dump -Fc` chiffré), copies **hors
+  du serveur** (restic, §6), rétention **7 quotidiennes + 4 hebdomadaires**
+  (RPO ≤ 24 h).
+- **Médias** : sauvegarde **incrémentale séparée** de celle de la base. Les
+  fichiers sont nommés par **empreinte SHA-256** et ne sont **jamais réécrits**
+  (un contenu modifié est un nouveau fichier) : l'incrémental est donc sûr et
+  ne recopie que les nouveautés. Copies **hors du serveur**, même rétention
+  7 + 4. Volume de référence : 2,5 Go au plafond de 5 vidéos de 500 Mo
+  (note `conception-medias-images-videos.md` §4.1).
+- **Test de restauration avant la mise en ligne** : base restaurée sur un
+  environnement neuf, un échantillon de médias récupéré et vérifié par son
+  SHA-256 ; la procédure est écrite pas à pas (runbook) et exécutée avant
+  l'ouverture. Le test mensuel de restauration (SC-511) reste en vigueur.
+- **Accès d'administration** : les **codes de secours MFA** du compte `admin`
+  sont **conservés hors ligne** (papier ou coffre), jamais dans le dépôt, le
+  serveur ni le back-office ; perte du second facteur = réinitialisation MFA
+  par un `super_admin` (doc 09 §2, R-05).
+
 ## 7. Stockage des fichiers (ADR-010)
 
 ```admonition success title="ADR-010 · Volume local + interface de stockage basculable"

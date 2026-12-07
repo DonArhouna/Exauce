@@ -1,9 +1,9 @@
 # Note de conception — images et vidéos dans les sections
 
-> **Statut : dégelée le 2026-12-07 par le propriétaire (première mise en ligne
-> avec images et 3 à 5 vidéos) ; aucune migration 0002 ni code média avant la
-> mention « note validée ».** Les valeurs de §4 et §5 sont des **décisions**,
-> plus des propositions, et vivent en configuration (§5.8).
+> **Statut : validée le 2026-12-07 par le propriétaire (première mise en ligne
+> avec images et 3 à 5 vidéos) ; la tranche médias est ouverte au code.**
+> Les valeurs de §4 et §5 sont des **décisions**, plus des propositions, et
+> vivent en configuration (§5.8).
 > Branche `backend/main`. S'appuie sur la doc 06 (§2.6 médias), la page 10
 > (matrice RBAC), la page 09 (§stockage, ClamAV) et le document des besoins
 > Backoffice `Backoffice/docs/contract-needs-media.md`.
@@ -15,7 +15,7 @@ base, noms SHA-256, sous-dossiers année/mois, racine en variable
 d'environnement, volume Docker persistant, `.gitignore`, sauvegarde incluse ;
 MP4 (H.264) + WebM sans transcodage, affiche obligatoire, lecture par requêtes
 plage (Range) côté Nginx ; suppression physique d'un fichier uniquement quand
-plus aucune référence. Reste ouvert : §10.
+plus aucune référence. Questions §10 closes le 2026-12-07 (voir le tableau).
 
 **Décisions du propriétaire (2026-11-20) — variantes d'images :**
 
@@ -30,19 +30,36 @@ plus aucune référence. Reste ouvert : §10.
 - Le worker de publication **copie les variantes publiées** vers Nginx ; le
   HTML prérendu émet `srcset`, `width` et `height` (§7).
 
-**Décisions du propriétaire (2026-12-07) — dégel de la tranche médias :**
+**Décisions du propriétaire (2026-12-07) — note validée :**
 
 - **Images** : JPEG, PNG, WebP et **AVIF** acceptés, **5 Mo**, **6 000 px** de
   plus grand côté, **SVG refusé**, EXIF supprimé ; variantes **WebP 400, 800 et
   1 600 px** (§5.1, §5.2, §2.2).
-- **Vidéos** : MP4 H.264 et WebM, **250 Mo**, **15 min au plus**, **1080p**,
-  **3 à 5 Mb/s conseillés et affichés dans l'interface**, affiche obligatoire,
-  **aucun transcodage**, **requêtes par plage** côté Nginx, **chargement au
-  clic**, **jamais de lecture automatique ni de préchargement** ; lien externe
-  conservé via `source` (YouTube **nocookie**) (§4, §7).
+- **Vidéos** : MP4 H.264 et WebM, **500 Mo**, **12 min au plus** ; **1080p et
+  8 Mb/s sont des avertissements**, pas des rejets ; **4 à 5 Mb/s conseillés et
+  affichés dans l'interface**, affiche obligatoire, **aucun transcodage**,
+  **requêtes par plage** côté Nginx ; **un clic monte le lecteur et lance la
+  lecture** (geste utilisateur, `preload="none"`, **jamais d'`autoplay`**),
+  affiche et durée visibles ; lien externe conservé via `source` (YouTube
+  **nocookie**) (§4, §7).
+- **Vérification serveur** : `ffprobe` en **lecture seule** dans l'image de
+  l'API, **utilisateur sans privilèges**, **délai borné** ; blocage sur
+  **taille, conteneur, codec, durée** ; **avertissement non bloquant** au-delà
+  de 1080p ou de 8 Mb/s, avec le conseil de compression ; analyse **ClamAV
+  conservée** ; **aucun transcodage** (§5.9).
 - **Médias par publication : 20** (plafond applicatif, §4.3, §5.8).
-- **RBAC** : `editor` et `admin` téléversent ; **suppression réservée à
-  `admin`** ; `viewer` sans droit (§8).
+- **Périmètre visuel v1** : **publications** (couverture et galerie), **logos
+  de partenaires**, **photo du fondateur** — rien d'autre (§3.2).
+- **Déduplication SHA-256 au stockage** ; le média porte un **texte alternatif
+  par défaut, par langue**, **redéfinissable par usage** sur le lien
+  publication-média (§2.4, §2.6, §10-Q5).
+- **RBAC** : **`admin` est le seul téléverseur** ; `editor` n'a **aucun écran
+  de téléversement** ; suppression `admin` seule ; `viewer` sans droit ; **la
+  matrice du registre ne change pas** (§8).
+- **Sauvegarde** : base **quotidienne** ; médias en **incrémental séparé**
+  (noms à empreinte, donc immuables), copies **hors serveur**, rétention
+  **7 quotidiennes + 4 hebdomadaires**, **test de restauration avant la mise
+  en ligne** (doc 11 §6).
 - **Valeurs en configuration, pas en constantes** (§5.8) ; **aucun fichier en
   base**, seulement des chemins relatifs (§1.3).
 
@@ -139,6 +156,16 @@ Les FK `RESTRICT` sur colonnes (`og_media_id`, `icon_media_id`,
 `cover_media_id`, `offices.media_id`, `team_members.media_id`,
 `poster_media_id`) restent le filet de sécurité de dernier rang.
 
+### 2.6 `publication_media` — lien publication ↔ média (nouvelle en 0002)
+
+`id PK`, `publication_id FK publications CASCADE`, `media_id FK medias
+RESTRICT`, `position SMALLINT NN`, **`alt_overrides JSONB NULL`** (langue →
+texte), `created_at` ; **uq `(publication_id, position)`** et **uq
+`(publication_id, media_id)`**. Le texte alternatif par défaut vit sur le média
+(§2.4) ; `alt_overrides` ne porte que les exceptions d'un usage, résolues dans
+l'ordre **lien → média → erreur de publication** (§3.3). Aucun fichier, aucune
+URL : `media_id` uniquement.
+
 ## 3. Sections : blocs média et emplacements optionnels
 
 ### 3.1 Trois types de section génériques (lignes `section_types`, seed)
@@ -160,6 +187,12 @@ par la colonne `team_members.media_id`). Écriture dans `config_schema` :
 **donnée, pas de DDL** (principe 2). La validation `config` par le schéma de la
 section reste en place ; toute propriété inconnue est rejetée.
 
+**Périmètre visuel v1 (décision 2026-12-07, Q2 close)** : seuls la
+**couverture et la galerie des publications**, le **logo de partenaire**
+(`logo_media_id`) et la **photo du fondateur** (`team_members.media_id`)
+reçoivent un visuel. Les autres propriétés optionnelles restent dans les
+schémas, sans outillage ni contenu en v1.
+
 ### 3.3 Règle de publication (autorité serveur)
 
 Une section dont une image **non décorative** n'a pas d'`alt` dans toutes les
@@ -173,15 +206,17 @@ génération SSG, pas en base.
 > **Décision du propriétaire (2026-11-02) : les vidéos sont hébergées sur le
 > serveur (option B).** Le champ `source` (`upload` / `external`) est conservé
 > dans 0002 : rester ou basculer sur une vidéo liée (YouTube/Vimeo) plus tard
-> reste possible **sans DDL**. Tranche dégelée le 2026-12-07 ; aucune migration
-> 0002 ni code média avant la mention « note validée ».
+> reste possible **sans DDL**. **Note validée le 2026-12-07** : la tranche est
+> ouverte au code (migration 0002 puis pipeline).
 
 Règles de phase 1 (actées) :
 
-- **MP4 (H.264) et WebM** uniquement, formats de la liste fermée (§5.2).
-- **250 Mo, 15 min au plus, 1080p au plus** (décision 2026-12-07) ;
-  **3 à 5 Mb/s conseillés**, valeur **affichée dans l'interface** de
-  téléversement — indication, pas de contrôle de débit (§4.3, §5.8).
+- **MP4 (H.264) et WebM (VP8/VP9)** uniquement, conteneur et codec vérifiés
+  par `ffprobe` sur les octets réels (§5.9).
+- **500 Mo, 12 min au plus** (décision 2026-12-07, Q9 close) ; **1080p et
+  8 Mb/s sont des seuils d'avertissement**, pas de rejet ; **4 à 5 Mb/s
+  conseillés**, valeur **affichée dans l'interface** de téléversement (§4.3,
+  §5.8).
 - **Pas de transcodage** : un fichier, une qualité ; ni variantes, ni bitrate
   adaptatif (HLS/DASH hors périmètre).
 - **Affiche obligatoire** (`poster_media_id` exigé à la publication) : image
@@ -194,25 +229,29 @@ Règles de phase 1 (actées) :
   Docker persistant hors dépôt (§5.7) ; la base ne stocke que le chemin
   relatif `Videos/<AAAA>/<MM>/<sha256>.<ext>`.
 
-### 4.1 Coût disque — cas demandé : 5 vidéos de 250 Mo
+### 4.1 Coût disque — cas demandé : 5 vidéos de 500 Mo
 
 Fichier unique 1080p H.264 ≈ 5 Mb/s ⇒ **≈ 2,25 Go/heure** (37,5 Mo/min) ;
-à 3 Mb/s ⇒ ≈ 1,35 Go/heure. Posters et sous-titres négligeables (< 1 %).
+à 4 Mb/s ⇒ ≈ 1,8 Go/heure. Une vidéo de **12 min** pèse donc **360 Mo à
+4 Mb/s et 450 Mo à 5 Mb/s** : le plafond de 500 Mo laisse la marge nécessaire
+(Q9 close). Posters et sous-titres négligeables (< 1 %).
 
-| Jeu | Volume | Avec sauvegarde (×2) |
+| Jeu | Volume | Sauvegarde incrémentale (copie hors serveur) |
 |---|---|---|
-| **5 vidéos au plafond (250 Mo)** | **1,25 Go** | **2,5 Go** |
-| 5 vidéos réalistes (3–5 min, 3–5 Mb/s : 67–188 Mo pièce) | 0,34 – 0,94 Go | 0,7 – 1,9 Go |
-| 3 vidéos au plafond | 0,75 Go | 1,5 Go |
+| **5 vidéos au plafond (500 Mo)** | **2,5 Go** | **+ 2,5 Go ⇒ 5 Go** |
+| 5 vidéos réalistes (3–5 min, 4–5 Mb/s : 90–188 Mo pièce) | 0,45 – 0,94 Go | + 0,45 – 0,94 Go |
+| 3 vidéos au plafond | 1,5 Go | + 1,5 Go |
 
 S'y ajoutent les **images** : 20 par publication (§4.3), 13 publications de
 démonstration au plus ⇒ 260 originaux au plafond de 5 Mo = **1,3 Go**
 (réaliste ≈ 0,3 Go) et leurs variantes WebP ≈ 6 Mo par publication
-(≈ 80 Mo pour 13). **Ordre de grandeur de la première mise en ligne : 1,5 à
-3 Go de volume, 3 à 6 Go avec sauvegarde.**
+(≈ 80 Mo pour 13). **Ordre de grandeur de la première mise en ligne : 1 à 4 Go
+de volume, 2 à 8 Go avec la sauvegarde** (le haut de la fourchette suppose les
+5 vidéos au plafond et les 13 publications à 20 images de 5 Mo).
 
-Extension ultérieure : 10 → 5–23 Go, 50 → 25–115 Go, 100 → 50–230 Go selon la
-durée moyenne (×2 avec sauvegarde).
+Extension ultérieure : 10 vidéos ≈ 5 Go (10 Go avec sauvegarde), 50 ≈ 25 Go
+(50 Go), 100 ≈ 50 Go (100 Go), hors images. Les noms à empreinte rendent la
+sauvegarde **incrémentale** : seuls les nouveaux fichiers sont copiés (§5.7).
 
 ### 4.2 Coût bande passante (sortie serveur)
 
@@ -225,27 +264,35 @@ requêtes plage évitent les re-téléchargements complets lors des sauts).
 | 50 h/mois | ≈ 70 Go | |
 | 100 h/mois | ≈ 140 Go | 3 min vue 100 fois/mois ≈ 4,5 Go |
 
-Une vidéo de 250 Mo vue 100 fois par mois = **25 Go** ; les 5 vidéos =
-**125 Go/mois**. À rapprocher du forfait hébergeur (souvent « illimité
-raisonnable » ou facturé au Go) — chiffres à confirmer avec le forfait.
+Une vidéo de 500 Mo vue 100 fois par mois = **50 Go** ; les 5 vidéos =
+**250 Go/mois** au plafond, **125 Go/mois** pour des vidéos de 12 min à
+4–5 Mb/s (360–450 Mo pièce). À rapprocher du forfait hébergeur (souvent
+« illimité raisonnable » ou facturé au Go) — chiffres à confirmer avec le
+forfait.
 
 ### 4.3 Limites actées (2026-12-07)
 
-| Limite | Valeur | Rejet |
+| Limite | Valeur | Effet |
 |---|---|---|
-| Taille d'une vidéo | **250 Mo** | `413 TOO_LARGE` |
-| Durée | **15 min au plus** | `422 VIDEO_TOO_LONG` |
-| Hauteur | **1080 px au plus** | `422 VIDEO_TOO_TALL` |
-| Débit conseillé | **3 à 5 Mb/s** | aucun rejet : indication d'interface |
+| Taille d'une vidéo | **500 Mo** | rejet `413 TOO_LARGE` |
+| Conteneur | **MP4, WebM** | rejet `415 VIDEO_CONTAINER_NOT_ALLOWED` |
+| Codec | **H.264 (MP4), VP8/VP9 (WebM)** | rejet `415 VIDEO_CODEC_NOT_ALLOWED` |
+| Durée | **12 min au plus (720 s)** | rejet `422 VIDEO_TOO_LONG` |
+| Lecture du fichier | `ffprobe` dans le délai | rejet `422 VIDEO_UNREADABLE` |
+| Hauteur | **au-delà de 1080 px** | **avertissement** `VIDEO_HEIGHT_ABOVE_1080P` |
+| Débit | **au-delà de 8 Mb/s** | **avertissement** `VIDEO_BITRATE_ABOVE_8MBPS` |
+| Débit conseillé | **4 à 5 Mb/s** | indication d'interface |
 | Taille d'une image | 5 Mo | `413 TOO_LARGE` |
 | Dimension d'une image | 6 000 px (plus grand côté) | `422 IMAGE_TOO_LARGE` |
 | Un fichier VTT | 100 Ko | `422 VTT_INVALID` |
 | Médias par publication | **20** | `422 MEDIA_LIMIT_REACHED` |
 
-**Arithmétique à connaître** : 250 Mo à 5 Mb/s = 6 min 40 s, à 3 Mb/s =
-11 min. **250 Mo et 15 min ne tiennent ensemble qu'à ≈ 2,2 Mb/s** ; une vidéo
-de 15 min à 3–5 Mb/s pèse 340–560 Mo. Question §10-Q9 : relever le plafond
-(≈ 600 Mo) ou garder 250 Mo en sachant que la durée utile est 6–11 min.
+**Arithmétique vérifiée** : 500 Mo à 5 Mb/s = 13 min 20 s, à 4 Mb/s =
+16 min 40 s ; 12 min à 4–5 Mb/s = 360–450 Mo. **Les deux plafonds (500 Mo,
+12 min) sont compatibles** avec le conseil d'export 1080p 4–5 Mb/s — Q9 close.
+Les avertissements (hauteur, débit) **n'empêchent pas l'envoi** : ils
+s'affichent dans l'interface avec le conseil de compression et la réponse
+d'upload les renvoie dans `warnings[]` (§9).
 
 **Affiche** : `poster_media_id` — obligatoire, téléversée manuellement (pas
 d'extraction ffmpeg en phase 1) ; le poster suit le pipeline images (§5),
@@ -256,25 +303,29 @@ chemin relatif `Images/…`.
 Étapes, dans l'ordre, en une transaction de métadonnées + fichiers :
 
 1. **Limites** (configuration §5.8, jamais de constantes) : image ≤ **5 Mo**
-   et **6 000 px** de plus grand côté ; vidéo ≤ **250 Mo**, **15 min**,
-   **1080 px** de haut (§4.3) ; VTT ≤ 100 Ko. Corps de requête streaming,
-   jamais en mémoire complète.
+   et **6 000 px** de plus grand côté ; vidéo ≤ **500 Mo** et **12 min**
+   (§4.3) ; VTT ≤ 100 Ko. Corps de requête streaming, jamais en mémoire
+   complète.
 2. **Magic bytes** : type réel via libmagic confronté à la **liste fermée**
    `image/jpeg, image/png, image/webp, image/avif`, `video/mp4, video/webm`
    (vidéos hébergées, option B actée), `application/pdf` inchangé.
-   L'extension de fichier ne fait foi pour rien. **AVIF accepté en entrée**
+   L'extension de fichier ne fait foi pour rien. Pour une vidéo, le
+   **conteneur et le codec réels** viennent ensuite de `ffprobe` (§5.9) : un
+   MP4 qui ne contient pas du H.264 est refusé. **AVIF accepté en entrée**
    (2026-12-07) : il est nettoyé puis **décodé en WebP** pour les variantes,
    aucun AVIF n'est produit en v1 ; `image/svg+xml` reste absent de la liste
    (`415 MIME_NOT_ALLOWED`, §6).
-3. **ClamAV** : scan à l'upload ; échec ⇒ rejet `415` + alerte (page 09).
-   Images/PDF en synchrone ; grosses vidéos en différé via `scan_status`
-   (§2.1) — publication bloquée tant que `clean`.
+3. **ClamAV conservé** (décision 2026-12-07) : scan à l'upload ; échec ⇒
+   rejet `415` + alerte (page 09). Images/PDF en synchrone ; grosses vidéos en
+   différé via `scan_status` (§2.1) — publication bloquée tant que `clean`.
 4. **EXIF** : suppression systématique des métadonnées **dont le GPS**, avant
    calcul du `checksum` (le hash porte sur le fichier nettoyé → la dédup est
    stable).
-5. **Dédup SHA-256** : index unique partiel `(checksum) WHERE status='active'`.
-   Un fichier déjà présent renvoie le média existant (`deduplicated: true` en
-   réponse, §8) — voir §10-Q5 (partage de l'`alt`).
+5. **Dédup SHA-256 — décision 2026-12-07 (Q5 close)** : index unique partiel
+   `(checksum) WHERE status='active'`. Un fichier déjà présent renvoie le média
+   existant (`deduplicated: true`) sans réécrire le fichier ; le média porte un
+   `alt` **par défaut par langue**, que chaque usage peut redéfinir sur son
+   lien (`publication_media.alt_overrides`, §2.6).
 6. **Variantes** : WebP **400 / 800 / 1 600 px** (§2.2) généré à l'upload ;
    AVIF en v2 ; échec de conversion ⇒ log + retry, jamais de rejet du fichier
    d'origine (SC-803).
@@ -294,9 +345,13 @@ chemin relatif `Images/…`.
      `*.mp4`, `*.webm`) au cas où un développeur pointerait `MEDIA_ROOT`
      dans le dépôt en local — les dossiers de production restent hors
      dépôt.
-   - **Sauvegarde** : le volume est **inclus dans la sauvegarde** du serveur
-     (même plan que la base, §09 stockage) — sans lui, restauration du site
-     sans médias. Volume chiffré à §4.1 : 1,25 Go de vidéos au plafond.
+   - **Sauvegarde — décision 2026-12-07 (Q11 close, doc 11 §6)** : la base est
+     sauvegardée **chaque jour** ; les médias suivent une **sauvegarde
+     incrémentale séparée**, possible parce que les noms sont des **empreintes**
+     (un fichier écrit n'est jamais réécrit). Copies **hors du serveur**,
+     rétention **7 quotidiennes + 4 hebdomadaires**, **test de restauration
+     avant la mise en ligne** (base + un échantillon de médias, vérification du
+     SHA-256).
 
 ### 5.8 Valeurs en configuration (jamais en constantes)
 
@@ -311,15 +366,45 @@ affiche (taille, durée, débit conseillé) et refuse l'envoi avant la requête.
 | `MEDIA_IMAGE_MAX_PX` | `6000` | plus grand côté |
 | `MEDIA_IMAGE_MIME_ALLOWED` | `image/jpeg,image/png,image/webp,image/avif` | liste fermée, SVG absent |
 | `MEDIA_VARIANT_WIDTHS` | `400,800,1600` | variantes WebP |
-| `MEDIA_MAX_VIDEO_BYTES` | `262144000` | 250 Mo |
-| `MEDIA_VIDEO_MAX_DURATION_S` | `900` | 15 min |
-| `MEDIA_VIDEO_MAX_HEIGHT` | `1080` | 1080p |
-| `MEDIA_VIDEO_BITRATE_HINT_MBPS` | `3,5` | indication affichée seulement |
+| `MEDIA_MAX_VIDEO_BYTES` | `524288000` | 500 Mo |
+| `MEDIA_VIDEO_MAX_DURATION_S` | `720` | 12 min |
+| `MEDIA_VIDEO_CONTAINERS` | `mp4,webm` | conteneurs acceptés |
+| `MEDIA_VIDEO_CODECS` | `h264,vp8,vp9` | codecs acceptés |
+| `MEDIA_VIDEO_WARN_HEIGHT` | `1080` | avertissement au-delà |
+| `MEDIA_VIDEO_WARN_BITRATE_MBPS` | `8` | avertissement au-delà |
+| `MEDIA_VIDEO_BITRATE_HINT_MBPS` | `4,5` | indication affichée seulement |
+| `MEDIA_FFPROBE_TIMEOUT_S` | `20` | délai de la sonde |
 | `MEDIA_VIDEO_MIME_ALLOWED` | `video/mp4,video/webm` | liste fermée |
 | `MEDIA_MAX_PER_PUBLICATION` | `20` | plafond de la galerie |
 
 `.env.example` porte les noms et les défauts ; aucune valeur de production
 n'est écrite dans le dépôt.
+
+### 5.9 Sonde `ffprobe` (lecture seule) et antivirus
+
+Décision 2026-12-07 (Q10 close) : `ffprobe` est présent dans l'image de l'API,
+**en lecture seule**, exécuté par l'**utilisateur non privilégié** du conteneur
+(`app`), sans réseau, avec un **délai borné** (`MEDIA_FFPROBE_TIMEOUT_S`, 20 s,
+processus tué au-delà). Commande type, aucune écriture :
+
+```sh
+ffprobe -v error -print_format json \
+  -show_entries format=format_name,duration,size,bit_rate \
+  -show_entries stream=codec_type,codec_name,width,height,bit_rate \
+  -i <fichier temporaire>
+```
+
+- **Bloquant** : fichier illisible ou sonde en échec (`422 VIDEO_UNREADABLE`),
+  conteneur hors `mp4/webm`, codec hors `h264/vp8/vp9`, taille > 500 Mo,
+  durée > 12 min.
+- **Avertissement non bloquant** (réponse d'upload, `warnings[]`) : hauteur
+  > 1080 px (`VIDEO_HEIGHT_ABOVE_1080P`) ou débit > 8 Mb/s
+  (`VIDEO_BITRATE_ABOVE_8MBPS`), avec le conseil d'export 1080p 4–5 Mb/s.
+- **Aucun transcodage** : la sonde ne produit aucun fichier ; l'original est
+  conservé tel quel.
+- **Antivirus conservé** : ClamAV reste dans le pipeline (§5, étape 3),
+  synchrone pour images/PDF, différé pour les vidéos (`scan_status`),
+  publication bloquée tant que `clean`.
 
 ## 6. Sécurité
 
@@ -335,8 +420,9 @@ n'est écrite dans le dépôt.
 - **URLs externes** : seules les vidéos, via `provider`+`external_id` validés
   (regex d'identifiant + domaine reconstruit depuis la liste blanche) ; toute
   autre URL externe dans un champ de contenu est rejetée à la validation.
-- Téléversement : permission `media:create` + CSRF (règle générale), limites
-  de taille et de dimensions côté serveur, antivirus (page 09).
+- Téléversement : **réservé au rôle `admin`** (décision 2026-12-07), CSRF,
+  limites de taille, de dimensions, de conteneur, de codec et de durée côté
+  serveur, antivirus (page 09) ; `ffprobe` sans privilèges (§5.9).
 
 ## 7. Publication SSG
 
@@ -347,7 +433,7 @@ n'est écrite dans le dépôt.
   variantes dans le même dossier). Noms à empreinte ⇒
   `Cache-Control: public, max-age=31536000, immutable` ; purge = suppression
   des anciennes releases, jamais de réécriture en place.
-- **Conséquence du dégel** : une release porte désormais jusqu'à 1,25 Go de
+- **Conséquence du dégel** : une release porte désormais jusqu'à 2,5 Go de
   vidéos plus les images. La copie se fait en **liens durs** (ou `rsync
   --link-dest`) quand `MEDIA_ROOT` est sur le même volume, sinon en
   **incrémental** (seuls les fichiers absents sont copiés) ; jamais de
@@ -357,12 +443,13 @@ n'est écrite dans le dépôt.
   **`loading="lazy"`** sauf image LCP de première section
   (`loading="eager" fetchpriority="high"`), et **`srcset`/`sizes`** + `<picture>`
   **WebP → original** en v1 (AVIF ajouté en v2).
-- Vidéo hébergée (option B), **chargement au clic (décision 2026-12-07)** :
-  le HTML ne porte qu'une **affiche** et un bouton ; au clic, le lecteur est
-  monté (`<video controls preload="none" poster="/media/Images/…">` avec
-  `<source>` MP4 + WebM) et la lecture démarre depuis ce geste. **Jamais
-  d'attribut `autoplay`, jamais de `preload` autre que `none`** : aucun octet
-  de vidéo avant le clic. Nginx sert le fichier avec `Accept-Ranges: bytes`
+- Vidéo hébergée (option B), **un seul clic (décision 2026-12-07, Q12
+  close)** : le HTML ne porte qu'une **affiche**, un bouton et la **durée** ;
+  au clic, le lecteur est monté
+  (`<video controls preload="none" poster="/media/Images/…">` avec
+  `<source>` MP4 + WebM) et **la lecture démarre depuis ce même geste**.
+  **Jamais d'attribut `autoplay`, jamais de `preload` autre que `none`** :
+  aucun octet de vidéo avant le clic. Nginx sert le fichier avec `Accept-Ranges: bytes`
   (progression et sauts sans re-téléchargement) ; sans JavaScript : lien
   direct de téléchargement. La voie externe (`source='external'`) reste :
   affiche locale + clic qui injecte l'iframe **YouTube nocookie** (aucun tiers
@@ -374,9 +461,9 @@ n'est écrite dans le dépôt.
 
 | Réglage | Valeur | Pourquoi |
 |---|---|---|
-| `client_max_body_size` | **260m sur la route d'upload seulement** | 250 Mo + marge ; au défaut de 1 Mo, Nginx renvoie `413` avant l'API et le message d'erreur du contrat n'est jamais atteint |
-| `proxy_request_buffering off` | route d'upload | 250 Mo écrits en flux vers l'API, pas recopiés dans un fichier temporaire Nginx |
-| `proxy_read_timeout` / `proxy_send_timeout` | 120 s et plus | un envoi de 250 Mo sur un lien lent dépasse les 60 s par défaut |
+| `client_max_body_size` | **520m sur la route d'upload seulement** | 500 Mo + marge ; au défaut de 1 Mo, Nginx renvoie `413` avant l'API et le message d'erreur du contrat n'est jamais atteint |
+| `proxy_request_buffering off` | route d'upload | 500 Mo écrits en flux vers l'API, pas recopiés dans un fichier temporaire Nginx |
+| `proxy_read_timeout` / `proxy_send_timeout` | 180 s et plus | un envoi de 500 Mo sur un lien lent dépasse les 60 s par défaut |
 | `location /media/` | `try_files $uri =404; autoindex off;` | seuls les fichiers publiés sont servis, pas de listing |
 | En-têtes | `Accept-Ranges: bytes` (natif), `Cache-Control: public, max-age=31536000, immutable` sur les noms à empreinte | progression et sauts en `206`, cache long |
 | `gzip` | **désactivé** sur `mp4`/`webm`/images déjà compressées | recompresser un MP4 coûte du CPU pour rien |
@@ -388,15 +475,23 @@ Le volume média n'est **pas** monté sous la racine web : Nginx ne sert que ce 
 
 | Geste | Permission (registre page 10, inchangé) | Rôles (décision 2026-12-07) |
 |---|---|---|
-| Téléverser | `media, create, default` | `editor`, `admin` |
-| Remplacer / renommer | `media, edit, default` | `editor`, `admin` |
+| Téléverser / remplacer | `media, create` / `media, edit` | **`admin` seulement** |
 | Supprimer | `media, delete, default` | **`admin` seulement** |
-| Consulter | `media, view, default` | `viewer` **sans aucun droit média** |
+| Consulter (choisir un média) | `media, view, default` | `admin` ; `editor` pour le sélecteur de publication |
+| Téléverser depuis le Back-office | — | **aucun écran pour `editor`** |
 
-La matrice existante (doc 06 §16 : `editor` a `media` sans `delete média`,
-`viewer` n'a aucune permission) **satisfait déjà** cette décision : **aucun
-ajout au registre de permissions**, seulement le `403` de
-`DELETE /admin/media/{id}` pour `editor` à couvrir par un test.
+**Un seul téléverseur : `admin`** (décision 2026-12-07, Q4 close). La **matrice
+du registre ne change pas** (aucune permission nouvelle, rôles inchangés) ;
+la route d'envoi applique en plus un **contrôle de rôle `admin`**, de sorte
+qu'un `editor` ne puisse pas téléverser par appel direct. `editor` garde
+`media:view` pour choisir un média existant dans l'éditeur de publication,
+**sans aucun écran de téléversement** ; `viewer` n'a **aucun droit média**.
+
+- **Tests attendus** : `403` pour `editor` sur `DELETE /admin/media/{id}`
+  (demandé explicitement) et sur l'envoi ; `admin` passe.
+- **Codes de secours MFA de l'admin** : à conserver **hors ligne** (papier ou
+  coffre), jamais dans le dépôt ni le back-office — note de déploiement,
+  doc 11 §6.1.
 
 - **Suppression d'un média référencé ⇒ refus `409 MEDIA_IN_USE`** avec
   `errors[]` listant les usages : contrôle applicatif sur `media_refs` +
@@ -411,8 +506,9 @@ ajout au registre de permissions**, seulement le `403` de
   suivent la même règle (ancien fichier ⇒ zéro référence après remplacement).
 - Remplacement : même `media_id`, mêmes références, nouveau fichier +
   variantes régénérés (`POST /admin/media/{id}/replace`, §9).
-- Qui a ces rôles : matrice page 10 → `editor` et `admin`, suppression `admin`
-  seule — **confirmé par le propriétaire le 2026-12-07 (§10-Q4 close)**.
+- Qui a ces rôles : **`admin` seul téléverse et supprime** ; `editor` garde
+  `media:view` pour le sélecteur et n'a aucun écran de téléversement —
+  **confirmé par le propriétaire le 2026-12-07 (§10-Q4 close)**.
 
 ## 9. Contrat OpenAPI — liste précise des changements
 
@@ -432,11 +528,15 @@ ajout au registre de permissions**, seulement le `403` de
    `usage ∈ used|unused`, `sort ∈ created_at|-created_at`.
 3. **`POST /admin/media/upload`** : + `kind ∈ …|video` ; + champ `poster`
    (optionnel à l'upload, **exigé pour une vidéo à la publication**, §4) ;
-   seuils documentés (§4.3) : image **5 Mo / 6 000 px**, vidéo **250 Mo /
-   15 min / 1080p**, VTT 100 Ko, **20 médias par publication** ; sous-codes
-   d'erreur dans `Problem.errors[]` : `MIME_NOT_ALLOWED`, `TOO_LARGE`,
-   `INFECTED`, `VIDEO_TOO_LONG`, `VIDEO_TOO_TALL`, `IMAGE_TOO_LARGE`,
-   `MEDIA_LIMIT_REACHED` ; + `deduplicated` dans la réponse.
+   seuils documentés (§4.3) : image **5 Mo / 6 000 px**, vidéo **500 Mo /
+   12 min**, conteneur **MP4/WebM**, codec **H.264/VP8/VP9**, VTT 100 Ko,
+   **20 médias par publication** ; sous-codes d'erreur dans `Problem.errors[]`
+   (`MIME_NOT_ALLOWED`, `TOO_LARGE`, `INFECTED`, `VIDEO_UNREADABLE`,
+   `VIDEO_CONTAINER_NOT_ALLOWED`, `VIDEO_CODEC_NOT_ALLOWED`,
+   `VIDEO_TOO_LONG`, `IMAGE_TOO_LARGE`, `MEDIA_LIMIT_REACHED`) ; **succès avec
+   `warnings[]`** (`VIDEO_HEIGHT_ABOVE_1080P`, `VIDEO_BITRATE_ABOVE_8MBPS`,
+   conseil d'export) ; + `deduplicated` dans la réponse ; envoi réservé au rôle
+   `admin` (§8).
 4. **`POST /admin/media/{id}/replace`** (nouveau) : multipart, même id,
    `200 MediaItem` ; `x-permission: [media, edit, default]` ; mêmes codes
    d'erreur que l'upload.
@@ -454,7 +554,8 @@ ajout au registre de permissions**, seulement le `403` de
    publication, pas à l'écriture du brouillon.
 9. **Publication** : `422 SECTION_MEDIA_ALT_MISSING` + `errors[]`
    (`field = sections[].config.<chemin>.alt.<lang>`) sur l'endpoint de
-   publication (§3.3) ; idem pour l'affiche de vidéo manquante :
+   publication (§3.3) ; l'`alt` est résolu **par usage puis par média**
+   (§2.4, §2.6) ; idem pour l'affiche de vidéo manquante :
    `422 SECTION_VIDEO_POSTER_MISSING`
    (`field = sections[].config.poster_media_id`, §4).
 10. **Schémas de section** : `SectionMedia`, `SectionGallery`, `SectionVideo`
@@ -462,14 +563,19 @@ ajout au registre de permissions**, seulement le `403` de
     `media | gallery | video` (besoins Backoffice §3).
 11. **Enum `Problem.code`** : + `MEDIA_IN_USE`, `VIDEO_PROVIDER_NOT_ALLOWED`,
     `SECTION_MEDIA_ALT_MISSING`, `SECTION_VIDEO_POSTER_MISSING`,
-    `MEDIA_LIMIT_REACHED`, `VIDEO_TOO_LONG`, `VIDEO_TOO_TALL`,
+    `MEDIA_LIMIT_REACHED`, `VIDEO_TOO_LONG`, `VIDEO_UNREADABLE`,
+    `VIDEO_CONTAINER_NOT_ALLOWED`, `VIDEO_CODEC_NOT_ALLOWED`,
     `IMAGE_TOO_LARGE`.
+    **Avertissements** (jamais des erreurs) : `VIDEO_HEIGHT_ABOVE_1080P`,
+    `VIDEO_BITRATE_ABOVE_8MBPS`, renvoyés dans `warnings[]`.
 12. **`GET /admin/media/limits`** (existe au contrat, valeur en dur
     aujourd'hui, lu par aucun client) : renvoie les valeurs configurées de
     §5.8 (`max_image_bytes`, `image_max_px`, `mime_allowed[]`,
     `variant_widths[]`, `max_video_bytes`, `video_max_duration_s`,
-    `video_max_height`, `video_bitrate_hint_mbps`, `max_per_publication`) ;
-    c'est la source unique de l'interface de téléversement.
+    `video_containers[]`, `video_codecs[]`, `video_warn_height`,
+    `video_warn_bitrate_mbps`, `video_bitrate_hint_mbps`,
+    `max_per_publication`) ; c'est la source unique de l'interface de
+    téléversement, qui affiche aussi les seuils d'avertissement.
 13. **Aucun endpoint public média** : le site public est prérendu, les
     fichiers sont servis par Nginx (§7) — rien à ajouter sur `/api/v1` public.
 
@@ -478,17 +584,17 @@ ajout au registre de permissions**, seulement le `403` de
 | # | Question | Éléments de décision |
 |---|---|---|
 | **Q1** | ~~Vidéos hébergées ou liées ?~~ **Actée le 2026-11-02 : option B, hébergées sur le serveur** | Coûts chiffrés §4.1/§4.2 ; `source` conservé dans 0002 ⇒ la voie « lien externe » reste possible sans DDL. |
-| **Q2** | **Quelles sections portent un média en phase 1 ?** | Types `media/gallery/video` disponibles partout ; galerie plafonnée à **20** (décision 2026-12-07) ; reste à dire quelles sections reçoivent un visuel en v1. |
-| **Q3** | ~~Tailles maximales ?~~ **Actée le 2026-12-07 : vidéo 250 Mo / 15 min / 1080p ; image 5 Mo / 6 000 px ; VTT 100 Ko ; 20 médias par publication** | Tableau §4.3. Reste la tension 250 Mo ↔ 15 min (Q9). |
-| **Q4** | ~~Qui téléverse / remplace / supprime ?~~ **Actée le 2026-12-07 : `editor` et `admin` téléversent, suppression `admin` seule, `viewer` sans droit** | La matrice page 10 suffit, aucune permission à ajouter (§8). |
-| **Q5** | **Dédup : alt partagé ?** | Un même fichier remonte la ligne existante : l'`alt` devient commun aux deux usages. Acceptable, ou dédup au seul niveau fichier (plus complexe) ? |
+| **Q2** | ~~Quelles sections portent un média en phase 1 ?~~ **Actée le 2026-12-07 : publications (couverture + galerie), logos de partenaires, photo du fondateur — rien d'autre** | Les autres emplacements restent optionnels dans les schémas, mais ne sont ni outillés ni remplis en v1 (§3.2). |
+| **Q3** | ~~Tailles maximales ?~~ **Actée le 2026-12-07 : vidéo 500 Mo / 12 min ; image 5 Mo / 6 000 px ; VTT 100 Ko ; 20 médias par publication** | Tableau §4.3 ; 1080p et 8 Mb/s sont des avertissements (Q10), plus des rejets. |
+| **Q4** | ~~Qui téléverse / remplace / supprime ?~~ **Actée le 2026-12-07 : `admin` seul téléverse et remplace ; suppression `admin` seule ; `editor` sans écran de téléversement ; `viewer` sans droit** | Matrice du registre inchangée, contrôle de rôle `admin` sur l'envoi (§8) ; test `403` pour `editor` sur la suppression. |
+| **Q5** | ~~Dédup : alt partagé ?~~ **Actée le 2026-12-07 : déduplication SHA-256 au stockage ; `alt` par défaut par langue sur le média, redéfinissable par usage sur le lien publication-média** | `publication_media.alt_overrides` (JSONB, langue → texte), résolu lien → média → erreur (§2.4, §2.6, §3.3). |
 | **Q6** | ~~SVG ?~~ **Actée le 2026-11-20 : refusé en v1, y compris pour les logos de partenaires (PNG + WebP)** | Le Frontend simule des SVG : écart assumé jusqu'à un nettoyage serveur fiable. |
 | **Q7** | ~~AVIF ?~~ **Actée le 2026-11-20 (aucune variante AVIF en v1) ; complétée le 2026-12-07 : AVIF accepté en entrée** | Décodé puis encodé en WebP ; aucun AVIF produit. La contrainte `format` accepte déjà `avif` si v2 l'active. |
-| **Q8** | ~~Combien de vidéos, et pour quelle durée ?~~ **Actée le 2026-12-07 : 3 à 5 vidéos de 3 min ou plus pour la première mise en ligne** | Chiffrage §4.1 : 1,25 Go au plafond de 250 Mo pièce, 2,5 Go avec sauvegarde. |
-| **Q9** | **250 Mo et 15 min sont incompatibles à 3–5 Mb/s** | 250 Mo = 6 min 40 s à 5 Mb/s, 11 min à 3 Mb/s. Relever le plafond à ≈ 600 Mo pour tenir 15 min, ou garder 250 Mo et documenter 6–11 min ? |
-| **Q10** | **Mesure serveur de la durée et de la hauteur** | `ffprobe` en **lecture seule** dans l'image de l'API (aucun transcodage) : acceptable ? Sans lui, ni la durée ni le 1080p ne sont vérifiables côté serveur, sauf à croire le client — contraire au principe 5. |
-| **Q11** | **Sauvegarde du volume média** | Même plan que la base (quotidien, rétention) ou incrémental séparé ? 1,25 Go de vidéos changent peu : une copie complète quotidienne coûte 2,5 Go de stockage de sauvegarde. |
-| **Q12** | **Clic sur une vidéo : un temps ou deux ?** | Proposition : un seul clic monte le lecteur **et** lance la lecture (geste utilisateur, donc pas d'autoplay) ; variante : clic 1 = lecteur, clic 2 = lecture. |
+| **Q8** | ~~Combien de vidéos, et pour quelle durée ?~~ **Actée le 2026-12-07 : 3 à 5 vidéos de 3 min ou plus pour la première mise en ligne** | Chiffrage §4.1 : 2,5 Go au plafond de 500 Mo pièce, 5 Go avec sauvegarde. |
+| **Q9** | ~~250 Mo et 15 min incompatibles ?~~ **Actée le 2026-12-07 : plafond 500 Mo, durée 12 min, en configuration ; export conseillé 1080p 4–5 Mb/s affiché dans l'interface** | 12 min à 4–5 Mb/s = 360–450 Mo, soit moins que 500 Mo : les deux plafonds sont compatibles (§4.1, §4.3). |
+| **Q10** | ~~Mesure serveur de la durée et de la hauteur~~ **Actée le 2026-12-07 : `ffprobe` en lecture seule dans l'image de l'API, utilisateur sans privilèges, délai borné** | Blocage : taille, conteneur, codec, durée. Avertissement non bloquant au-delà de 1080p ou de 8 Mb/s, avec conseil de compression. Antivirus conservé, aucun transcodage (§5.9). |
+| **Q11** | ~~Sauvegarde du volume média~~ **Actée le 2026-12-07 : base quotidienne ; médias en incrémental séparé (noms à empreinte, immuables), copies hors serveur, rétention 7 quotidiennes + 4 hebdomadaires, test de restauration avant la mise en ligne** | Écrit dans la note de déploiement (doc 11 §6.1) ; codes de secours MFA de l'admin conservés hors ligne. |
+| **Q12** | ~~Clic sur une vidéo : un temps ou deux ?~~ **Actée le 2026-12-07 : un seul clic monte le lecteur et lance la lecture** (geste utilisateur, pas d'autoplay) | `preload="none"`, affiche et durée visibles, aucun octet avant le clic (§7). |
 
 ## 11. Écarts documentaires connus (correction du doc, pas du schéma)
 

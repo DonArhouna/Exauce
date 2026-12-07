@@ -59,17 +59,19 @@ suivants citent ce script plutôt que de recompter à la main.
 
 ### 3. Médias — 2 critères sur 5 (infrastructure seulement)
 
-- **Fait.** Tables `medias` / `publication_media` et migration
-  `0002` existent ; routes d'administration média présentes au contrat et au
-  Backend ; composants de médiathèque sur `wip/backoffice-esquisses`.
-- **Reste.** Aucun stockage, aucun téléversement, aucun rendu réel : les
-  images de publication viennent de `publications.demo` en développement. La
-  note `conception-medias-images-videos.md` est **dégelée le 2026-12-07**
-  (valeurs actées : 20 médias par publication, images 5 Mo / 6 000 px, vidéos
-  250 Mo / 15 min / 1080p, `editor`+`admin` téléversent) mais **aucun code
-  média n'est commencé avant « note validée »**. Le Backoffice ne peut ni
+- **Fait.** Tables `medias`, `media_variants`, `media_refs` et colonnes FK
+  média dans le schéma initial (une seule migration, pas de `0002`) ; routes
+  d'administration média présentes au contrat et au Backend ; composants de
+  médiathèque sur `wip/backoffice-esquisses`.
+- **Reste.** Aucun stockage, aucun téléversement, aucun rendu réel ; la table
+  de lien `publication_media` n'existe pas encore. Les images de publication
+  viennent de `publications.demo` en développement. La note
+  `conception-medias-images-videos.md` est **validée le 2026-12-07** (20 médias
+  par publication ; images 5 Mo / 6 000 px ; vidéos **500 Mo / 12 min**, 1080p
+  et 8 Mb/s en avertissement ; **`admin` seul téléverse**) : la tranche est
+  ouverte, migration 0002 et code restent à faire. Le Backoffice ne peut ni
   ajouter ni remplacer un visuel.
-- **Preuve.** `Backend/app/models/media.py`, `alembic/versions` (0002) ;
+- **Preuve.** `Backend/app/models/media.py`, migration initiale (38 tables) ;
   `git show wip/backoffice-esquisses:Backoffice/src/features/mediatheque/MediathequePage.tsx`.
 
 ### 4. Publication et SEO — 6 critères sur 9
@@ -194,7 +196,7 @@ relevés manuels des notes antérieures ; tout rapport futur cite ses chiffres.
 |---|---|---|---|---|---|
 | 1 | Contenus définitifs (pages, coordonnées, mentions légales) | M | Rédaction cabinet | Élevé : tout le site est en démonstration | Textes validés, informations légales |
 | 2 | Écran Backoffice Publications (3c) | M | 7a (routes admin) | Moyen : publier sans visuel réel | — |
-| 3 | Médias (stockage, téléversement, rendu) | L | Hébergement/stockage, antivirus, **« note validée »**, ffprobe (Q10) | Élevé : images de démonstration en ligne | Validation de la note, choix d'hébergement, arbitrage 250 Mo ↔ 15 min |
+| 3 | Médias (stockage, téléversement, rendu) | L | Hébergement/stockage, antivirus, `ffprobe` dans l'image | Élevé : images de démonstration en ligne | Choix d'hébergement, volume de sauvegarde |
 | 4 | Prérendu SSG (Q-107) | M | Pipeline de publication + CI | Élevé : SEO sans JS | Confirmer l'option A et l'hébergeur |
 | 5 | Déploiement (hébergement, domaine, TLS, sauvegardes, supervision) | M/L | Décisions 2 et 4 | Élevé | Accès, domaine, budget d'hébergement |
 | 6 | CI verte sur `main` | S/M | Logs du run poussé | Moyen : 40 commits non vérifiés | Les logs du prochain run |
@@ -209,8 +211,8 @@ relevés manuels des notes antérieures ; tout rapport futur cite ses chiffres.
 
 1. **Contenus et conformité** (textes, coordonnées, mentions) : sans eux, le site
    public ne peut pas être présenté comme celui du cabinet.
-2. **Chaîne média** : décidée (tranche dégelée le 2026-12-07) ; la livraison
-   dépend de « note validée », puis migration 0002 et pipeline (point 3).
+2. **Chaîne média** : note **validée le 2026-12-07** ; restent la migration
+   0002 et le pipeline (point 3).
 3. **Prérendu + sitemap unique** : la décision Q-107 est prise, l'implémentation
    manque ; le sitemap statique doit céder la place au dynamique.
 4. **CI verte puis déploiement** : hébergement, domaine, TLS, sauvegardes,
