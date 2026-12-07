@@ -168,7 +168,7 @@ async def test_search_requires_session(client: TestClient) -> None:
 
 
 async def test_search_stub_per_permission(client: TestClient, auth_env) -> None:  # noqa: ANN001
-    # L'admin n'a pas `pages:view` (seulement `publish`) → 403.
+    # L'admin n'a pas `pages:view` (publish + review) → 403.
     login_admin(client, ADMIN)
     assert client.get(SEARCH, params={"q": "audit"}).status_code == 403
 

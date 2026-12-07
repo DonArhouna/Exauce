@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 SECTION_TYPES = f"{API_PREFIX}/admin/section-types"
 EDITOR = "auth-editor@exauceac.com"
-#: `admin` ne porte que `pages:publish`, pas `pages:view` : 403 attendu.
+#: `admin` porte `pages:publish` + `pages:review`, pas `pages:view` : 403 attendu.
 ADMIN = "auth-manager@exauceac.com"
 
 
