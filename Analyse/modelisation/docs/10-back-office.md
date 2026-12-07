@@ -26,7 +26,7 @@ Les rôles sont semés (06 §2.3) ; la matrice acteurs × rôles de la page 03 (
 
 | Module (`permissions.module`) | Actions possibles | Rôle par défaut | Langue-scopable | MFA |
 |---|---|---|---|---|
-| `pages` — Pages & sections (accueil, à propos, légaux, 404…) | view/create/edit/review/publish/delete | editor (edit), reviewer (review), admin (publish) | ✅ | oui (publish) |
+| `pages` — Pages & sections (accueil, à propos, légaux, 404…) | view/create/edit/review/publish/delete | editor (edit), reviewer (review), admin (publish + review) | ✅ | oui (publish) |
 | `tree` — Arbre des services | view/create/edit/move/merge/delete | admin | ✅ | non |
 | `publications` — Publications & catégories | view/create/edit/review/publish/delete | editor / reviewer / admin | ✅ | oui (publish) |
 | `media` — Médiathèque | view/create/edit/delete | editor (sans delete) / admin | ❌ (média partagé) | non |
@@ -53,7 +53,7 @@ leads, gérer des utilisateurs, accéder aux documents clients (colonne
 > - **`tree`** : `editor` a `view/create/edit` (doc 08 §7.3 « editor→admin »),
 >   `admin` a les 6 actions ;
 > - **`pages` / `publications`** : `editor` = `view/create/edit/delete`,
->   `reviewer` = `view/review`, `admin` = `publish` ;
+>   `reviewer` = `view/review`, `admin` = `publish` + `review` ;
 > - **`super_admin`** = toutes les permissions du registre ; **`admin`** = ses
 >   11 modules (les 9 d'origine + `media` + `leads`, toutes actions) ;
 > - **`editor`** : `media` = `view/create/edit` (pas de `delete`, comme pour
