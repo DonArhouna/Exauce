@@ -2717,7 +2717,6 @@ paths:
 
   /admin/redirects:
     get:
-      x-status: a-venir
       operationId: adminListRedirects
       tags: [admin-settings]
       summary: Liste des redirections 301/302 (EF-511, EF-704)
@@ -2731,7 +2730,6 @@ paths:
                 type: array
                 items: {$ref: '#/components/schemas/RedirectItem'}
     post:
-      x-status: a-venir
       operationId: adminCreateRedirect
       tags: [admin-settings]
       summary: Création manuelle d'une redirection
@@ -2746,7 +2744,6 @@ paths:
 
   /admin/redirects/{id}:
     delete:
-      x-status: a-venir
       operationId: adminDeleteRedirect
       tags: [admin-settings]
       summary: Suppression d'une redirection
