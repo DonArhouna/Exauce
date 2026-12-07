@@ -63,8 +63,11 @@ suivants citent ce script plutôt que de recompter à la main.
   `0002` existent ; routes d'administration média présentes au contrat et au
   Backend ; composants de médiathèque sur `wip/backoffice-esquisses`.
 - **Reste.** Aucun stockage, aucun téléversement, aucun rendu réel : les
-  images de publication viennent de `publications.demo` en développement
-  (note `conception-medias-images-videos.md` gelée). Le Backoffice ne peut ni
+  images de publication viennent de `publications.demo` en développement. La
+  note `conception-medias-images-videos.md` est **dégelée le 2026-12-07**
+  (valeurs actées : 20 médias par publication, images 5 Mo / 6 000 px, vidéos
+  250 Mo / 15 min / 1080p, `editor`+`admin` téléversent) mais **aucun code
+  média n'est commencé avant « note validée »**. Le Backoffice ne peut ni
   ajouter ni remplacer un visuel.
 - **Preuve.** `Backend/app/models/media.py`, `alembic/versions` (0002) ;
   `git show wip/backoffice-esquisses:Backoffice/src/features/mediatheque/MediathequePage.tsx`.
@@ -190,8 +193,8 @@ relevés manuels des notes antérieures ; tout rapport futur cite ses chiffres.
 | # | Reste | Taille | Dépendances | Risque | Ce qu'il faut de vous |
 |---|---|---|---|---|---|
 | 1 | Contenus définitifs (pages, coordonnées, mentions légales) | M | Rédaction cabinet | Élevé : tout le site est en démonstration | Textes validés, informations légales |
-| 2 | Écran Backoffice Publications (3c) | M | Décision média | Moyen : publier sans visuel réel | Décision : média gelé accepté en v1 ? |
-| 3 | Médias (stockage, téléversement, rendu) | L | Hébergement/stockage, analyse antivirus, quotas | Élevé : images de démonstration en ligne | Choix d'hébergement, accès |
+| 2 | Écran Backoffice Publications (3c) | M | 7a (routes admin) | Moyen : publier sans visuel réel | — |
+| 3 | Médias (stockage, téléversement, rendu) | L | Hébergement/stockage, antivirus, **« note validée »**, ffprobe (Q10) | Élevé : images de démonstration en ligne | Validation de la note, choix d'hébergement, arbitrage 250 Mo ↔ 15 min |
 | 4 | Prérendu SSG (Q-107) | M | Pipeline de publication + CI | Élevé : SEO sans JS | Confirmer l'option A et l'hébergeur |
 | 5 | Déploiement (hébergement, domaine, TLS, sauvegardes, supervision) | M/L | Décisions 2 et 4 | Élevé | Accès, domaine, budget d'hébergement |
 | 6 | CI verte sur `main` | S/M | Logs du run poussé | Moyen : 40 commits non vérifiés | Les logs du prochain run |
@@ -206,8 +209,8 @@ relevés manuels des notes antérieures ; tout rapport futur cite ses chiffres.
 
 1. **Contenus et conformité** (textes, coordonnées, mentions) : sans eux, le site
    public ne peut pas être présenté comme celui du cabinet.
-2. **Décision média** : soit les images simulées restent en production (à
-   assumer explicitement), soit la chaîne média est livrée (point 3).
+2. **Chaîne média** : décidée (tranche dégelée le 2026-12-07) ; la livraison
+   dépend de « note validée », puis migration 0002 et pipeline (point 3).
 3. **Prérendu + sitemap unique** : la décision Q-107 est prise, l'implémentation
    manque ; le sitemap statique doit céder la place au dynamique.
 4. **CI verte puis déploiement** : hébergement, domaine, TLS, sauvegardes,

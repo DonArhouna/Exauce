@@ -38,9 +38,10 @@ Chacun en **commit séparé** sur `backend/main`, PR vers `main` uniquement.
 ## 3. Bloqués en attente de validation
 
 - **Migration 0002** (colonnes média + `publications.is_demo`) **et code
-  média** : en attente de la validation du propriétaire sur la note
-  `a06cad0` (`Analyse/modelisation/notes/conception-medias-images-videos.md`).
-  Tant que non validé : aucune migration 0002, aucun code média.
+  média** : la note `Analyse/modelisation/notes/conception-medias-images-videos.md`
+  est **dégelée depuis le 2026-12-07** (valeurs actées §4.3/§5.8) ; il ne
+  manque que la mention « note validée » du propriétaire. Tant qu'elle n'est
+  pas écrite : aucune migration 0002, aucun code média.
   - **`publications.is_demo`** — chantier à reprendre avec la migration média
     (dégelée plus tard) : colonne booléenne + reprise des lignes `pub-1..3`.
     En attendant, la lecture publique écarte les démonstrations par préfixe

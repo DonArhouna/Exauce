@@ -42,7 +42,7 @@ utilisées.
 | `/admin/users/{id}/mfa/reset` | POST | module Utilisateurs non commencé |
 | `/admin/search` | GET | pas de recherche globale en Backoffice |
 | `/admin/publications` | GET, POST | écran Publications non commencé (3c) |
-| `/admin/publications/{id}/media` | GET, POST | médias gelés (migration 0002) |
+| `/admin/publications/{id}/media` | GET, POST | tranche média dégelée (2026-12-07), non commencée : migration 0002 en attente de « note validée » |
 | `/admin/publications/{id}/media/{media_id}` | DELETE, PATCH | idem |
 | `/admin/media/limits` | GET | limite connue en dur (`MAX_UPLOAD_BYTES`) |
 | `/admin/redirects` | GET, POST | écran Redirections non commencé |
@@ -73,7 +73,7 @@ exclus, puis revue manuelle des champs déclarés mais jamais lus.
 | `cover_url` | `PublicationSummary` | déclaré dans `api.ts`, jamais lu : la couverture vient de la démo (dev) |
 | `is_fallback` | `PublicationSummary`, `PublicationDetail.body` | déclaré dans les deux clients, jamais lu |
 | `next_cursor`, `total` | `PublicationList` | la liste charge `limit=100`, pas de pagination API |
-| `media`, `media_count`, `cover_media_id` | `PublicationDetail` | médias gelés ; le Backend ne les sert pas encore |
+| `media`, `media_count`, `cover_media_id` | `PublicationDetail` | médias dégelés, non servis par le Backend |
 | `publication_id`, `external_url`, `poster_media_id` | `PublicationMedia` | avec la migration média |
 | `external_url`, `poster_media_id` | `PublicationMediaUpsert` | idem |
 
