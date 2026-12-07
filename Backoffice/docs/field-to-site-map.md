@@ -78,6 +78,9 @@ Pour les champs de liste, la clé répétée est notée avec `*` dans le schéma
 | `page_header` — non exposé | `page_header` sur cinq pages internes | Aucun rendu depuis la section : `PageHero` lit `Page.title` et `Page.intro` | `editable=false`, aucun champ ; ne pas dupliquer l'édition du titre de page |
 | `coming_soon` — non exposé | `client_area` | `ComingSoonPage.tsx` lit `nav.clientArea` ; la section n'est pas rendue | `editable=false`, aucun champ |
 | Coordonnées du CTA — non exposées | Cible à décider : `settings.contact.email`, `phone_fixed`, `phone_mobile` ou champs du bloc `cta` | `ContactCtaSection.tsx` → liens `mailto:` et `tel:` alimentés aujourd’hui par `ORGANIZATION.email`, `phoneFixed`, `phoneMobile` ; contrat public : `PublicSettings.email`, `phone_fixed`, `phone_mobile` | En attente d’un schéma contractuel et d’un propriétaire unique ; aucune édition ajoutée dans le bloc `cta` |
+| `Office.*` | `offices` / bureaux / nom, adresse, ville, téléphone, e-mail, carte, FR/EN | `OfficesPage.tsx` → fiche par bureau → `PageHero` + cartes d’implantations | **Branché (repli)** : `OfficesPage` lit `GET /offices`, repli sur `OFFICES` (data/content.data.ts) ; même nombre, même ordre, mêmes champs |
+| `TeamMember.*` | `team` / équipe / nom, rôle, bio, photo, e-mail, LinkedIn, FR/EN | `TeamPage.tsx` → fiche par membre → fondateur + équipe | **Branché (repli)** : `TeamPage` lit `GET /team`, repli sur `TEAM_MOCK` (data/content.data.ts) ; même nombre, même ordre, mêmes champs |
+
 
 ## Valeurs de repli SEO
 
