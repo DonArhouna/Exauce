@@ -1,13 +1,17 @@
 # Reste réellement à faire pour boucler le projet
 
-Date : 2026-12-04. Périmètre : dépôt `main`, 40 commits d'avance sur
-`origin/main`, rien de poussé par l'agent. Aucune date n'est proposée : les
+Date : 2026-12-04 (mise à jour des compteurs et de la tranche 1–6). Périmètre :
+dépôt `main`, 47 commits d'avance sur `origin/main`, rien de poussé par l'agent. Aucune date n'est proposée : les
 durées dépendent de décisions et de contenus qui ne sont pas dans le dépôt.
 
 **Comment lire les taux.** Chaque phase a un critère explicite et un rapport
 « critères remplis / critères listés ». Ce n'est ni un pourcentage de temps ni
 une impression : un critère est rempli quand un test, une route ou un commit le
 prouve. Les preuves sont citées entre parenthèses.
+
+**Compteurs.** Les couvertures contrat/implémentation/client et les champs non
+lus viennent exclusivement de `node scripts/content-coverage.mjs` ; les rapports
+suivants citent ce script plutôt que de recompter à la main.
 
 ## a. Par phase
 
@@ -32,7 +36,7 @@ prouve. Les preuves sont citées entre parenthèses.
 - **Preuve.** `git log` : `293edda` (aperçu accueil), `04f3161` (publications
   par l'API) ; note `slice-pages-liaison-publique.md` (tableau page par page).
 
-### 2. Publications — 7 critères sur 10
+### 2. Publications — 8 critères sur 10
 
 - **Fait.** Liste par l'API en une requête (`GET /publications`, slugs par
   langue), détail par slug toutes langues (`GET /publications/{slug}?lang=all`,
@@ -40,11 +44,15 @@ prouve. Les preuves sont citées entre parenthèses.
   publication à la une (`featured`, repli sur la plus récente), images de
   démonstration simulées, démonstrations exclues en production (filtre
   `pub-` + test `test_demonstration_publiee_jamais_servie_en_production`).
+- **Fait (suite).** `featured` et la catégorie de partenaire sont désormais au
+  contrat (`M3.3`), servis par le Backend (unicité de la une par réglage
+  unique) ; `GET /partner-categories` expose les catégories représentées ; le
+  seed porte 7 publications `pub-*` (6 publiées, 1 brouillon), servies par
+  l'API en développement seulement.
 - **Reste.** Écran Backoffice `/publications` (3c) toujours « bientôt
   disponible » ; pagination par curseur non utilisée (`limit=100`, `next_cursor`
-  ignoré) ; `featured` et la catégorie de partenaire ne sont pas au contrat ;
-  images réelles absentes (médias gelés) ; redirection 301 vers le slug
-  canonique non implémentée (le détail résout le slug et répond 200).
+  ignoré) ; images réelles absentes (médias gelés) ; redirection 301 vers le
+  slug canonique non implémentée (le détail résout le slug et répond 200).
 - **Preuve.** Commits `aca67f4`, `04f3161`, `3912a81`, `2ef1e0d` ; tests
   `publications-api.spec.tsx`, `publications-featured.spec.tsx`,
   `home-publications.spec.tsx` (parité avec une réponse figée).
@@ -123,23 +131,38 @@ prouve. Les preuves sont citées entre parenthèses.
 
 ### Contrat
 
-- **102 routes, 123 opérations** déclarées (`openapi.yaml`), **87 opérations
-  exposées** par le Backend (`@router.*`), soit **71 %**.
-- **26 routes sans client** (ni Frontend ni Backoffice) : `/health` ;
-  `/familles/{slug}`, `/domains/{slug}` (le site ne lit que `/services-tree`) ;
-  `/settings/public` ; `/languages/active` ; `/search` ; `/sitemap.xml` (consommé
-  par les robots, pas par un écran) ; `/client/auth/activate`,
-  `/client/auth/login`, `/client/documents`,
-  `/client/documents/{id}/download` ; `/admin/auth/mfa/recovery-codes`,
-  `/admin/users/{id}/mfa/reset` ; `/admin/search` ; `/admin/publications`
-  (GET, POST) ; `/admin/publications/{id}/media` (GET, POST) et
-  `/admin/publications/{id}/media/{media_id}` (DELETE, PATCH) ;
-  `/admin/media/limits` ; `/admin/redirects` (GET, POST) et
-  `/admin/redirects/{id}` (DELETE) ; `/admin/users` (GET, POST),
-  `/admin/users/{id}` (GET, PATCH), `/admin/users/{id}/deactivate` ;
-  `/admin/roles` ; `/admin/permissions` ; `/admin/audit`.
-- **44 champs** déclarés et jamais lus (détail et méthode :
-  `contrat-champs-routes-sans-client.md`).
+**Compteurs — source unique.** `node scripts/content-coverage.mjs` (définitions
+dans l'en-tête du script, `--json` pour l'export). Ce script remplace les
+relevés manuels des notes antérieures ; tout rapport futur cite ses chiffres.
+
+| Mesure | Valeur |
+|---|---|
+| Routes du contrat | 103 |
+| Opérations du contrat | 124 |
+| Opérations implémentées (exposées) | 88 / 124 (71 %) |
+| Routes avec un client (Frontend ou Backoffice) | 49 / 103 (48 %) |
+| Routes sans client | 54 |
+| Opérations implémentées hors contrat | 0 |
+| Champs de schéma de premier niveau | 531 |
+| Champs non lus par un client | 68 |
+
+- **Écart 98/122 vs 87/123.** 122 et 123 sont le même dénominateur — les
+  **opérations** (couples méthode + route) du contrat — avant et après l'ajout
+  de `GET /partner-categories` (+1). 98 et 87 ne comptent pas la même chose :
+  98 venait d'un relevé manuel des opérations « adossées à quelque chose »
+  (déclarées, typées ou appelées par un écran), 87 ne comptait que les
+  opérations **exposées par un routeur** (`@router.*`). Les deux séries sont
+  donc incomparables et périmées ; le script sépare désormais routes (103),
+  opérations (124), opérations exposées (88) et routes avec client (49).
+- **Pourquoi 54 routes sans client et non 26 ?** Le script est mécanique : une
+  route appelée par un gabarit générique (`/admin/{module}/{id}/{action}`,
+  construction dynamique) ne correspond à aucun littéral d'URL et compte comme
+  sans client. C'est une borne haute : le relevé manuel de
+  `contrat-champs-routes-sans-client.md` (26) sous-estimait les workflows
+  paginés/génériques, le script surestime les routes composées à l'exécution.
+  Les deux listes restent consultables (`--json`).
+- **68 champs** de premier niveau sans homonyme dans les deux `src` (même
+  méthode que le script ; liste détaillée : `contrat-champs-routes-sans-client.md`).
 
 ### Écrans du Backoffice
 
@@ -214,14 +237,22 @@ assumées, notifications et exports avancés.
 - **Mot de passe de développement** : le seed ne pose aucun secret ; la CI
   utilise un mot de passe PostgreSQL jetable et un `EXAUCE_SECRET_KEY` de test
   explicitement non réutilisable.
-- **Données de démonstration divergentes** : 6 publications dans
-  `publications.demo.ts`, 3 dans le seed Backend (`pub-1..3`) ; la page affiche
-  6 cartes sans API, 3 avec.
+- **Données de démonstration** : 6 publications dans `publications.demo.ts`,
+  7 dans le seed Backend (`pub-1..7`, dont 1 brouillon), servies par l'API en
+  développement. La page affiche 6 cartes : avec `PAGE_SIZE = 6`, six publiées
+  tiennent sur **une** page — la pagination n'est donc pas visible dans ce jeu,
+  contrairement à l'objectif de l'étape 4 (écart signalé, page size non
+  modifiée sans décision).
 - **WIP non repris** : `wip/backoffice-esquisses` (écrans média/publication),
   `wip/backend-rate-limit`, `slice/frontend-deps`, `backup/*`.
-- **Contrat en retard sur le design** : `featured` (publication) et `category`
-  (partenaire) sont des attributs d'affichage locaux, lus de l'API s'ils
-  arrivent mais non déclarés.
+- **Contrat aligné sur le design** : `featured` (publication) et `category`
+  (partenaire) sont déclarés depuis `M3.3` ; les clients les lisaient déjà.
+- **Captures** : la page Publications a été capturée à 1280 px (FR et EN) et
+  une capture pleine page FR montre la grille et les couvertures graphiques.
+  **768 et 1920 px ne sont pas vérifiés visuellement** : le panneau de préview
+  impose un canvas fixe (la mise en page reste à 1280, `preview_resize` ne
+  change que la colonne visible). La pagination n'a pas pu être cliquée : elle
+  n'apparaît pas (6 publiées pour 6 cartes par page, voir ci-dessus).
 - **Défaut visuel corrigé** : `text-display-*` était supprimé par
   `tailwind-merge` (titres à 16 px sur tout le site) — corrigé dans `345bb0c`,
   à revoir sur les pages non parcourues.
@@ -237,9 +268,9 @@ assumées, notifications et exports avancés.
 | 02 §A (EF-106) | aucune coordonnée en dur dans le frontend | `content.data.ts` porte encore `ORGANIZATION` ; `/settings/public` n'est pas lu |
 | 02 §B | recherche plein texte indexée par langue via `/search` | recherche locale dans les données du bundle ; `/search` sans client |
 | 02 §J / EF-109 | consentement horodaté enregistré côté serveur | bandeau local, aucune persistance serveur |
-| 06 | modèle de données complet (médias, catégories) et « les 29 blocs » | tables présentes, mais 33 blocs semés ; ni `featured` (publication) ni `category` (partenaire) ; médias non servis |
+| 06 | modèle de données complet (médias, catégories) et « les 29 blocs » | tables présentes, mais 33 blocs semés ; `featured` et `category` vivent en JSON (réglage / traductions), pas en colonnes ; médias non servis |
 | 08 §2 | pagination par curseur, `fields` sparse, tri `-published_at` | liste publique bornée à `limit=100` ; `next_cursor` ignoré ; pas de `fields` côté clients |
 | 10 §3 | écrans Publications, Médiathèque, Redirections, Publication, Utilisateurs, Rôles, Audit | tous « bientôt disponible » ; esquisses non reprises |
-| 13 §5 | 6 catégories / **3 publications** importées, sitemap **29** URL | 3 publications au seed (conforme) mais **6** dans la démo frontend ; sitemap statique à **33** URL, doublé par la route dynamique |
+| 13 §5 | 6 catégories / **3 publications** importées, sitemap **29** URL | **7** publications de démonstration au seed (6 publiées, 1 brouillon) et 6 dans la démo frontend ; sitemap statique à **33** URL, doublé par la route dynamique |
 | 15 / 16 | contenu intégralement éditable, `nav_label` servi | 10 blocs sur 33 lus par le site ; `nav_label` lu par aucune page ; 0/82 sur la couverture publique |
 | 17 §5 | prérendu au build retenu (Q-107) | non implémenté : SPA Vite, SEO posé côté client |
