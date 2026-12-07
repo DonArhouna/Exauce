@@ -77,6 +77,8 @@ export const PAGE_SLUGS = {
   sectors: { fr: 'secteurs', en: 'sectors' },
   publications: { fr: 'publications', en: 'publications' },
   partners: { fr: 'partenaires', en: 'partners' },
+  offices: { fr: 'bureaux', en: 'offices' },
+  team: { fr: 'equipe', en: 'team' },
   about: { fr: 'a-propos', en: 'about-us' },
   legal: { fr: 'mentions-legales', en: 'legal-notice' },
   clientArea: { fr: 'espace-client', en: 'customer-area' },

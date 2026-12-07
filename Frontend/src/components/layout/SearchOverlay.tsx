@@ -15,6 +15,8 @@ const PAGE_HREFS = (l: Lang): Record<keyof typeof PAGE_SLUGS, string> => ({
   sectors: pagePath(l, 'sectors'),
   publications: pagePath(l, 'publications'),
   partners: pagePath(l, 'partners'),
+  offices: pagePath(l, 'offices'),
+  team: pagePath(l, 'team'),
   about: pagePath(l, 'about'),
   contact: pagePath(l, 'contact'),
   clientArea: pagePath(l, 'clientArea'),

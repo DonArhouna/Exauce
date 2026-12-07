@@ -23,6 +23,8 @@ const LegalPage = lazy(() => import('@/pages/LegalPage'));
 const PublicationDetailPage = lazy(() => import('@/pages/PublicationDetailPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const PartnersPage = lazy(() => import('@/pages/PartnersPage'));
+const OfficesPage = lazy(() => import('@/pages/OfficesPage'));
+const TeamPage = lazy(() => import('@/pages/TeamPage'));
 
 /** Layout : header + footer + overlay recherche, langue synchronisée avec l’URL. */
 function LayoutWithLang({ children }: { children: React.ReactNode }) {
@@ -101,6 +103,10 @@ export default function App() {
                 <Route path="about-us" element={<AboutPage />} />
                 <Route path="partenaires" element={<PartnersPage />} />
                 <Route path="partners" element={<PartnersPage />} />
+                <Route path="bureaux" element={<OfficesPage />} />
+                <Route path="offices" element={<OfficesPage />} />
+                <Route path="equipe" element={<TeamPage />} />
+                <Route path="team" element={<TeamPage />} />
                 {/* Redirection 301/replace : ancienne page Localisations -> Contact */}
                 <Route path="localisations" element={<LocationsRedirect />} />
                 <Route path="locations" element={<LocationsRedirect />} />
