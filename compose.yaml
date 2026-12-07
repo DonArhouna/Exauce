@@ -51,7 +51,10 @@ services:
       # Credential local jetable (volume `dbdata` du poste uniquement).
       POSTGRES_PASSWORD: exauce
     ports:
-      - "127.0.0.1:5432:5432"
+      # Port hôte paramétrable : un PostgreSQL natif occupe souvent 5432 sur
+      # le poste. Défaut inchangé (5432), la pile elle-même utilise le réseau
+      # interne (`db:5432`).
+      - "127.0.0.1:${EXAUCE_DB_PORT:-5432}:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:
