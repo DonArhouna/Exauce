@@ -5,6 +5,32 @@ Backoffice d'administration (React/Vite) et API FastAPI/PostgreSQL.
 
 ## Démarrage local
 
+### Pile complète, une seule commande
+
+```bash
+docker compose up --build
+```
+
+Le fichier `compose.yaml` à la racine démarre PostgreSQL, MailHog, l'API, le
+Frontend et le Backoffice ; le service `migrate` applique Alembic puis sème les
+données de démonstration avant que l'API ne démarre.
+
+| Service | URL locale | Remarque |
+|---|---|---|
+| API FastAPI | http://localhost:8000 (docs : `/docs`) | rechargement à chaud |
+| Frontend | http://localhost:5173 | `VITE_API_URL=http://localhost:8000/api` |
+| Backoffice | http://localhost:5174 | `VITE_API_MODE=http`, `VITE_API_BASE_URL=http://localhost:8000/api/v1` |
+| MailHog | http://localhost:8025 | SMTP sur 1025 |
+| PostgreSQL | localhost:5432 | `exauce` / `exauce`, volume `dbdata` |
+
+Les ports publiés sont liés à `127.0.0.1` (rien sur le réseau) et les
+`node_modules` des deux interfaces sont des volumes nommés : le poste n'est pas
+modifié. Chaque application garde **un** fichier d'exemple
+d'environnement — `Backend/.env.example`, `Frontend/.env.example`,
+`Backoffice/.env.example` — sans aucune valeur réelle.
+
+### Sans Docker pour les interfaces
+
 ```bash
 cd Backend && docker compose up -d db mailhog
 cd Backend && .venv/Scripts/python -m alembic upgrade head
@@ -13,6 +39,24 @@ cd Backend && .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
 cd Frontend && npm run dev      # http://localhost:5173
 cd Backoffice && npm run dev   # http://localhost:5174
 ```
+
+### CORS et cookies entre les trois applications
+
+Le Frontend et le Backoffice appellent l'API **directement**, avec des origines
+explicites (`EXAUCE_CORS_ORIGINS`, `allow_credentials`, jamais de joker). Aucun
+proxy de développement Vite : les deux interfaces vivent sur des origines
+différentes en développement (5173, 5174) comme en production (sous-domaines),
+et un proxy ne masquerait que le cas de développement — les cookies et le
+préflight seraient alors découverts en production.
+
+- `session_id` : cookie **HttpOnly**, `SameSite=Lax`, `Secure` en production ;
+  en développement il est host-only (`EXAUCE_COOKIE_DOMAIN` vide).
+- `csrf_token` : cookie **lisible**, même valeur que l'en-tête `X-CSRF-Token`
+  exigé sur toute mutation `/admin/**` (403 `CSRF_TOKEN_MISSING` sans en-tête,
+  `CSRF_TOKEN_MISMATCH` si les deux valeurs diffèrent).
+- En production, `EXAUCE_COOKIE_DOMAIN=.exauceac.com` partage la session entre
+  les sous-domaines du site et du Backoffice ; `EXAUCE_PUBLIC_BASE_URL` et
+  `EXAUCE_ADMIN_BASE_URL` désignent alors chaque interface.
 
 ## Credentials de développement
 

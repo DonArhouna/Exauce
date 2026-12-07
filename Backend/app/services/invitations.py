@@ -83,7 +83,9 @@ async def create_invitation(
     session.add(invitation)
     await session.flush()
 
-    base = get_settings().public_base_url.rstrip("/")
+    # Les écrans d'activation et de réinitialisation vivent dans le
+    # Backoffice (5174), pas sur le site public (5173).
+    base = get_settings().admin_base_url.rstrip("/")
     if purpose == "activate":
         link = f"{base}/admin/activate?token={token}"
         body = (

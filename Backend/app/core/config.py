@@ -39,7 +39,8 @@ class Settings(BaseSettings):
 
     public_base_url: str = "http://localhost:5173"
     api_public_base_url: str = "http://localhost:8000"
-    admin_base_url: str = "http://localhost:5173"
+    #: Backoffice (5174) : liens d'invitation, de réinitialisation et d'alerte.
+    admin_base_url: str = "http://localhost:5174"
     cookie_domain: str = ""
     cors_origins: str = "http://localhost:5173,http://localhost:5174"
 

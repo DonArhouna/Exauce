@@ -16,6 +16,9 @@ RUN addgroup --system app && adduser --system --ingroup app app
 
 COPY Backend/pyproject.toml ./
 COPY Backend/app ./app
+# Migrations et seed : utilisés par le service `migrate` de `compose.yaml`.
+COPY Backend/alembic.ini ./
+COPY Backend/alembic ./alembic
 
 # Dépendances applicatives uniquement (les dépendances dev restent hors image).
 RUN pip install .
