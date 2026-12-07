@@ -37,7 +37,7 @@ def test_payload_without_demo_has_no_publications() -> None:
     assert len(build_payload(with_demo=True).demo_users) == 5
     # Permissions : registre fermé, identique en production (pas de démo dedans).
     assert len(production.permissions) == 95
-    assert len(production.role_permissions) == 204
+    assert len(production.role_permissions) == 208
 
 
 async def test_demo_and_production_are_exclusive() -> None:

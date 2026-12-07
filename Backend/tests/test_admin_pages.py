@@ -34,7 +34,7 @@ from app.models.leads import AuditLog
 
 PAGES = f"{API_PREFIX}/admin/pages"
 EDITOR = "auth-editor@exauceac.com"
-#: `admin` ne porte que `pages:publish` (ni vue, ni édition).
+#: `admin` porte `pages:publish` + `pages:review` (pas de vue/édition).
 ADMIN = "auth-manager@exauceac.com"
 ROOT = "auth-root@exauceac.com"
 
@@ -742,3 +742,45 @@ async def test_public_serves_last_published_until_republish(
     assert public_title() == "Version brouillon"
     publish(5)
     assert public_title() == "Deuxième version"
+
+
+# ---------------------------------------------------------------- admin review ---
+
+
+async def test_admin_approves_editor_page(client: TestClient, temp_page, auth_env) -> None:  # noqa: ANN001
+    login_admin(client, EDITOR)
+    submitted = client.post(
+        f"{PAGES}/{temp_page['id']}/submit-review",
+        json={"revision": 0},
+        headers=_csrf(client),
+    )
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["status"] == "in_review"
+
+    login_admin(client, ADMIN)
+    approved = client.post(
+        f"{PAGES}/{temp_page['id']}/approve",
+        json={"revision": 1},
+        headers=_csrf(client),
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+
+
+async def test_admin_cannot_approve_own_page(client: TestClient, temp_page, auth_env) -> None:  # noqa: ANN001
+    session = auth_env["session"]
+    admin_id = auth_env["users"][ADMIN]
+    page = await session.get(Page, temp_page["id"])
+    page.status = "in_review"
+    page.submitted_by = admin_id
+    page.revision = 1
+    await session.commit()
+
+    login_admin(client, ADMIN)
+    self_approval = client.post(
+        f"{PAGES}/{temp_page['id']}/approve",
+        json={"revision": 1},
+        headers=_csrf(client),
+    )
+    assert self_approval.status_code == 403
+    assert self_approval.json()["code"] == "AUTO_APPROVAL_FORBIDDEN"

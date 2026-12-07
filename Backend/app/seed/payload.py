@@ -306,9 +306,9 @@ PERMISSIONS_MATRIX: dict[str, tuple[tuple[str, ...], bool]] = {
 ROLE_PERMISSIONS: dict[str, dict[str, tuple[str, ...] | None]] = {
     "super_admin": dict.fromkeys(PERMISSIONS_MATRIX),
     "admin": {
-        "pages": ("publish",),
+        "pages": ("publish", "review"),
         "tree": None,
-        "publications": ("publish",),
+        "publications": ("publish", "review"),
         "media": None,
         "leads": None,
         "users": None,
