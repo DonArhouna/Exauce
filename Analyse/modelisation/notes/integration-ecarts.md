@@ -11,14 +11,14 @@ dans cette tranche (marqués « corrigé »).
 | # | Écart | Gravité | État |
 |---|---|---|---|
 | 1 | L'ancienne URL d'un domaine renommé répond 404, pas 301 | Moyenne (SEO, liens) | ouvert |
-| 2 | `GET /admin/redirects` absent : les redirections sont écrites mais invisibles | Moyenne | ouvert |
-| 3 | Un `admin` ne peut pas approuver une page (matrice : `pages: publish` seul) | Faible (conforme à la matrice, à confirmer) | à décider |
+| 2 | `GET /admin/redirects` absent : les redirections sont écrites mais invisibles | Moyenne | corrigé (`6c537fd`) |
+| 3 | Un `admin` ne peut pas approuver une page (matrice : `pages: publish` seul) | Faible | corrigé (`301581f`, admin += review) |
 | 4 | Les liens d'invitation pointaient sur le site public (5173) | Haute (parcours bloqué) | corrigé |
 | 5 | `EXAUCE_ADMIN_BASE_URL` valait 5173, l'interface d'administration est sur 5174 | Haute (liens d'e-mail faux) | corrigé |
 | 6 | Aucun prérendu : le HTML servi est une coquille Vite | Haute (SEO sans JS) | ouvert, note dédiée |
 | 7 | `sitemap.xml` statique du Frontend doublonne la route dynamique | Faible | ouvert |
-| 8 | Pile `compose.yaml` non exécutée (moteur Docker arrêté sur le poste) | — (vérification) | à rejouer |
-| 9 | MailHog non démarré : l'e-mail a été prouvé par un récepteur SMTP local | — (vérification) | à rejouer |
+| 8 | Pile `compose.yaml` non exécutée (moteur Docker arrêté sur le poste) | — (vérification) | vérifié (Compose, 6 services, 2026-12-07) |
+| 9 | MailHog non démarré : l'e-mail a été prouvé par un récepteur SMTP local | — (vérification) | vérifié (invitation + alerte dans MailHog 8025) |
 | 10 | Deux clients générés pouvaient diverger du contrat sans échec local | Moyenne | corrigé (garde) |
 
 ## Détail
@@ -142,3 +142,17 @@ dans cette tranche (marqués « corrigé »).
 - **Non vérifié** : rendu navigateur du Frontend (texte publié vu par l'API,
   pas par le DOM), interface MailHog, pile `compose.yaml` démarrée, 301 (écart
   ouvert).
+
+## Mise à jour 2026-12-07 (suite)
+
+- **Comptage blocs / sitemap.** Le seed contient 33 instances de sections
+  (`SECTION_INSTANCES`) et le sitemap statique du Frontend (`Frontend/public/sitemap.xml`)
+  en liste 33 URL, tandis que la route dynamique du Backend (`GET /sitemap.xml`)
+  en sert 29. Écart à résorber avec la suppression du sitemap statique (écart 7).
+- **Preuve DOM vs API.** L'E2E prouve le texte publié via `GET /pages/home?lang=fr/en`
+  (API), pas par le DOM du Frontend. Le rendu navigateur et l'affichage des
+  sections restent à vérifier manuellement / par Playwright (point 2 de la
+  demande).
+- **Écarts résolus depuis la première passe :** 2 (redirects), 3 (admin review),
+  8 (Compose), 9 (MailHog). Restent ouverts : 1 (301), 6 (SSG), 7 (sitemap
+  statique).
