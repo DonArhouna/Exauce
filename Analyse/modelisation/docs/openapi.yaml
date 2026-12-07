@@ -438,6 +438,7 @@ paths:
 
   /client/auth/activate:
     post:
+      x-status: a-venir
       operationId: activateClientAccount
       tags: [client]
       summary: Activation de compte client via invitation signée (EF-401)
@@ -458,6 +459,7 @@ paths:
 
   /client/auth/login:
     post:
+      x-status: a-venir
       operationId: clientLogin
       tags: [client]
       summary: Connexion espace client (EF-402)
@@ -478,6 +480,7 @@ paths:
 
   /client/documents:
     get:
+      x-status: a-venir
       operationId: listClientDocuments
       tags: [client]
       summary: Documents du compte client connecté (EF-403)
@@ -493,6 +496,7 @@ paths:
 
   /client/documents/{id}/download:
     get:
+      x-status: a-venir
       operationId: downloadClientDocument
       tags: [client]
       summary: Téléchargement sécurisé d'un document client (EF-403)
@@ -789,6 +793,7 @@ paths:
 
   /admin/publication-jobs:
     get:
+      x-status: a-venir
       operationId: adminListPublicationJobs
       tags: [admin-publication]
       summary: Historique des jobs de publication SSG
@@ -809,6 +814,7 @@ paths:
         '401': {$ref: '#/components/responses/Eproblem'}
         '403': {$ref: '#/components/responses/Eproblem'}
     post:
+      x-status: a-venir
       operationId: adminTriggerPublication
       tags: [admin-publication]
       summary: Déclenche un job de publication (bouton Publier)
@@ -831,6 +837,7 @@ paths:
 
   /admin/publication-jobs/current:
     get:
+      x-status: a-venir
       operationId: adminCurrentPublicationJob
       tags: [admin-publication]
       summary: État courant du site public et dernier/actuel job
@@ -849,6 +856,7 @@ paths:
 
   /admin/publication-status:
     get:
+      x-status: a-venir
       operationId: adminPublicationStatusStream
       tags: [admin-publication]
       summary: Flux SSE des jobs de publication (page 17)
@@ -953,6 +961,7 @@ paths:
 
   /admin/publications:
     get:
+      x-status: a-venir
       operationId: adminListPublications
       tags: [admin-content]
       summary: Liste paginée des publications, tous statuts (EF-405)
@@ -987,6 +996,7 @@ paths:
         '403': {$ref: '#/components/responses/Eproblem'}
         '422': {$ref: '#/components/responses/Eproblem'}
     post:
+      x-status: a-venir
       operationId: adminCreatePublication
       tags: [admin-content]
       summary: Création d'une publication en brouillon (EF-405)
@@ -1020,6 +1030,7 @@ paths:
   # ── Médias d'une publication (galerie, vidéos, couverture dérivée) ──
   /admin/publications/{id}/media:
     get:
+      x-status: a-venir
       operationId: adminListPublicationMedia
       tags: [admin-content]
       summary: Médias d'une publication, ordonnés, avec couverture dérivée
@@ -1041,6 +1052,7 @@ paths:
               schema: {$ref: '#/components/schemas/PublicationMediaList'}
         '404': {$ref: '#/components/responses/Eproblem'}
     post:
+      x-status: a-venir
       operationId: adminAddPublicationMedia
       tags: [admin-content]
       summary: Attache un média à une publication (téléversé ou externe)
@@ -1074,6 +1086,7 @@ paths:
 
   /admin/publications/{id}/media/{media_id}:
     patch:
+      x-status: a-venir
       operationId: adminUpdatePublicationMedia
       tags: [admin-content]
       summary: Modifie l'ordre, la source ou les textes d'un média de publication
@@ -1107,6 +1120,7 @@ paths:
         '409': {$ref: '#/components/responses/Eproblem'}
         '422': {$ref: '#/components/responses/Eproblem'}
     delete:
+      x-status: a-venir
       operationId: adminRemovePublicationMedia
       tags: [admin-content]
       summary: Détache un média d'une publication
@@ -1276,6 +1290,7 @@ paths:
 
   /admin/content/{type}/{id}/publish:
     post:
+      x-status: a-venir
       operationId: adminPublishContent
       tags: [admin-content]
       summary: Publication d'un contenu (EF-506)
@@ -1879,6 +1894,7 @@ paths:
 
   /admin/sectors/{id}/submit-review:
     post:
+      x-status: a-venir
       operationId: adminSubmitSectorReview
       tags: [admin-content]
       summary: Soumet le brouillon d'un secteur à relecture
@@ -1904,6 +1920,7 @@ paths:
 
   /admin/sectors/{id}/approve:
     post:
+      x-status: a-venir
       operationId: adminApproveSector
       tags: [admin-content]
       summary: Approuve un secteur en relecture (sans auto-approbation)
@@ -1929,6 +1946,7 @@ paths:
 
   /admin/sectors/{id}/reject:
     post:
+      x-status: a-venir
       operationId: adminRejectSector
       tags: [admin-content]
       summary: Renvoie un secteur en brouillon (motif obligatoire)
@@ -1955,6 +1973,7 @@ paths:
 
   /admin/sectors/{id}/publish:
     post:
+      x-status: a-venir
       operationId: adminPublishSector
       tags: [admin-content]
       summary: Publie un secteur approuvé (copie `data` dans `published_data`)
@@ -2027,6 +2046,7 @@ paths:
 
   /admin/intervention-types/{id}/submit-review:
     post:
+      x-status: a-venir
       operationId: adminSubmitInterventionTypeReview
       tags: [admin-content]
       summary: Soumet le brouillon d'un type d'intervention à relecture
@@ -2052,6 +2072,7 @@ paths:
 
   /admin/intervention-types/{id}/approve:
     post:
+      x-status: a-venir
       operationId: adminApproveInterventionType
       tags: [admin-content]
       summary: Approuve un type d'intervention en relecture (sans auto-approbation)
@@ -2077,6 +2098,7 @@ paths:
 
   /admin/intervention-types/{id}/reject:
     post:
+      x-status: a-venir
       operationId: adminRejectInterventionType
       tags: [admin-content]
       summary: Renvoie un type d'intervention en brouillon (motif obligatoire)
@@ -2103,6 +2125,7 @@ paths:
 
   /admin/intervention-types/{id}/publish:
     post:
+      x-status: a-venir
       operationId: adminPublishInterventionType
       tags: [admin-content]
       summary: Publie un type d'intervention approuvé (copie `data` dans `published_data`)
@@ -2327,6 +2350,7 @@ paths:
 
   /admin/media:
     get:
+      x-status: a-venir
       operationId: adminListMedia
       tags: [admin-media]
       summary: Médiathèque — liste paginée avec filtres et recherche (EF-801..803)
@@ -2378,6 +2402,7 @@ paths:
 
   /admin/media/limits:
     get:
+      x-status: a-venir
       operationId: adminMediaLimits
       tags: [admin-media]
       summary: Limites de téléversement par dossier, lues dans la configuration
@@ -2397,6 +2422,7 @@ paths:
 
   /admin/media/upload:
     post:
+      x-status: a-venir
       operationId: adminUploadMedia
       tags: [admin-media]
       summary: Téléversement sécurisé de fichier (magic bytes, ClamAV, EF-801)
@@ -2421,6 +2447,7 @@ paths:
 
   /admin/media/{id}:
     get:
+      x-status: a-venir
       operationId: adminGetMedia
       tags: [admin-media]
       summary: Métadonnées et références d'usage d'un média
@@ -2437,6 +2464,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/MediaItem'}
     delete:
+      x-status: a-venir
       operationId: adminDeleteMedia
       tags: [admin-media]
       summary: Suppression d'un média (refusée si référencé dans un contenu - SC-542)
@@ -2452,6 +2480,7 @@ paths:
 
   /admin/media/{id}/replace:
     post:
+      x-status: a-venir
       operationId: adminReplaceMedia
       tags: [admin-media]
       summary: Remplace le fichier d'un média en conservant ses références
@@ -2583,6 +2612,7 @@ paths:
 
   /admin/partners/{id}/submit-review:
     post:
+      x-status: a-venir
       operationId: adminSubmitPartnerReview
       tags: [admin-content]
       summary: Soumet le brouillon d'un partenaire à relecture
@@ -2608,6 +2638,7 @@ paths:
 
   /admin/partners/{id}/approve:
     post:
+      x-status: a-venir
       operationId: adminApprovePartner
       tags: [admin-content]
       summary: Approuve un partenaire en relecture (sans auto-approbation)
@@ -2633,6 +2664,7 @@ paths:
 
   /admin/partners/{id}/reject:
     post:
+      x-status: a-venir
       operationId: adminRejectPartner
       tags: [admin-content]
       summary: Renvoie un partenaire en brouillon (motif obligatoire)
@@ -2659,6 +2691,7 @@ paths:
 
   /admin/partners/{id}/publish:
     post:
+      x-status: a-venir
       operationId: adminPublishPartner
       tags: [admin-content]
       summary: Publie un partenaire approuvé (copie `data` dans `published_data`)
@@ -2684,6 +2717,7 @@ paths:
 
   /admin/redirects:
     get:
+      x-status: a-venir
       operationId: adminListRedirects
       tags: [admin-settings]
       summary: Liste des redirections 301/302 (EF-511, EF-704)
@@ -2697,6 +2731,7 @@ paths:
                 type: array
                 items: {$ref: '#/components/schemas/RedirectItem'}
     post:
+      x-status: a-venir
       operationId: adminCreateRedirect
       tags: [admin-settings]
       summary: Création manuelle d'une redirection
@@ -2711,6 +2746,7 @@ paths:
 
   /admin/redirects/{id}:
     delete:
+      x-status: a-venir
       operationId: adminDeleteRedirect
       tags: [admin-settings]
       summary: Suppression d'une redirection
