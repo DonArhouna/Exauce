@@ -61,13 +61,9 @@ async def test_reverse_loop_forbidden(client: TestClient, auth_env) -> None:  # 
     login_admin(client, ADMIN)
     a = f"/a-{uuid4().hex[:8]}"
     b = f"/b-{uuid4().hex[:8]}"
-    first = client.post(
-        REDIRECTS, json={"old_path": a, "target_path": b}, headers=_csrf(client)
-    )
+    first = client.post(REDIRECTS, json={"old_path": a, "target_path": b}, headers=_csrf(client))
     assert first.status_code == 201
-    second = client.post(
-        REDIRECTS, json={"old_path": b, "target_path": a}, headers=_csrf(client)
-    )
+    second = client.post(REDIRECTS, json={"old_path": b, "target_path": a}, headers=_csrf(client))
     assert second.status_code == 422
     # cleanup
     client.delete(f"{REDIRECTS}/{first.json()['id']}", headers=_csrf(client))

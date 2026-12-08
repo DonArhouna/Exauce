@@ -66,9 +66,7 @@ async def get_family(
     lang: LangQuery = None,
 ) -> Response | dict[str, Any]:
     requested, default = await public_content.resolve_lang(db, lang)
-    redirect_target = await public_content.resolve_redirect(
-        db, f"/familles/{slug}", requested
-    )
+    redirect_target = await public_content.resolve_redirect(db, f"/familles/{slug}", requested)
     if redirect_target:
         return RedirectResponse(redirect_target, status_code=301)
     return await public_content.family_detail(db, slug=slug, lang=requested, default_lang=default)
@@ -81,9 +79,7 @@ async def get_domain(
     lang: LangQuery = None,
 ) -> Response | dict[str, Any]:
     requested, default = await public_content.resolve_lang(db, lang)
-    redirect_target = await public_content.resolve_redirect(
-        db, f"/domains/{slug}", requested
-    )
+    redirect_target = await public_content.resolve_redirect(db, f"/domains/{slug}", requested)
     if redirect_target:
         return RedirectResponse(redirect_target, status_code=301)
     return await public_content.domain_detail(db, slug=slug, lang=requested, default_lang=default)
@@ -144,7 +140,9 @@ async def list_publications(
     )
 
 
-@router.get("/publications/{slug}", summary="Détail d'une publication (EF-105)", response_model=None)
+@router.get(
+    "/publications/{slug}", summary="Détail d'une publication (EF-105)", response_model=None
+)
 async def get_publication(
     db: Annotated[AsyncSession, Depends(get_session)],
     slug: SlugPath,
@@ -175,9 +173,7 @@ async def get_page(
     lang: LangQuery = None,
 ) -> Response | dict[str, Any]:
     requested, default = await public_content.resolve_lang(db, lang)
-    redirect_target = await public_content.resolve_redirect(
-        db, f"/pages/{key}", requested
-    )
+    redirect_target = await public_content.resolve_redirect(db, f"/pages/{key}", requested)
     if redirect_target:
         return RedirectResponse(redirect_target, status_code=301)
     return await public_content.page_detail(db, key=key, lang=requested, default_lang=default)

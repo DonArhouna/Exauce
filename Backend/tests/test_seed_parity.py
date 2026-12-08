@@ -586,7 +586,9 @@ async def test_db_permission_matrix(seeded: AsyncSession) -> None:
 
     # Rôles à privilège et rôle Lecteur (aucune permission).
     assert len(expected["super_admin"]) == 95  # toutes les permissions
-    assert len(expected["admin"]) == 69  # ses 11 modules (9 + media + leads) + review pages/publications
+    assert (
+        len(expected["admin"]) == 69
+    )  # ses 11 modules (9 + media + leads) + review pages/publications
     assert len(expected["editor"]) == 25  # pages/tree/publications/media (sans delete média)
     assert len(expected["crm"]) == 11  # leads + clients
     assert expected.get("viewer", set()) == set()  # « Lecteur » : aucune permission

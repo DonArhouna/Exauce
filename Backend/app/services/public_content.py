@@ -76,9 +76,7 @@ async def resolve_redirect(
 
     for candidate in candidates:
         row = (
-            await session.execute(
-                select(Redirect).where(Redirect.old_path == candidate)
-            )
+            await session.execute(select(Redirect).where(Redirect.old_path == candidate))
         ).scalar_one_or_none()
         if row is not None:
             return row.target_path

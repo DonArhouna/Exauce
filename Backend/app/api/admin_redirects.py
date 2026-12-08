@@ -81,7 +81,11 @@ async def create_redirect(
         await db.execute(select(Redirect).where(Redirect.old_path == body.target_path))
     ).scalar_one_or_none()
     if chain is not None:
-        raise ApiError(422, "VALIDATION_ERROR", "La cible est déjà source d'une redirection (chaîne interdite).")
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "La cible est déjà source d'une redirection (chaîne interdite).",
+        )
 
     row = Redirect(
         old_path=body.old_path,
