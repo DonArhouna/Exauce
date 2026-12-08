@@ -116,15 +116,17 @@ suivants citent ce script plutôt que de recompter à la main.
 ### 7. Qualité — 6 critères sur 10
 
 - **Fait.** Backend : `ruff format --check`, `ruff check`, `mypy` à 0 erreur,
-  **281 tests collectés / 279 passés / 2 sautés** (run du 2026-12-07, 5 tests
-  d'intégration compris). Frontend : eslint, `tsc -b`, **120 tests** (22
-  fichiers), build Vite et garde de bundle. Backoffice : **97 tests** (97/97,
-  relancés le 2026-12-07), aucun fichier modifié. Pip-audit vert après retrait
-  de `time-machine`.
+  **290 tests collectés / 290 passés / 0 sauté** (run du 2026-12-08, base et
+  MailHog démarrés ; 3 graines `pytest-randomly` à 290 passés chacune).
+  Frontend : eslint, `tsc -b`, **125 tests** (23 fichiers), **3 tests Playwright**
+  (`npm run test:e2e`), build Vite et garde de bundle. Backoffice : **97 tests**
+  (97/97), aucun fichier modifié. Pip-audit vert après retrait de
+  `time-machine`.
 - **Reste.** CI non constatée verte ; pas de seuil de couverture appliqué ;
   avertissements Spectral non bloquants ; pas d'audit d'accessibilité
   (RGAA/WCAG) ; vérification visuelle partielle (voir §e).
-- **Preuve.** Commits `36505df`, `345bb0c` ; logs cités ci-dessus.
+- **Preuve.** Commits `b3c12d4`, `098bb6e`, `6c63c29`, `c9abaf8` ; logs
+  `Backend/test-runs/backend-pytest-last.log` et `history-ui.jsonl`.
 
 ### 8. Contenus du cabinet — 0 critère sur 6
 
