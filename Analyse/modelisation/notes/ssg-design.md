@@ -1,98 +1,106 @@
 # Conception détaillée — SSG option A (prérendu au build)
 
-Date : 2026-12-07. **Conception validée (option A) le 2026-12-07 ; choix
-arrêtés le 2026-12-08.** Document de conception : l'implémentation est
-planifiée, pas encore livrée.
+Date : 2026-12-07, révisée le 2026-12-08. **Document de conception : aucun code
+n'est écrit avant accord sur la découpe du §10.**
 
 ## 1. Objectif
 
-Générer, à chaque publication, un HTML complet pour chaque page et chaque
-langue (11 pages × 2 langues + publications + domaines de services), avec
-`<title>`, `meta description`, Open Graph, JSON-LD et `hreflang` déjà présents,
-servi par l'hébergeur statique. Aucun serveur Node permanent.
+Générer, à chaque publication, un HTML complet pour chaque route canonique et
+chaque langue, avec `<title>`, `meta description`, Open Graph, JSON-LD,
+`hreflang` et `canonical` déjà présents dans le HTML. Le site est servi par
+Nginx depuis une release immuable ; aucun serveur Node permanent.
 
-## 2. Déclenchement
+## 2. Déclenchement : le bouton « Publier », rien d'autre
 
-- Le job de publication (`POST /admin/pages/{id}/publish` ou
-  `/admin/publications/{id}/publish`) passe en statut `completed`.
-- À la fin du job, le Backend émet un événement interne `publication.completed`
-  (in-process, puis webhook si configuré).
-- Le Frontend build est déclenché par un webhook CI/CD (GitHub Actions
-  `repository_dispatch`) qui appelle `npm run build:ssg` ; un cron toutes les
-  15 minutes sert de filet de sécurité si le webhook est perdu.
-- Le webhook porte un jeton partagé (`SSG_WEBHOOK_SECRET`) en en-tête
-  `X-SSG-Secret`, vérifié par le workflow.
+- Le bouton « Publier » du Backoffice appelle l'API de publication existante.
+- Dans la même transaction que la publication, l'API **insère une ligne** dans
+  `publication_jobs` (`status = 'pending'`, `publication_id`, `requested_by`,
+  `requested_at`).
+- **Pas de webhook, pas de cron.** La table est l'unique file de déclenchement.
+- Si un job `pending` ou `running` existe déjà pour la même publication, le
+  nouvel événement est fusionné : un seul build est planifié.
 
-## 3. États du job de build
+## 3. Worker unique et verrou
 
-| État | Signification | Transition |
-|---|---|---|
-| `idle` | Aucun build en cours | → `queued` sur événement publication |
-| `queued` | Build demandé, en attente d'un worker | → `running` quand le worker démarre |
-| `running` | Build en cours (fetch API + render + écriture) | → `succeeded` ou `failed` |
-| `succeeded` | Build terminé, artefacts publiés | → `idle` (nouveau déclenchement possible) |
-| `failed` | Échec du build | → `queued` (retry) ou `idle` après N échecs |
+- Un seul worker (service systemd ou conteneur dédié) boucle :
+  `SELECT ... FROM publication_jobs WHERE status = 'pending'
+   ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1`.
+- Il passe la ligne à `running`, renseigne `started_at` et `attempt`.
+- `SKIP LOCKED` garantit qu'un second worker ne prend jamais la même ligne,
+  même en cas de démarrage accidentel de deux processus.
+- Heartbeat : un job `running` dont le heartbeat dépasse N minutes repasse
+  `pending` ; après 3 tentatives, il passe `failed`.
+- États : `pending`, `running`, `published`, `failed`.
 
-## 4. File d'attente et verrou
+## 4. Build sur le serveur, réseau interne
 
-- Une seule file FIFO en base (`ssg_build_jobs`), colonnes : `id`, `triggered_by`
-  (publication id), `status`, `started_at`, `finished_at`, `error`, `attempt`.
-- Verrou : `SELECT ... FOR UPDATE` sur la ligne du job en cours ; un second
-  déclenchement pendant `running` crée un job `queued` au lieu de lancer un
-  build concurrent.
-- Anti-rebond : si un job `queued` ou `running` existe déjà pour la même
-  publication dans les 60 dernières secondes, le nouvel événement est ignoré
-  (déduplication par `triggered_by` + fenêtre temporelle).
+- Le worker lance le générateur Node **sur le serveur**, avec
+  `EXAUCE_API_URL` pointant vers l'API par le **réseau interne** (aucune
+  exposition publique supplémentaire).
+- **Aucun secret en CI.** La CI ne fait que tester le générateur contre la pile
+  Compose (job séparé) ; la production utilise l'environnement du serveur.
+- Le générateur lit l'API : routes canoniques, contenus publiés, sitemap,
+  table `redirects`.
 
-## 5. Échec et retour arrière
+## 5. Releases, bascule atomique, médias
 
-- Si le build échoue (réseau, API indisponible, erreur de rendu), le job passe
-  en `failed` avec `error` tronqué (500 car.) et `attempt` incrémenté.
-- Retry automatique : jusqu'à 3 tentatives avec backoff exponentiel (1 min,
-  5 min, 15 min). Au-delà, statut `failed` final et alerte e-mail à
-  l'administrateur (via l'outbox existante).
-- Le site public continue de servir la dernière version prérendue réussie
-  (répertoire `dist-previous/` conservé jusqu'au succès du build suivant).
-- Bascule atomique : le build écrit dans `dist-next/`, puis renomme
-  `dist/` → `dist-previous/` et `dist-next/` → `dist/` en une opération
-  (rename atomique sur le même système de fichiers). En cas d'échec du rename,
-  restauration depuis `dist-previous/`.
+- Trois releases conservées : `releases/<horodatage>/` ; la plus ancienne est
+  purgée après une bascule réussie.
+- Bascule : `ln -sfn releases/<nouvelle> current` — un lien symbolique, donc
+  atomique. La release courante n'est jamais modifiée en place.
+- Médias : `releases/<id>/media` est un arbre de **liens durs** vers
+  `media-store/` (aucune copie, aucun fichier en base). Un lien dur ne coûte
+  pas d'espace disque supplémentaire.
+- **En cas d'échec, `current` n'est pas touché** : le site continue de servir
+  la release précédente. La release fautive reste isolée pour diagnostic.
 
-## 6. Sitemap unique
+## 6. Une page HTML par route canonique
 
-- Supprimer `Frontend/public/sitemap.xml` statique.
-- Le build SSG génère `dist/sitemap.xml` à partir de la route Backend
-  `GET /sitemap.xml` (source unique, 29 URL actuellement).
-- L'hébergeur sert `dist/sitemap.xml` ; la route Backend reste la source pour
-  les crawlers directs.
+- Pour chaque route canonique (11 pages × 2 langues, publications, domaines de
+  services, secteurs, etc.), le générateur écrit un `index.html` complet avec :
+  - `<title>` et `meta description` issus du contenu publié ;
+  - Open Graph et JSON-LD ;
+  - `hreflang` `fr`, `en` et `x-default` ;
+  - `canonical` **dans le HTML**, pas seulement côté client.
+- Les anciennes URL ne génèrent pas de HTML : elles sont traitées par les
+  redirections 301 (§8).
 
-## 7. Redirections 301
+## 7. Sitemap unique
 
-- Le mapping Nginx (`nginx-redirects.conf`, généré au build) contient une ligne
-  `rewrite ^/old-slug$ /new-slug permanent;` par ligne de la table `redirects`.
-- Le fichier est inclus dans la configuration de l'hébergeur et rechargé à
-  chaque build réussi (`nginx -s reload`).
-- Les redirections manuelles créées via `/admin/redirects` sont prises en compte
-  au prochain build.
+- Le générateur appelle `GET /api/v1/sitemap.xml` (source unique Backend) et
+  écrit `current/sitemap.xml`.
+- Aucun `sitemap.xml` statique dans le Frontend (déjà supprimé, `c9312be`).
 
-## 8. Ce qui ne change pas
+## 8. Redirections 301
 
-- Le Backoffice reste une SPA sur son sous-domaine.
-- L'API reste la source de vérité ; le prérendu est un cache HTML.
-- Les cookies de session et le CSRF sont inchangés.
+- Le générateur écrit `current/nginx-redirects.conf` à partir de la table
+  `redirects` : une ligne `rewrite ^/ancien$ /nouveau permanent;` par entrée.
+- Après la bascule du lien `current`, Nginx est rechargé :
+  `nginx -t && nginx -s reload`.
+- Si `nginx -t` ou le reload échoue, le lien `current` est remis sur la release
+  précédente et le job passe `failed`.
 
-## 9. Choix retenus
+## 9. États visibles dans le Backoffice (SSE)
 
-1. **Déclenchement** : webhook prioritaire depuis `publication.completed`
-   (GitHub Actions `repository_dispatch`), avec cron de secours toutes les
-   15 minutes. Jeton `SSG_WEBHOOK_SECRET` obligatoire.
-2. **Hébergement** : Nginx (ou équivalent) sert `dist/`, applique
-   `nginx-redirects.conf` et recharge sa configuration après un build réussi.
-   Prérequis d'infrastructure : accès au rechargement depuis le runner.
-3. **CI** : le workflow a un accès réseau à l'API publique et reçoit
-   `EXAUCE_API_URL` et `SSG_WEBHOOK_SECRET` par les secrets CI.
-4. **`dist-previous/`** : une seule version conservée (la dernière réussie) ;
-   elle est remplacée au build suivant.
+- `GET /api/v1/admin/publication-jobs/stream` (SSE) diffuse les transitions
+  `pending → running → published | failed` pour les publications.
+- L'écran Publications affiche l'état, l'heure, l'erreur tronquée (500 car.) et
+  la release publiée.
+- Reconnexion automatique de `EventSource` ; repli polling toutes les 5 s si
+  SSE est indisponible (proxy, onglet suspendu).
 
-Ces choix sont ceux de l'option A validée : aucune question ouverte ne bloque
-la conception. L'implémentation reste à planifier et à découper en tranches.
+## 10. Découpe proposée (S/M), chaque tranche avec ses tests
+
+| # | Taille | Contenu | Tests |
+|---|---|---|---|
+| T1 | S | Table `publication_jobs` + migration + insertion transactionnelle au moment de « Publier » (déduplication). | Insertion, déduplication, rollback si la publication échoue, permission `publications:publish`. |
+| T2 | M | Worker unique, `FOR UPDATE SKIP LOCKED`, machine d'états, heartbeat et 3 tentatives. | Deux workers / un seul job ; transitions ; reprise après heartbeat ; échec final. |
+| T3 | M | Générateur : routes canoniques, HTML SEO/hreflang/canonical, sitemap, lecture API interne. | Rendu d'une page FR et EN, balises présentes, sitemap identique au Backend, test contre la pile Compose. |
+| T4 | M | Releases, bascule `current`, conservation de 3 releases, médias en liens durs, non-régression en cas d'échec. | Arborescence temporaire, contenu de `current`, purge de la 4e, inode identique pour un média, échec sans bascule. |
+| T5 | S | `nginx-redirects.conf` + `nginx -t` + reload + rollback du lien. | Contenu du mapping, config valide, reload simulé, retour arrière si échec. |
+| T6 | S | Endpoint SSE + états et erreurs dans l'écran Publications, reconnexion et repli polling. | Événements SSE, affichage des 4 états, reconnexion, repli polling. |
+| T7 | S | Parcours Playwright complet (voir item 3) exécuté en CI séparée, non bloquante au début. | Invitation/MFA, édition, approbation, publication, DOM FR/EN, contact, lead Backoffice. |
+
+Chaque tranche est un commit vert (ou une petite série de commits verts) et
+livre ses tests avec le code. **Aucun code avant votre accord sur cette
+découpe.**
