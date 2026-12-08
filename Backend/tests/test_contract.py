@@ -6,13 +6,34 @@ et que chaque route implémentée y figure.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterator
 from typing import Any
 
 import yaml
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
 from app.main import resolve_contract_path
+
+
+# FastAPI 0.162 conserve les routeurs inclus sous forme paresseuse
+# (`_IncludedRouter`) : leurs chemins n'apparaissent pas dans `app.routes`.
+# Ce parcours reconstruit les chemins effectifs en appliquant chaque préfixe.
+def _effective_paths(routes: list[Any], base: str = "") -> Iterator[str]:
+    for route in routes:
+        if type(route).__name__ == "_IncludedRouter":
+            yield from _effective_paths(route.original_router.routes, route.include_context.prefix)
+        elif getattr(route, "routes", None) is not None:
+            yield from _effective_paths(route.routes, base)
+        elif isinstance(route, APIRoute):
+            yield base + route.path
+
+
+def _normalized(path: str) -> str:
+    """Neutralise le nom des paramètres : `{id}` et `{page_id}` sont la même URL."""
+    return re.sub(r"\{[^}]+\}", "{}", path)
 
 
 def _contract() -> dict[str, Any]:
@@ -40,17 +61,22 @@ def test_served_schema_is_the_contract(client: TestClient) -> None:
 def test_every_implemented_path_is_declared_in_the_contract(client: TestClient) -> None:
     """Aucune route opérationnelle ne peut exister hors contrat.
 
-    Les chemins du contrat sont sans préfixe (`servers[0].url` = `/api/v1`) :
-    on retire donc ce préfixe aux routes implémentées avant la comparaison.
+    Les chemins du contrat sont sans préfixe (`servers[0].url` = `/api/v1`) : on
+    retire donc ce préfixe aux routes implémentées avant la comparaison. Les
+    noms de paramètres sont normalisés (`{id}` == `{page_id}`) : le contrat est
+    la référence publique, le code peut nommer ses variables autrement.
     """
-    contract_paths = set(_contract()["paths"])
     prefix = get_settings().api_prefix
     implemented = {
-        route.path[len(prefix) :]  # noqa: E203 - découpe explicite du préfixe
-        for route in client.app.routes
-        if getattr(route, "path", "").startswith(prefix)
+        _normalized(path[len(prefix) :])  # noqa: E203 - découpe explicite du préfixe
+        for path in _effective_paths(client.app.routes)
+        if path.startswith(prefix)
     }
+    # Garde anti-vide : sans elle, un changement de FastAPI rendrait ce test
+    # vert sans qu'il n'ait comparé la moindre route (régression constatée).
+    assert implemented, "Aucune route effective détectée : garde-fou inopérant."
 
+    contract_paths = {_normalized(path) for path in _contract()["paths"]}
     undeclared = implemented - contract_paths
     assert not undeclared, f"Routes absentes du contrat : {sorted(undeclared)}"
 
