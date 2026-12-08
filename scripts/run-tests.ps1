@@ -189,7 +189,7 @@ if (-not $SkipRandom) {
     foreach ($seed in @(20261201, 7, 424242)) {
         Write-Host "-- pytest (pytest-randomly, graine $seed) --"
         $seedLog = "$root/Backend/test-runs/backend-pytest-seed-$seed.log"
-        $r = & $py -m pytest -p randomly "--randomly-seed=$seed" -q 2>&1 |
+        $r = & $py -m pytest -p randomly "--randomly-seed=$seed" 2>&1 |
             Tee-Object -FilePath $seedLog
         $seedExit = $LASTEXITCODE
         $seedOut = Get-Content $seedLog -Encoding utf8
