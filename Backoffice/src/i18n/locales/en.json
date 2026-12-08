@@ -661,6 +661,55 @@
       "description": "Create the first office to publish it on the site."
     }
   },
+  "redirects": {
+    "title": "Redirects",
+    "subtitle": "301/302 mappings from old URLs to current pages. Each old URL can redirect only once, with no loop or chain.",
+    "create": "New redirect",
+    "loadError": "Unable to load redirects.",
+    "columns": {
+      "oldPath": "Old URL",
+      "targetPath": "Target",
+      "status": "Code",
+      "origin": "Origin",
+      "createdAt": "Created"
+    },
+    "origin": {
+      "manual": "Manual",
+      "auto": "Automatic"
+    },
+    "fields": {
+      "oldPath": "Old URL",
+      "oldPathHint": "Absolute path starting with /, for example /en/old-page.",
+      "targetPath": "Target",
+      "targetPathHint": "Absolute path of the current page, including any anchor.",
+      "status": "HTTP code"
+    },
+    "form": {
+      "createTitle": "New redirect",
+      "description": "The mapping is checked: no loop, chain or duplicate.",
+      "saved": "Redirect created.",
+      "error": "Could not save."
+    },
+    "validation": {
+      "oldPath": "The old URL must start with /.",
+      "targetPath": "The target must start with /.",
+      "loop": "A redirect cannot point to itself.",
+      "reverse": "Redirect loop: the target already points back to the old URL.",
+      "chain": "The target is already the source of another redirect (chain refused).",
+      "duplicate": "This old URL already redirects."
+    },
+    "delete": {
+      "open": "Delete redirect {{path}}",
+      "title": "Delete this redirect?",
+      "description": "The old URL {{path}} will no longer redirect to {{target}}.",
+      "done": "Redirect deleted.",
+      "error": "Could not delete."
+    },
+    "empty": {
+      "title": "No redirects",
+      "description": "Create the first mapping for old URLs."
+    }
+  },
   "partners": {
     "title": "Partners",
     "subtitle": "Partner organisations of the firm. Bilingual texts; the writer drafts, the reviewer approves, the admin publishes.",

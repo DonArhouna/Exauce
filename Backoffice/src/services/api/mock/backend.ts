@@ -11,6 +11,7 @@ import type {
   NodeTranslationWrite,
   NodeUpsert,
   OfficeWrite,
+  RedirectWrite,
 } from '../types';
 import { isAcceptedMime, MAX_UPLOAD_BYTES } from '@/lib/media';
 import {
@@ -62,6 +63,12 @@ import {
   updateLeadStatus,
 } from './leads';
 import { createOffice, deleteOffice, listOffices, updateOffice } from './offices';
+import {
+  createMockRedirect,
+  deleteMockRedirect,
+  listMockRedirects,
+  type RedirectFailure,
+} from './redirects';
 import { handleEditorial } from './editorial';
 import {
   createTreeNode,
@@ -450,6 +457,41 @@ function officesDelete(id: string): MockResponse {
   if ('status' in guard) return guard;
   const result = deleteOffice(id);
   return result.ok ? { status: 204, body: null } : officeFailure(result);
+}
+
+function redirectFailure(code: RedirectFailure): MockResponse {
+  switch (code) {
+    case 'not_found':
+      return problem(404, 'CONTENT_NOT_FOUND', 'Redirection introuvable');
+    case 'duplicate':
+      return problem(409, 'CONFLICT', 'old_path d�j� utilis�.');
+    case 'invalid_path':
+      return problem(422, 'VALIDATION_ERROR', "Les chemins doivent commencer par '/'.");
+    case 'same_path':
+      return problem(422, 'VALIDATION_ERROR', 'Les deux chemins sont identiques (boucle).');
+    case 'reverse_loop':
+      return problem(422, 'VALIDATION_ERROR', 'Boucle de redirection interdite.');
+    case 'chain':
+      return problem(
+        422,
+        'VALIDATION_ERROR',
+        "La cible est d�j� source d'une redirection (cha�ne interdite).",
+      );
+  }
+}
+
+function redirectsCreate(request: MockRequest): MockResponse {
+  const guard = requirePages('seo', 'create');
+  if ('status' in guard) return guard;
+  const result = createMockRedirect((request.body ?? {}) as RedirectWrite);
+  return result.ok ? { status: 201, body: result.value } : redirectFailure(result.code);
+}
+
+function redirectsDelete(id: string): MockResponse {
+  const guard = requirePages('seo', 'delete');
+  if ('status' in guard) return guard;
+  const result = deleteMockRedirect(id);
+  return result.ok ? { status: 204, body: null } : redirectFailure(result.code);
 }
 
 function leadsGuard(action: string): MockResponse | null {
@@ -1031,6 +1073,17 @@ export async function mockRequest(request: MockRequest): Promise<MockResponse> {
   const officeId = request.path.match(/^\/admin\/offices\/([^/]+)$/);
   if (officeId && request.method === 'PATCH') return officesPatch(request, officeId[1]);
   if (officeId && request.method === 'DELETE') return officesDelete(officeId[1]);
+
+  if (request.method === 'GET' && request.path === '/admin/redirects') {
+    const guard = requirePages('seo', 'view');
+    if ('status' in guard) return guard;
+    return { status: 200, body: listMockRedirects() };
+  }
+  if (request.method === 'POST' && request.path === '/admin/redirects') {
+    return redirectsCreate(request);
+  }
+  const redirectId = request.path.match(/^\/admin\/redirects\/([^/]+)$/);
+  if (redirectId && request.method === 'DELETE') return redirectsDelete(redirectId[1]);
 
   if (request.method === 'GET' && request.path === '/admin/leads/export.csv') {
     return leadsExport(request);

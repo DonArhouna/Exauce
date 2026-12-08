@@ -12,6 +12,7 @@ import InterventionsPage from '@/features/interventions/InterventionsPage';
 import LeadsPage from '@/features/leads/LeadsPage';
 import OfficesPage from '@/features/offices/OfficesPage';
 import PartnersPage from '@/features/partners/PartnersPage';
+import RedirectsPage from '@/features/redirects/RedirectsPage';
 import SectorsPage from '@/features/sectors/SectorsPage';
 import TeamPage from '@/features/team/TeamPage';
 import SettingsPage from '@/features/settings/SettingsPage';
@@ -118,6 +119,14 @@ export function AppRoutes() {
               </RequirePermission>
             }
           />
+          <Route
+            path="/redirections"
+            element={
+              <RequirePermission module="seo" action="view">
+                <RedirectsPage />
+              </RequirePermission>
+            }
+          />
           {NAV_ITEMS.filter(
             (item) =>
               item.path !== DASHBOARD_PATH &&
@@ -129,7 +138,8 @@ export function AppRoutes() {
               item.path !== '/secteurs' &&
               item.path !== '/services' &&
               item.path !== '/interventions' &&
-              item.path !== '/parametres',
+              item.path !== '/parametres' &&
+              item.path !== '/redirections',
           ).map((item) => (
             <Route
               key={item.path}

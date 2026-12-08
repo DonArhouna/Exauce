@@ -9,6 +9,7 @@ import type {
 import { resetPages } from './pages';
 import { resetLeads } from './leads';
 import { resetOffices } from './offices';
+import { resetMockRedirects } from './redirects';
 import { resetMockSettings } from './settings';
 import { resetTree } from './tree';
 
@@ -593,6 +594,7 @@ export function resetMockBackend(): void {
   resetPages();
   resetLeads();
   resetOffices();
+  resetMockRedirects();
   resetMockSettings();
   resetTree();
 }

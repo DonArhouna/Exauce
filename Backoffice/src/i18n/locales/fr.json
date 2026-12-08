@@ -661,6 +661,55 @@
       "description": "Créez le premier bureau pour l'afficher sur le site."
     }
   },
+  "redirects": {
+    "title": "Redirections",
+    "subtitle": "Correspondances 301/302 des anciennes URL vers les pages actuelles. Chaque ancienne URL ne peut renvoyer qu'une fois, sans boucle ni chaîne.",
+    "create": "Nouvelle redirection",
+    "loadError": "Impossible de charger les redirections.",
+    "columns": {
+      "oldPath": "Ancienne URL",
+      "targetPath": "Cible",
+      "status": "Code",
+      "origin": "Origine",
+      "createdAt": "Créée le"
+    },
+    "origin": {
+      "manual": "Manuelle",
+      "auto": "Automatique"
+    },
+    "fields": {
+      "oldPath": "Ancienne URL",
+      "oldPathHint": "Chemin absolu commençant par /, par exemple /fr/ancienne-page.",
+      "targetPath": "Cible",
+      "targetPathHint": "Chemin absolu de la page actuelle, avec son ancre éventuelle.",
+      "status": "Code HTTP"
+    },
+    "form": {
+      "createTitle": "Nouvelle redirection",
+      "description": "La correspondance est vérifiée : ni boucle, ni chaîne, ni doublon.",
+      "saved": "Redirection créée.",
+      "error": "Enregistrement impossible."
+    },
+    "validation": {
+      "oldPath": "L'ancienne URL doit commencer par /.",
+      "targetPath": "La cible doit commencer par /.",
+      "loop": "Une redirection ne peut pas pointer vers elle-même.",
+      "reverse": "Boucle de redirection : la cible renvoie déjà vers l'ancienne URL.",
+      "chain": "La cible est déjà l'ancienne URL d'une autre redirection (chaîne interdite).",
+      "duplicate": "Cette ancienne URL est déjà redirigée."
+    },
+    "delete": {
+      "open": "Supprimer la redirection {{path}}",
+      "title": "Supprimer cette redirection ?",
+      "description": "L'ancienne URL {{path}} ne redirigera plus vers {{target}}.",
+      "done": "Redirection supprimée.",
+      "error": "Suppression impossible."
+    },
+    "empty": {
+      "title": "Aucune redirection",
+      "description": "Créez la première correspondance pour les anciennes URL."
+    }
+  },
   "partners": {
     "title": "Partenaires",
     "subtitle": "Organisations partenaires du cabinet. Textes bilingues ; l’éditeur écrit un brouillon, le relecteur approuve, l’admin publie.",

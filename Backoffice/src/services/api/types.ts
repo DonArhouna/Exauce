@@ -215,6 +215,23 @@ export interface OfficeWrite {
   translations: Record<ContentLang, OfficeTranslation>;
 }
 
+/** Redirection 301/302 (`/admin/redirects`, EF-511, EF-704). */
+export interface AdminRedirect {
+  id: string;
+  old_path: string;
+  target_path: string;
+  status_code: 301 | 302;
+  auto_generated: boolean;
+  created_at: string;
+}
+
+/** Corps de création d'une redirection manuelle. */
+export interface RedirectWrite {
+  old_path: string;
+  target_path: string;
+  status_code: 301 | 302;
+}
+
 
 // ── Référentiels éditoriaux (workflow du module pages) ──────────
 /** Statuts du workflow éditorial (pages, partenaires, secteurs, interventions). */
