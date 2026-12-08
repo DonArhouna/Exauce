@@ -93,6 +93,14 @@ conservés tels quels, faute de réécrire un historique déjà publié :
 Le tag `avant-restore-noeud` marque l'état vert de `a62f267`, avant la route de
 restauration `POST /admin/tree/{id}/restore`.
 
+### Un seul agent écrit à la fois
+
+Deux agents ne doivent jamais écrire dans le même répertoire de travail. Si
+deux agents travaillent en parallèle, chacun utilise **son worktree et sa
+branche** (`git worktree add ../Exauce-<domaine> -b <branche>`), et la fusion
+dans `main` est faite par une seule personne, après revue et chaîne verte. Un
+commit reste limité à un domaine.
+
 ### Spectral : les avertissements restants sont un chantier à part
 
 Le job `contract` n'échoue que sur une **erreur**
