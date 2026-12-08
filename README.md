@@ -79,6 +79,15 @@ La chaîne enchaîne Backend (ruff, mypy, pytest), Frontend et Backoffice
 trace dans `Backend/test-runs/` : `history.jsonl` (pytest) et
 `history-ui.jsonl` + `<suite>-<horodatage>.json` (Vitest).
 
+Le test navigateur Playwright (Chromium) est séparé, car il exige un navigateur
+installé :
+
+```bash
+cd Frontend
+npx playwright install chromium   # une fois par poste
+npm run test:e2e
+```
+
 ### Un état vert par commit
 
 Depuis le 2026-12-01, chaque commit doit laisser la chaîne verte (lint, tests,

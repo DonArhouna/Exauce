@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/check-bundle.mjs",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "lint": "eslint .",
     "preview": "vite preview",
     "api:types": "openapi-typescript ../Analyse/modelisation/docs/openapi.yaml -o src/services/api/generated/schema.d.ts"
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.14.0",
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
