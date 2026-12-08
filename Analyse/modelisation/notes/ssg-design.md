@@ -1,7 +1,8 @@
 # Conception détaillée — SSG option A (prérendu au build)
 
-Date : 2026-12-07. **Document de conception, pas d'implémentation.** En attente
-d'accord avant toute modification de code.
+Date : 2026-12-07. **Conception validée (option A) le 2026-12-07 ; choix
+arrêtés le 2026-12-08.** Document de conception : l'implémentation est
+planifiée, pas encore livrée.
 
 ## 1. Objectif
 
@@ -17,7 +18,8 @@ servi par l'hébergeur statique. Aucun serveur Node permanent.
 - À la fin du job, le Backend émet un événement interne `publication.completed`
   (in-process, puis webhook si configuré).
 - Le Frontend build est déclenché par un webhook CI/CD (GitHub Actions
-  `repository_dispatch` ou cron) qui appelle `npm run build:ssg`.
+  `repository_dispatch`) qui appelle `npm run build:ssg` ; un cron toutes les
+  15 minutes sert de filet de sécurité si le webhook est perdu.
 - Le webhook porte un jeton partagé (`SSG_WEBHOOK_SECRET`) en en-tête
   `X-SSG-Secret`, vérifié par le workflow.
 
@@ -79,12 +81,18 @@ servi par l'hébergeur statique. Aucun serveur Node permanent.
 - L'API reste la source de vérité ; le prérendu est un cache HTML.
 - Les cookies de session et le CSRF sont inchangés.
 
-## 9. Points à valider (accord requis)
+## 9. Choix retenus
 
-1. Mode de déclenchement : webhook depuis le job de publication **ou** cron
-   planifié (ex. toutes les 15 min) ?
-2. Hébergeur capable de servir les 301 et de recharger Nginx (ou équivalent) ?
-3. Accès réseau du build à l'API en CI (secrets côté CI) ?
-4. Conservation de `dist-previous/` : combien de versions garder (1 suffit) ?
+1. **Déclenchement** : webhook prioritaire depuis `publication.completed`
+   (GitHub Actions `repository_dispatch`), avec cron de secours toutes les
+   15 minutes. Jeton `SSG_WEBHOOK_SECRET` obligatoire.
+2. **Hébergement** : Nginx (ou équivalent) sert `dist/`, applique
+   `nginx-redirects.conf` et recharge sa configuration après un build réussi.
+   Prérequis d'infrastructure : accès au rechargement depuis le runner.
+3. **CI** : le workflow a un accès réseau à l'API publique et reçoit
+   `EXAUCE_API_URL` et `SSG_WEBHOOK_SECRET` par les secrets CI.
+4. **`dist-previous/`** : une seule version conservée (la dernière réussie) ;
+   elle est remplacée au build suivant.
 
-Sans accord sur ces quatre points, aucune implémentation n'est lancée.
+Ces choix sont ceux de l'option A validée : aucune question ouverte ne bloque
+la conception. L'implémentation reste à planifier et à découper en tranches.
