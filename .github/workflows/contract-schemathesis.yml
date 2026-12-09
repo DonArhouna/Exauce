@@ -1,0 +1,104 @@
+# Contrat public prouvé sous Linux : le module `test_contract_schemathesis.py`
+# génère 16 tests (une opération publique par test) et valide chaque réponse
+# contre `openapi.yaml`.
+#
+# Pourquoi un workflow séparé : sur le poste Windows du propriétaire, la
+# politique de contrôle d'application bloque la DLL `jsonschema_rs`, donc le
+# module saute localement. En CI Linux (ce job), l'import réussit : le job
+# échoue si le module saute ou si le nombre de tests exécutés change.
+#
+# Ne touche pas `ci.yml` (décision 5) ; à fusionner plus tard si le propriétaire
+# le demande.
+
+name: Contrat Schemathesis (Linux)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Backend/**'
+      - 'Analyse/modelisation/docs/openapi.yaml'
+      - '.github/workflows/contract-schemathesis.yml'
+
+concurrency:
+  group: contract-schemathesis-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: 16 opérations publiques conformes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend
+    env:
+      EXAUCE_ENV: test
+      EXAUCE_SECRET_KEY: ci-only-insecure-secret-change-me-0123456789
+      EXAUCE_INVITATION_SECRET_KEY: ci-only-insecure-invitation-change-me-0123456789
+      EXAUCE_DATABASE_URL: postgresql+asyncpg://exauce:exauce@localhost:5432/exauce
+      EXAUCE_MAILHOG_HOST: localhost
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: exauce
+          POSTGRES_USER: exauce
+          POSTGRES_PASSWORD: exauce
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U exauce -d exauce"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+      mailhog:
+        image: mailhog/mailhog:v1.0.1
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: Backend/pyproject.toml
+
+      - name: Installer les dépendances
+        run: |
+          python -m pip install -U pip
+          python -m pip install -e ".[dev]"
+
+      - name: Migration + seed
+        run: |
+          python -m alembic upgrade head
+          python -m app.cli.seed --with-demo
+
+      - name: Exécuter le module (16 tests, aucun saut toléré)
+        run: |
+          set -euo pipefail
+          python -m pytest tests/test_contract_schemathesis.py -rs \
+            --junitxml=test-runs/contract-schemathesis.xml | tee contract.log
+          if grep -qi "skipped" contract.log; then
+            echo "::error::Le module a sauté : la preuve de contrat n'a pas eu lieu."
+            exit 1
+          fi
+          if ! grep -Eq "[0-9]+ passed" contract.log; then
+            echo "::error::Aucun compte de tests exécutés dans la sortie."
+            exit 1
+          fi
+          if ! grep -Eq "16 passed" contract.log; then
+            echo "::error::Le nombre de tests exécutés n'est plus 16."
+            exit 1
+          fi
+
+      - name: Rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-schemathesis
+          path: |
+            Backend/contract.log
+            Backend/test-runs/contract-schemathesis.xml
+          if-no-files-found: ignore
