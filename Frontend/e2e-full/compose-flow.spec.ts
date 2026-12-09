@@ -19,7 +19,8 @@ import {
  * - demande visible dans la liste du Backoffice.
  *
  * Preuves **par l'API seulement** (aucun écran ne les expose encore) :
- * - invitation reçue dans MailHog, activation du mot de passe ;
+ * - invitation lue dans MailHog par une commande gardée, puis activation du
+ *   mot de passe ;
  * - enrôlement MFA du fondateur (secret/QR) ;
  * - édition de la section d'accueil, soumission, approbation par un second
  *   compte, publication (statuts et révisions vérifiés à chaque étape).
@@ -29,7 +30,6 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const API = 'http://localhost:8000/api/v1';
-const MAILHOG = 'http://localhost:8025';
 const ADMIN = 'http://localhost:5174';
 const PUBLIC = 'http://localhost:5173';
 
@@ -41,6 +41,12 @@ const LEAD_EMAIL = `e2e-${RUN}@example.com`;
 
 const FOUNDER = 'fondateur@exauceac.com';
 const EDITOR = 'demo-editor@exauceac.com';
+
+//: L'API ne crée rien sous 3 s de rédaction (`MIN_ELAPSED_MS`, anti-bot) :
+//: on attend ce seuil plus une demi-seconde de marge.
+const CONTACT_ANTI_BOT_MS = 3_000;
+const CONTACT_MARGIN_MS = 500;
+const CONTACT_WAIT_MS = CONTACT_ANTI_BOT_MS + CONTACT_MARGIN_MS;
 
 interface ApiSession {
   ctx: APIRequestContext;
@@ -71,11 +77,6 @@ interface LoginResponse {
   mfa_enrollment?: { totp_secret: string };
 }
 
-interface MailItem {
-  To?: { Mailbox: string; Domain: string }[];
-  Content?: { Headers?: { Subject?: string[] }; Body?: string };
-}
-
 function compose(...args: string[]): string {
   return execFileSync('docker', ['compose', ...args], {
     cwd: ROOT,
@@ -84,53 +85,30 @@ function compose(...args: string[]): string {
   });
 }
 
-/** Remet le fondateur sans MFA : le parcours d'enrôlement est rejouable. */
+/**
+ * Remet le fondateur sans MFA : le parcours d'enrôlement est rejouable.
+ * La commande est soumise à la garde dev (env dev/test + base locale) : hors
+ * de ce cadre elle refuse sans rien modifier, et le parcours s'arrête.
+ */
 function resetFounderMfa(): void {
-  compose(
-    'exec',
-    '-T',
-    'db',
-    'psql',
-    '-U',
-    'exauce',
-    '-d',
-    'exauce',
-    '-c',
-    "UPDATE users SET mfa_secret = NULL, mfa_active = false WHERE email = 'fondateur@exauceac.com'",
-  );
+  compose('exec', '-T', 'api', 'python', '-m', 'app.cli.dev_reset_mfa', FOUNDER);
 }
 
 function invite(email: string): void {
   compose('exec', '-T', 'api', 'python', '-m', 'app.cli.invite', email);
 }
 
-/** Décodage quoted-printable minimal (MailHog renvoie le corps brut). */
-function decodeQuotedPrintable(body: string): string {
-  return body
-    .replace(/=\r?\n/g, '')
-    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+/** Vide MailHog par la commande gardée (pas d'appel HTTP direct). */
+function clearMailhog(): void {
+  compose('exec', '-T', 'api', 'python', '-m', 'app.cli.dev_clear_mail');
 }
 
-async function clearMailhog(): Promise<void> {
-  await fetch(`${MAILHOG}/api/v1/messages`, { method: 'DELETE' });
-}
-
-/** Lit le jeton d'activation dans le message réellement reçu par MailHog. */
-async function mailToken(email: string): Promise<string> {
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    const response = await fetch(`${MAILHOG}/api/v2/messages?limit=100`);
-    const payload = (await response.json()) as { items?: MailItem[] };
-    for (const item of payload.items ?? []) {
-      const recipients = (item.To ?? []).map((to) => `${to.Mailbox}@${to.Domain}`);
-      if (!recipients.includes(email)) continue;
-      const body = decodeQuotedPrintable(item.Content?.Body ?? '');
-      const match = body.match(/Jeton[^:]*:\s*(\S+)/);
-      if (match) return match[1];
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  throw new Error(`Aucun e-mail d'invitation reçu pour ${email}`);
+/**
+ * Lit le jeton d'activation reçu par MailHog via une commande gardée : la
+ * commande attend l'e-mail (30 s) puis imprime le jeton, sans appel HTTP direct.
+ */
+function mailToken(email: string): string {
+  return compose('exec', '-T', 'api', 'python', '-m', 'app.cli.dev_mail_token', email).trim();
 }
 
 /** TOTP standard (SHA-1, 30 s, 6 chiffres), comme `pyotp` côté Backend. */
@@ -285,12 +263,12 @@ test.describe('parcours complet de la pile Compose', () => {
     try {
       await test.step('API — invitation MailHog, activation et enrôlement MFA', async () => {
         resetFounderMfa();
-        await clearMailhog();
+        clearMailhog();
         invite(FOUNDER);
         invite(EDITOR);
 
-        const founderToken = await mailToken(FOUNDER);
-        const editorToken = await mailToken(EDITOR);
+        const founderToken = mailToken(FOUNDER);
+        const editorToken = mailToken(EDITOR);
         expect(founderToken.length).toBeGreaterThan(20);
         expect(editorToken.length).toBeGreaterThan(20);
 
@@ -383,9 +361,9 @@ test.describe('parcours complet de la pile Compose', () => {
       await test.step('DOM — formulaire de contact', async () => {
         await page.goto(`${PUBLIC}/fr/contact`);
         // L'API ignore silencieusement (202, sans création) toute soumission
-        // arrivée moins de 3 s après l'affichage du formulaire (anti-bot,
-        // `MIN_ELAPSED_MS`). On laisse le délai humain s'écouler.
-        await page.waitForTimeout(3_500);
+        // arrivée moins de 3 s après l'affichage du formulaire (anti-bot) :
+        // seuil + 0,5 s de marge, constantes nommées ci-dessus.
+        await page.waitForTimeout(CONTACT_WAIT_MS);
         await page.locator('#name').fill(LEAD_NAME);
         await page.locator('#email').fill(LEAD_EMAIL);
         await page.locator('#phone').fill('+221 77 000 00 00');

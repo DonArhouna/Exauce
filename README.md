@@ -105,6 +105,13 @@ prouvées par l'API ; le DOM prouve la connexion TOTP, les pages publiques, le
 formulaire de contact et la liste des demandes. Il est aussi lancé par le
 workflow séparé `.github/workflows/e2e-full.yml`, non bloquant.
 
+La remise à zéro du MFA, la lecture du jeton d'activation et le vidage de
+MailHog passent par trois commandes dédiées, `python -m app.cli.dev_reset_mfa`,
+`python -m app.cli.dev_mail_token` et `python -m app.cli.dev_clear_mail`.
+Elles sont soumises à `app.core.dev_guard` : refus si `EXAUCE_ENV` n'est pas
+`dev`/`test`, si la base n'est pas locale (`127.0.0.1`, `localhost`, `::1` ou
+`db`) ou si MailHog n'est pas local / le service `mailhog`.
+
 ### Un état vert par commit
 
 Depuis le 2026-12-01, chaque commit doit laisser la chaîne verte (lint, tests,
