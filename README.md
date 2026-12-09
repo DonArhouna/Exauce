@@ -88,6 +88,23 @@ npx playwright install chromium   # une fois par poste
 npm run test:e2e
 ```
 
+Le parcours **complet** tourne contre la pile Compose déjà démarrée
+(`docker compose up -d --build`) : invitation lue dans MailHog, activation,
+MFA du fondateur, publication d'un texte d'accueil, DOM public FR/EN,
+formulaire de contact et demande visible au Backoffice.
+
+```bash
+cd Frontend
+npm run test:e2e:full
+```
+
+Ce parcours réinitialise le MFA du compte fondateur de la base de dev pour
+rejouer l'enrôlement. Les étapes d'administration qui n'ont pas encore d'écran
+(invitation, activation, édition/soumission/approbation/publication) sont
+prouvées par l'API ; le DOM prouve la connexion TOTP, les pages publiques, le
+formulaire de contact et la liste des demandes. Il est aussi lancé par le
+workflow séparé `.github/workflows/e2e-full.yml`, non bloquant.
+
 ### Un état vert par commit
 
 Depuis le 2026-12-01, chaque commit doit laisser la chaîne verte (lint, tests,

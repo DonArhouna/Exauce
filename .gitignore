@@ -23,6 +23,7 @@ coverage/
 # Artefacts Playwright
 Frontend/test-results/
 Frontend/playwright-report/
+Frontend/playwright-report-full/
 Frontend/blob-report/
 # Journal local des passages de tests (scripts/run-tests.sh, hook pytest)
 test-runs/

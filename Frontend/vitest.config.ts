@@ -9,7 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/__tests__/setup.ts'],
-    // Les specs Playwright (`e2e/`) ne sont pas des tests Vitest.
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    // Les specs Playwright (`e2e/`, `e2e-full/`) ne sont pas des tests Vitest.
+    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-full/**'],
   },
 });
