@@ -55,6 +55,8 @@ class Settings(BaseSettings):
 
     mailhog_host: str = "localhost"
     mailhog_port: int = 1025
+    #: API HTTP de MailHog (lecture et purge en dev/test).
+    mailhog_http_port: int = 8025
     #: Délai de connexion SMTP. En test, un MailHog absent coûtait 2 à 4 s par
     #: envoi (refus de connexion Windows) ; la suite le ramène à 0,2 s.
     mailhog_timeout_seconds: float = 5.0

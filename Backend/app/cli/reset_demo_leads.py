@@ -21,8 +21,8 @@ import sys
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.core.db import get_session_factory
+from app.core.dev_guard import EXIT_REFUSED, DevGuardError, ensure_dev_command
 from app.models.leads import Lead, LeadNote
 
 
@@ -56,10 +56,11 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    settings = get_settings()
-    if settings.is_production:
-        print("refusé : EXAUCE_ENV=production", file=sys.stderr)
-        return 2
+    try:
+        ensure_dev_command()
+    except DevGuardError as exc:
+        print(f"refusé : {exc}", file=sys.stderr)
+        return EXIT_REFUSED
 
     async def _run() -> int:
         factory = get_session_factory()

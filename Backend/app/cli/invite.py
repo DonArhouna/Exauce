@@ -15,18 +15,19 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import sys
 
 from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import get_session_factory
+from app.core.dev_guard import EXIT_REFUSED, DevGuardError, ensure_dev_command
 from app.models.auth import User
 from app.seed.payload import DEMO_USERS
 from app.services.invitations import create_invitation
 
 EXIT_OK = 0
 EXIT_ERROR = 1
-EXIT_REFUSED = 2
 
 
 async def _invite(session, email: str, *, reset: bool) -> bool:  # noqa: ANN001
@@ -92,6 +93,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.demo and args.email:
         parser.error("email et --demo sont mutuellement exclusifs")
+    try:
+        ensure_dev_command()
+    except DevGuardError as exc:
+        print(f"refusé : {exc}", file=sys.stderr)
+        return EXIT_REFUSED
     if args.demo:
         return asyncio.run(_run_demo(args.reset))
     if not args.email:
