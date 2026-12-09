@@ -93,13 +93,18 @@ Nginx depuis une release immuable ; aucun serveur Node permanent.
 
 | # | Taille | Contenu | Tests |
 |---|---|---|---|
-| T1 | S | Table `publication_jobs` + migration + insertion transactionnelle au moment de « Publier » (déduplication). | Insertion, déduplication, rollback si la publication échoue, permission `publications:publish`. |
-| T2 | M | Worker unique, `FOR UPDATE SKIP LOCKED`, machine d'états, heartbeat et 3 tentatives. | Deux workers / un seul job ; transitions ; reprise après heartbeat ; échec final. |
-| T3 | M | Générateur : routes canoniques, HTML SEO/hreflang/canonical, sitemap, lecture API interne. | Rendu d'une page FR et EN, balises présentes, sitemap identique au Backend, test contre la pile Compose. |
-| T4 | M | Releases, bascule `current`, conservation de 3 releases, médias en liens durs, non-régression en cas d'échec. | Arborescence temporaire, contenu de `current`, purge de la 4e, inode identique pour un média, échec sans bascule. |
-| T5 | S | `nginx-redirects.conf` + `nginx -t` + reload + rollback du lien. | Contenu du mapping, config valide, reload simulé, retour arrière si échec. |
-| T6 | S | Endpoint SSE + états et erreurs dans l'écran Publications, reconnexion et repli polling. | Événements SSE, affichage des 4 états, reconnexion, repli polling. |
-| T7 | S | Parcours Playwright complet (voir item 3) exécuté en CI séparée, non bloquante au début. | Invitation/MFA, édition, approbation, publication, DOM FR/EN, contact, lead Backoffice. |
+| T1 | M | Table `publication_jobs` + migration + insertion transactionnelle au moment de « Publier » (déduplication) ; worker unique, `FOR UPDATE SKIP LOCKED`, machine d'états, heartbeat et 3 tentatives. **Aucune génération HTML.** | Insertion, déduplication, rollback si la publication échoue, permission `publications:publish` ; deux workers / un seul job ; transitions ; reprise après heartbeat ; échec final. |
+| T2 | M | Générateur : routes canoniques, HTML SEO/hreflang/canonical, sitemap, lecture API interne. | Rendu d'une page FR et EN, balises présentes, sitemap identique au Backend, test contre la pile Compose. |
+| T3 | M | Releases, bascule `current`, conservation de 3 releases, médias en liens durs, non-régression en cas d'échec. | Arborescence temporaire, contenu de `current`, purge de la 4e, inode identique pour un média, échec sans bascule. |
+| T4 | S | `nginx-redirects.conf` + `nginx -t` + reload + rollback du lien. | Contenu du mapping, config valide, reload simulé, retour arrière si échec. |
+| T5 | S | Endpoint SSE + états et erreurs dans l'écran Publications, reconnexion et repli polling. | Événements SSE, affichage des 4 états, reconnexion, repli polling. |
+
+La génération HTML commence à T2 : T1 s'arrête à la file, au worker et au
+verrou, et ne produit aucun fichier.
+
+Le parcours Playwright complet n'est plus une tranche de cette découpe : il est
+livré (`0da35fa`) et lancé par le workflow séparé `.github/workflows/e2e-full.yml`,
+non bloquant jusqu'à trois runs verts consécutifs sur GitHub.
 
 Chaque tranche est un commit vert (ou une petite série de commits verts) et
 livre ses tests avec le code. **Aucun code avant votre accord sur cette
