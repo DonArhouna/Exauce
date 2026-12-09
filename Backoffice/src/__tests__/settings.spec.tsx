@@ -24,7 +24,7 @@ describe('paramètres du site', () => {
     const identity = within(main).getByLabelText('Raison sociale');
     expect(identity).toHaveValue('EXAUCE Audit & Conseils SAS');
     await user.clear(identity);
-    await user.type(identity, 'EXAUCE Audit & Conseils SARL');
+    await user.paste('EXAUCE Audit & Conseils SARL');
     await user.click(within(main).getByRole('button', { name: /^enregistrer$/i }));
     await waitFor(() =>
       expect(getMockSettings('identity')?.settings.legal_name).toBe('EXAUCE Audit & Conseils SARL'),

@@ -21,9 +21,9 @@ async function fillForm(oldPath: string, targetPath: string) {
   const oldField = within(dialog).getByLabelText(/Ancienne URL/);
   const targetField = within(dialog).getByLabelText(/^Cible/);
   await user.clear(oldField);
-  await user.type(oldField, oldPath);
+  await user.paste(oldPath);
   await user.clear(targetField);
-  await user.type(targetField, targetPath);
+  await user.paste(targetPath);
   return { user, dialog };
 }
 
