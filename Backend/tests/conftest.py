@@ -16,7 +16,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import AsyncExitStack
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 from argon2 import PasswordHasher
@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.api.health import db_probe
 from app.core.config import get_settings
+from app.core.dev_guard import ensure_dev_command
 from app.core.ratelimit import reset_password_forgot_limiter
 from app.main import create_app
 from app.models.auth import LoginAttempt, Role, User, UserRole
@@ -169,6 +170,12 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             handle.write(json.dumps(summary, ensure_ascii=False) + "\n")
     except OSError as exc:  # noqa: BLE001 — un disque plein ne masque pas le résultat des tests
         print(f"journal des tests non écrit ({exc.__class__.__name__}: {exc})")
+    skipped = _OUTCOMES["skipped"]
+    if skipped:
+        print(
+            f"\n{skipped} test(s) sauté(s) (base/MailHog indisponibles ou outil absent) — "
+            "EXAUCE_REQUIRE_DB=1 impose l'exécution des tests de base."
+        )
 
 
 def login_admin(client: TestClient, email: str, password: str = AUTH_PASSWORD) -> str:
@@ -203,19 +210,52 @@ SEEDED_ROLES: dict[str, str] = {
 }
 
 
-async def _connect_or_skip() -> tuple[Any, AsyncSession]:
-    """Connexion à la base dev ; skip si PostgreSQL est injoignable."""
+def database_required() -> bool:
+    """`EXAUCE_REQUIRE_DB=1` (CI, run-tests.ps1) : une base absente fait échouer."""
+    return os.environ.get("EXAUCE_REQUIRE_DB", "").strip() == "1"
+
+
+def skip_or_fail(message: str) -> NoReturn:
+    """Saute un test qui a besoin de la base, ou échoue si la base est exigée."""
+    if database_required():
+        pytest.fail(message, pytrace=False)
+    pytest.skip(message)
+
+
+async def connect_db_or_skip() -> tuple[Any, AsyncSession]:
+    """Connexion à la base de test, après la garde dev (env, hôte, nom).
+
+    Si PostgreSQL est injoignable : échec quand `EXAUCE_REQUIRE_DB=1`,
+    saut compté sinon (base locale de développement seulement).
+    """
+    ensure_dev_command(settings=get_settings())
     engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
     try:
         connection = await engine.connect()
     except Exception as exc:  # noqa: BLE001 — types d'erreur réseau variés
         await engine.dispose()
-        pytest.skip(
+        skip_or_fail(
             f"PostgreSQL injoignable ({exc.__class__.__name__}) — "
             "'docker compose up -d db' puis 'alembic upgrade head'"
         )
     session = AsyncSession(bind=connection, expire_on_commit=False)
     return engine, session
+
+
+@pytest.fixture()
+async def seeded_db() -> AsyncIterator[None]:
+    """Base de test joignable et semée, sans compte jetable (tests publics)."""
+    engine, session = await connect_db_or_skip()
+    connection = session.bind
+    try:
+        seeded_lang = (await session.execute(select(Language.code).limit(1))).first()
+        if seeded_lang is None:
+            skip_or_fail("base non semée : 'python -m app.cli.seed' d'abord")
+        yield
+    finally:
+        await session.close()
+        await connection.close()
+        await engine.dispose()
 
 
 @pytest.fixture()
@@ -309,12 +349,12 @@ def _reset_password_forgot_limiter() -> Iterator[None]:
 @pytest.fixture()
 async def auth_env() -> AsyncIterator[dict[str, Any]]:
     """Comptes de test + session SQL dédiée ; purge complète à la sortie."""
-    engine, session = await _connect_or_skip()
+    engine, session = await connect_db_or_skip()
     connection = session.bind
     try:
         seeded_lang = (await session.execute(select(Language.code).limit(1))).first()
         if seeded_lang is None:
-            pytest.skip("base non semée : 'python -m app.cli.seed' d'abord")
+            skip_or_fail("base non semée : 'python -m app.cli.seed' d'abord")
 
         # Rôles manquants (base après migration seule).
         role_ids = dict((await session.execute(select(Role.code, Role.id))).all())

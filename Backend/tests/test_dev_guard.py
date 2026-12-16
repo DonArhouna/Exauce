@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+
+import conftest
 import pytest
 
 from app.cli import dev_clear_mail, dev_mail_token, dev_reset_mfa, invite
@@ -57,8 +60,24 @@ def test_refuse_base_distante(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_accepte_base_locale_ou_service_compose(monkeypatch: pytest.MonkeyPatch, host: str) -> None:
     monkeypatch.setenv("EXAUCE_ENV", "test")
     authority = f"[{host}]" if ":" in host else host
-    url = f"postgresql+asyncpg://exauce:exauce@{authority}:5432/exauce"
+    url = f"postgresql+asyncpg://exauce:exauce@{authority}:55432/exauce"
     ensure_dev_command(settings=_settings(database_url=url))
+
+
+@pytest.mark.parametrize("name", ["exauce", "exauce_test"])
+def test_accepte_les_noms_de_base_attendus(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setenv("EXAUCE_ENV", "test")
+    url = f"postgresql+asyncpg://exauce:exauce@localhost:55432/{name}"
+    ensure_dev_command(settings=_settings(database_url=url))
+
+
+@pytest.mark.parametrize("name", ["postgres", "autre", ""])
+def test_refuse_un_mauvais_nom_de_base(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """Bon hôte, mauvais nom : la commande destructive est refusée."""
+    monkeypatch.setenv("EXAUCE_ENV", "test")
+    url = f"postgresql+asyncpg://exauce:exauce@localhost:55432/{name}"
+    with pytest.raises(DevGuardError, match="nom de base"):
+        ensure_dev_command(settings=_settings(database_url=url))
 
 
 def test_refuse_mailhog_distant(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -103,6 +122,17 @@ def test_cli_mail_token_refuse_en_production(
     monkeypatch.setenv("EXAUCE_ENV", "production")
     assert dev_mail_token.main(["fondateur@exauceac.com"]) == 2
     assert "refusé" in capsys.readouterr().err
+
+
+def test_conftest_refuse_un_mauvais_nom_de_base(monkeypatch: pytest.MonkeyPatch) -> None:
+    """La connexion des fixtures passe par la même garde avant toute purge."""
+    monkeypatch.setenv("EXAUCE_ENV", "test")
+    bad = Settings(
+        env="test", database_url="postgresql+asyncpg://exauce:exauce@localhost:55432/autre"
+    )
+    monkeypatch.setattr(conftest, "get_settings", lambda: bad)
+    with pytest.raises(DevGuardError, match="nom de base"):
+        asyncio.run(conftest.connect_db_or_skip())
 
 
 def test_mail_token_extrait_le_jeton_quoted_printable() -> None:
