@@ -13,15 +13,30 @@ docker compose up --build
 
 Le fichier `compose.yaml` à la racine démarre PostgreSQL, MailHog, l'API, le
 Frontend et le Backoffice ; le service `migrate` applique Alembic puis sème les
-données de démonstration avant que l'API ne démarre.
+données de démonstration avant que l'API ne démarre. `Backend/docker-compose.yml`
+est le compose réduit (PostgreSQL, MailHog, API) utilisé pour les services
+locaux, notamment par `scripts/run-tests.ps1` ; les deux portent les mêmes
+ports et la même URL d'administration (5174 par défaut).
 
-| Service | URL locale | Remarque |
-|---|---|---|
-| API FastAPI | http://localhost:8000 (docs : `/docs`) | rechargement à chaud |
-| Frontend | http://localhost:5173 | `VITE_API_URL=http://localhost:8000/api` |
-| Backoffice | http://localhost:5174 | `VITE_API_MODE=http`, `VITE_API_BASE_URL=http://localhost:8000/api/v1` |
-| MailHog | http://localhost:8025 | SMTP sur 1025 |
-| PostgreSQL | localhost:5432 | `exauce` / `exauce`, volume `dbdata` |
+| Service | Variable de port | Défaut | Remarque |
+|---|---|---|---|
+| API FastAPI | `EXAUCE_API_PORT` | 8000 | docs : `/docs` ; rechargement à chaud |
+| Frontend | `EXAUCE_FRONTEND_PORT` | 5173 | `VITE_API_URL=http://localhost:<API>/api` |
+| Backoffice | `EXAUCE_BACKOFFICE_PORT` | 5174 | `VITE_API_MODE=http`, `VITE_API_BASE_URL=http://localhost:<API>/api/v1` |
+| MailHog | — | 8025 (SMTP 1025) | non paramétré |
+| PostgreSQL | `EXAUCE_DB_PORT` | 55432 | port hôte dédié ; le conteneur garde 5432 ; `exauce` / `exauce`, volume `dbdata` |
+
+Les origines CORS (`EXAUCE_CORS_ORIGINS`), `EXAUCE_PUBLIC_BASE_URL`,
+`EXAUCE_API_PUBLIC_BASE_URL`, `EXAUCE_ADMIN_BASE_URL` et les URL des deux
+interfaces dérivent de ces variables dans `compose.yaml`. Pour cohabiter avec
+un autre projet qui occupe 8000/5173/5174 (par exemple sur le même poste),
+surcharger les quatre ports à la fois pour la pile et pour les parcours :
+
+```bash
+EXAUCE_DB_PORT=55432 EXAUCE_API_PORT=18000 \
+  EXAUCE_FRONTEND_PORT=15173 EXAUCE_BACKOFFICE_PORT=15174 \
+  docker compose up --build
+```
 
 Les ports publiés sont liés à `127.0.0.1` (rien sur le réseau) et les
 `node_modules` des deux interfaces sont des volumes nommés : le poste n'est pas
@@ -39,6 +54,12 @@ cd Backend && .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
 cd Frontend && npm run dev      # http://localhost:5173
 cd Backoffice && npm run dev   # http://localhost:5174
 ```
+
+Sans variable, la base locale est attendue sur `localhost:55432` (défaut
+`Backend/app/core/config.py`, aligné sur `EXAUCE_DB_PORT`). Si `EXAUCE_API_PORT`,
+`EXAUCE_FRONTEND_PORT` ou `EXAUCE_BACKOFFICE_PORT` changent, aligner
+`EXAUCE_DATABASE_URL`, `EXAUCE_CORS_ORIGINS`, les URL `EXAUCE_*_BASE_URL` et les
+`VITE_*` correspondants.
 
 ### CORS et cookies entre les trois applications
 
@@ -61,7 +82,7 @@ préflight seraient alors découverts en production.
 ## Credentials de développement
 
 Le couple PostgreSQL `exauce` / `exauce` présent dans
-`.github/workflows/ci.yml` et `Backend/docker-compose.yml` est un
+`.github/workflows/ci.yml`, `compose.yaml` et `Backend/docker-compose.yml` est un
 **credential local jetable, jamais utilisé hors développement** : la base CI
 est éphémère et le volume Compose ne quitte pas le poste. En production, le
 démarrage refuse ce mot de passe comme les secrets par défaut
@@ -78,6 +99,13 @@ La chaîne enchaîne Backend (ruff, mypy, pytest), Frontend et Backoffice
 (lint, tsc, vitest, build, audit) puis Spectral. Chaque passage laisse une
 trace dans `Backend/test-runs/` : `history.jsonl` (pytest) et
 `history-ui.jsonl` + `<suite>-<horodatage>.json` (Vitest).
+
+Quand Docker répond et que PostgreSQL et MailHog sont prêts, le script pose
+`EXAUCE_REQUIRE_DB=1` : un test qui a besoin de la base ou de MailHog **échoue**
+au lieu de sauter. Sans cette variable (exécution pytest seule en local), le
+saut reste possible et son compte est affiché dans le résumé. La CI doit poser
+la même variable (`EXAUCE_REQUIRE_DB: "1"`) pour que les sauts soient des
+échecs.
 
 Le test navigateur Playwright (Chromium) est séparé, car il exige un navigateur
 installé :
@@ -110,7 +138,14 @@ MailHog passent par trois commandes dédiées, `python -m app.cli.dev_reset_mfa`
 `python -m app.cli.dev_mail_token` et `python -m app.cli.dev_clear_mail`.
 Elles sont soumises à `app.core.dev_guard` : refus si `EXAUCE_ENV` n'est pas
 `dev`/`test`, si la base n'est pas locale (`127.0.0.1`, `localhost`, `::1` ou
-`db`) ou si MailHog n'est pas local / le service `mailhog`.
+`db`), si le nom de la base n'est pas `exauce` ou `exauce_test`, ou si MailHog
+n'est pas local / le service `mailhog`. Les mêmes règles s'appliquent à
+`reset_demo_leads`, aux fixtures de purge et au parcours `test:e2e:full`.
+
+Le parcours complet lit ses ports dans `EXAUCE_API_PORT`,
+`EXAUCE_FRONTEND_PORT` et `EXAUCE_BACKOFFICE_PORT` (défauts 8000/5173/5174) :
+si la pile a été démarrée avec des ports surchargés, lancer `npm run
+test:e2e:full` avec les mêmes valeurs.
 
 ### Un état vert par commit
 
