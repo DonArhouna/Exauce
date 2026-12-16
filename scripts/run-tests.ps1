@@ -19,6 +19,7 @@ param(
 $ErrorActionPreference = "Continue"
 $root = Resolve-Path "$PSScriptRoot\.."
 Set-Location $root
+New-Item -ItemType Directory -Force -Path "$root\Backend\test-runs" | Out-Null
 
 $backendFailed = 0
 $frontendFailed = 0
