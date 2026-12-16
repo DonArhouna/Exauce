@@ -26,12 +26,18 @@ import {
  *   compte, publication (statuts et révisions vérifiés à chaque étape).
  *
  * La pile doit tourner : `docker compose up -d --build`.
+ * Les ports sont lus dans EXAUCE_API_PORT, EXAUCE_FRONTEND_PORT et
+ * EXAUCE_BACKOFFICE_PORT (défauts 8000, 5173, 5174) : la même valeur doit
+ * être passée à `docker compose up` et à `npm run test:e2e:full`.
  */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const API = 'http://localhost:8000/api/v1';
-const ADMIN = 'http://localhost:5174';
-const PUBLIC = 'http://localhost:5173';
+const API_PORT = process.env.EXAUCE_API_PORT ?? '8000';
+const ADMIN_PORT = process.env.EXAUCE_BACKOFFICE_PORT ?? '5174';
+const PUBLIC_PORT = process.env.EXAUCE_FRONTEND_PORT ?? '5173';
+const API = `http://localhost:${API_PORT}/api/v1`;
+const ADMIN = `http://localhost:${ADMIN_PORT}`;
+const PUBLIC = `http://localhost:${PUBLIC_PORT}`;
 
 const RUN = Date.now().toString(36);
 const PASSWORD = `E2e-${RUN}-Password!`;
@@ -86,9 +92,26 @@ function compose(...args: string[]): string {
 }
 
 /**
+ * Vérifie la garde dev dans le conteneur API avant toute opération destructive
+ * du parcours : EXAUCE_ENV dans dev/test, base locale ou service Compose et
+ * nom de base attendu (exauce, exauce_test). Sinon la commande refuse et le
+ * parcours s'arrête sans rien modifier.
+ */
+function assertDestructiveAllowed(): void {
+  compose(
+    'exec',
+    '-T',
+    'api',
+    'python',
+    '-c',
+    'from app.core.dev_guard import ensure_dev_command; ensure_dev_command()',
+  );
+}
+
+/**
  * Remet le fondateur sans MFA : le parcours d'enrôlement est rejouable.
- * La commande est soumise à la garde dev (env dev/test + base locale) : hors
- * de ce cadre elle refuse sans rien modifier, et le parcours s'arrête.
+ * La commande est soumise à la garde dev (env dev/test + base locale + nom
+ * de base attendu) : hors de ce cadre elle refuse sans rien modifier.
  */
 function resetFounderMfa(): void {
   compose('exec', '-T', 'api', 'python', '-m', 'app.cli.dev_reset_mfa', FOUNDER);
@@ -261,6 +284,7 @@ test.describe('parcours complet de la pile Compose', () => {
     let originalEn: Record<string, unknown> | null = null;
 
     try {
+      assertDestructiveAllowed();
       await test.step('API — invitation MailHog, activation et enrôlement MFA', async () => {
         resetFounderMfa();
         clearMailhog();

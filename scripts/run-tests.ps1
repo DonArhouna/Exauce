@@ -97,6 +97,7 @@ Write-Host ""
 # PostgreSQL et MailHog ne sont démarrés que si le démon Docker répond ; seuls
 # les services lancés ici seront arrêtés à la fin (jamais ceux de l'utilisateur).
 $compose = "$root\Backend\docker-compose.yml"
+$dbPort = if ($env:EXAUCE_DB_PORT) { [int]$env:EXAUCE_DB_PORT } else { 55432 }
 $dockerReady = $false
 $startedServices = @()
 $servicesExpected = $false
@@ -126,10 +127,17 @@ if ($dockerReady) {
         if (Test-Port "127.0.0.1" 1025) { break }
         Start-Sleep -Seconds 1
     }
-    $dbUp = (Test-Port "127.0.0.1" 5432)
+    $dbUp = (Test-Port "127.0.0.1" $dbPort)
     $mailUp = (Test-Port "127.0.0.1" 1025)
     $servicesExpected = ($dbUp -and $mailUp)
-    Write-Host "PostgreSQL : $(if ($dbUp) { 'prêt' } else { 'indisponible' }) - MailHog : $(if ($mailUp) { 'prêt' } else { 'indisponible' })"
+    Write-Host "PostgreSQL (port $dbPort) : $(if ($dbUp) { 'prêt' } else { 'indisponible' }) - MailHog : $(if ($mailUp) { 'prêt' } else { 'indisponible' })"
+    if ($servicesExpected) {
+        # Base et MailHog attendus : un test qui en dépend doit échouer, pas sauter.
+        $env:EXAUCE_REQUIRE_DB = "1"
+        if (-not $env:EXAUCE_DATABASE_URL) {
+            $env:EXAUCE_DATABASE_URL = "postgresql+asyncpg://exauce:exauce@localhost:$dbPort/exauce"
+        }
+    }
     Write-Host ""
 } else {
     Write-Host "Docker indisponible : db et MailHog ne sont pas démarrés ;" -ForegroundColor Yellow

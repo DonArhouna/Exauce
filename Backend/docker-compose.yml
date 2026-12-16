@@ -18,7 +18,7 @@ services:
       # `dbdata` local uniquement). La production refuse cette valeur.
       POSTGRES_PASSWORD: exauce
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${EXAUCE_DB_PORT:-55432}:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:
@@ -30,8 +30,8 @@ services:
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
-      - "1025:1025"   # SMTP
-      - "8025:8025"   # IHM web
+      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # IHM web
 
   api:
     build:
@@ -40,18 +40,19 @@ services:
     environment:
       EXAUCE_ENV: dev
       EXAUCE_SECRET_KEY: dev-only-insecure-secret-change-me-0123456789
+      EXAUCE_INVITATION_SECRET_KEY: dev-only-insecure-invitation-change-me-0123456789
       # Credential local jetable, jamais utilisé hors développement.
       EXAUCE_DATABASE_URL: postgresql+asyncpg://exauce:exauce@db:5432/exauce
-      EXAUCE_CORS_ORIGINS: http://localhost:5173,http://localhost:5174
-      EXAUCE_PUBLIC_BASE_URL: http://localhost:5173
-      EXAUCE_API_PUBLIC_BASE_URL: http://localhost:8000
-      EXAUCE_ADMIN_BASE_URL: http://localhost:5173
+      EXAUCE_CORS_ORIGINS: http://localhost:${EXAUCE_FRONTEND_PORT:-5173},http://localhost:${EXAUCE_BACKOFFICE_PORT:-5174}
+      EXAUCE_PUBLIC_BASE_URL: http://localhost:${EXAUCE_FRONTEND_PORT:-5173}
+      EXAUCE_API_PUBLIC_BASE_URL: http://localhost:${EXAUCE_API_PORT:-8000}
+      EXAUCE_ADMIN_BASE_URL: http://localhost:${EXAUCE_BACKOFFICE_PORT:-5174}
       EXAUCE_OUTBOX_DISPATCH_ENABLED: "true"
       EXAUCE_MAILHOG_HOST: mailhog
       EXAUCE_MAILHOG_PORT: 1025
       EXAUCE_CONTRACT_PATH: /app/contract/openapi.yaml
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${EXAUCE_API_PORT:-8000}:8000"
     volumes:
       - ./media:/app/media
     depends_on:

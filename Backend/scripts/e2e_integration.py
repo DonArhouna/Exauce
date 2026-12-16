@@ -2,10 +2,12 @@
 
     cd Backend && .venv/Scripts/python.exe scripts/e2e_integration.py
 
-Ce script ne simule rien : il parle à l'API démarrée sur 127.0.0.1:8000 et à la
-base PostgreSQL du poste. Quand MailHog n'est pas démarré, il ouvre un
-récepteur SMTP local sur le port 1025 : la conversation et le message sont
-réels, seule l'interface web de MailHog manque.
+Ce script ne simule rien : il parle à l'API démarrée sur le port EXAUCE_API_PORT
+(défaut 8000) et à la base PostgreSQL du poste (EXAUCE_DB_PORT, défaut 55432).
+Quand MailHog n'est pas démarré, il ouvre un récepteur SMTP local sur le port
+1025 : la conversation et le message sont réels, seule l'interface web de
+MailHog manque. La garde dev exige EXAUCE_ENV dans dev/test, une base locale et
+un nom de base attendu (exauce, exauce_test).
 
 Chaque étape affiche `PROUVE`, `GAP` (écart documenté) ou `ECHEC` (régression) ;
 le script sort en erreur s'il reste un `ECHEC`. Il crée ses comptes jetables,
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import email
+import os
 import re
 import socketserver
 import sys
@@ -31,10 +34,16 @@ import asyncpg
 import httpx
 import pyotp
 
-BASE = "http://127.0.0.1:8000/api/v1"
-DSN = "postgresql://exauce:exauce@localhost:5432/exauce"
-FRONTEND = "http://localhost:5173"
-ADMIN_UI = "http://localhost:5174"
+API_PORT = os.environ.get("EXAUCE_API_PORT", "8000")
+DB_PORT = os.environ.get("EXAUCE_DB_PORT", "55432")
+FRONTEND_PORT = os.environ.get("EXAUCE_FRONTEND_PORT", "5173")
+ADMIN_PORT = os.environ.get("EXAUCE_BACKOFFICE_PORT", "5174")
+BASE = f"http://127.0.0.1:{API_PORT}/api/v1"
+DSN = os.environ.get(
+    "EXAUCE_E2E_DSN", f"postgresql://exauce:exauce@localhost:{DB_PORT}/exauce"
+)
+FRONTEND = f"http://localhost:{FRONTEND_PORT}"
+ADMIN_UI = f"http://localhost:{ADMIN_PORT}"
 FOUNDER = "fondateur@exauceac.com"
 FOUNDER_PASSWORD = "E2e-fondateur-2026!"
 STAMP = f"{int(time.time()) % 100000:05d}"
@@ -269,7 +278,7 @@ def step_invitation(
         fail("jeton absent du message d'invitation")
         return None
     if f"{ADMIN_UI}/admin/activate" in mail:
-        prove("lien d'activation sur le Backoffice (5174), pas sur le site public")
+        prove(f"lien d'activation sur le Backoffice ({ADMIN_UI}), pas sur le site public")
     else:
         gap("lien d'activation hors du Backoffice")
 
@@ -486,7 +495,7 @@ def step_contact(founder: httpx.Client) -> None:
         else:
             prove("alerte e-mail sans nom, e-mail, téléphone ni message")
         if f"{ADMIN_UI}/demandes" in alert:
-            prove("l'alerte pointe vers le Backoffice (5174)")
+            prove(f"l'alerte pointe vers le Backoffice ({ADMIN_UI})")
 
     listing = founder.get(f"{BASE}/admin/leads", params={"limit": 100})
     items = listing.json().get("items", []) if listing.status_code == 200 else []
@@ -670,6 +679,13 @@ async def cleanup(home_id: str | None, snapshot: list[asyncpg.Record]) -> None:
 
 
 def main() -> int:
+    from app.core.dev_guard import DevGuardError, ensure_dev_command
+
+    try:
+        ensure_dev_command()
+    except DevGuardError as exc:
+        print(f"refusé : {exc}", file=sys.stderr)
+        return 2
     server = start_smtp()
     founder = httpx.Client(base_url=BASE, timeout=30.0, follow_redirects=False)
     approver = httpx.Client(base_url=BASE, timeout=30.0, follow_redirects=False)

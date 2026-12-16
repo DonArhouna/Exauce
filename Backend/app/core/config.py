@@ -31,7 +31,11 @@ class Settings(BaseSettings):
     #: Clé distincte pour les invitations et réinitialisations signées.
     invitation_secret_key: str = DEV_INVITATION_SECRET_KEY
 
-    database_url: str = f"postgresql+asyncpg://exauce:{DEV_DATABASE_PASSWORD}@localhost:5432/exauce"
+    #: Port hôte 55432 par défaut (EXAUCE_DB_PORT dans compose.yaml) : 5432
+    #: reste libre pour un autre projet PostgreSQL du poste.
+    database_url: str = (
+        f"postgresql+asyncpg://exauce:{DEV_DATABASE_PASSWORD}@localhost:55432/exauce"
+    )
     database_pool_size: int = 10
     database_max_overflow: int = 20
 
