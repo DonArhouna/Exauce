@@ -17,8 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-import pytest
-from conftest import AUTH_PASSWORD
+from conftest import AUTH_PASSWORD, skip_or_fail
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,7 +44,7 @@ def _require_mailhog() -> None:
     try:
         _mailhog_messages()
     except (httpx.HTTPError, OSError) as exc:
-        pytest.skip(
+        skip_or_fail(
             f"MailHog injoignable ({exc.__class__.__name__}) : docker compose up -d mailhog"
         )
 
@@ -167,7 +166,7 @@ async def test_cli_demo_sends_invitations(auth_env) -> None:  # noqa: ANN001
         .all()
     )
     if demo_count == 0:
-        pytest.skip("comptes demo absents : 'python -m app.cli.seed --with-demo' d'abord")
+        skip_or_fail("comptes demo absents : 'python -m app.cli.seed --with-demo' d'abord")
 
     import app.cli.invite as cli_invite
 

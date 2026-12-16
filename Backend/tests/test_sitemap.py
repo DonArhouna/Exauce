@@ -15,10 +15,10 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
+from conftest import connect_db_or_skip
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.models.content import Page, Publication
 from app.models.i18n import EntityTranslation
 from app.seed import build_payload, run_seed
@@ -71,16 +71,8 @@ def test_build_sitemap_xml_without_english() -> None:
 @pytest.fixture()
 async def session() -> AsyncIterator[AsyncSession]:
     """Session sur la base dev ; skip si PostgreSQL est injoignable."""
-    engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
-    try:
-        connection = await engine.connect()
-    except Exception as exc:  # noqa: BLE001 — types d'erreur réseau variés
-        await engine.dispose()
-        pytest.skip(
-            f"PostgreSQL injoignable ({exc.__class__.__name__}) — "
-            "'docker compose up -d db' puis 'alembic upgrade head'"
-        )
-    sess = AsyncSession(bind=connection)
+    engine, sess = await connect_db_or_skip()
+    connection = sess.bind
     try:
         yield sess
     finally:

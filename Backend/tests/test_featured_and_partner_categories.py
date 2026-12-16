@@ -14,12 +14,11 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import pytest
-from conftest import API_PREFIX
+from conftest import API_PREFIX, connect_db_or_skip
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.models.content import Category, Publication
 from app.models.i18n import EntityTranslation
 from app.models.partners import Partner
@@ -33,13 +32,8 @@ CATEGORIES = f"{API_PREFIX}/partner-categories"
 
 @pytest.fixture()
 async def session() -> AsyncIterator[AsyncSession]:
-    engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
-    try:
-        connection = await engine.connect()
-    except Exception as exc:  # noqa: BLE001 — types d'erreur réseau variés
-        await engine.dispose()
-        pytest.skip(f"PostgreSQL injoignable ({exc.__class__.__name__})")
-    sess = AsyncSession(bind=connection)
+    engine, sess = await connect_db_or_skip()
+    connection = sess.bind
     created: dict[str, list[uuid.UUID]] = {"publication": [], "partner": []}
     sess.info["created"] = created
     try:

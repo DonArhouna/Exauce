@@ -14,11 +14,10 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 import pytest
+from conftest import connect_db_or_skip
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
-
-from app.core.config import get_settings
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 # Tables du dictionnaire §2 et des diagrammes §1 du doc 06 (36).
 DOC06_TABLES = frozenset(
@@ -76,18 +75,12 @@ APPROVED_EXTRA_TABLES = frozenset({"invitations", "login_attempts", "idempotency
 @pytest.fixture()
 async def pg() -> AsyncIterator[AsyncConnection]:
     """Connexion à la base de dev ; skip si PostgreSQL est injoignable."""
-    engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
-    try:
-        connection = await engine.connect()
-    except Exception as exc:  # noqa: BLE001 — types d'erreur réseau variés
-        await engine.dispose()
-        pytest.skip(
-            f"PostgreSQL injoignable ({exc.__class__.__name__}) — "
-            "'docker compose up -d db' puis 'alembic upgrade head'"
-        )
+    engine, session = await connect_db_or_skip()
+    connection = session.bind
     try:
         yield connection
     finally:
+        await session.close()
         await connection.close()
         await engine.dispose()
 

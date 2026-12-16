@@ -17,9 +17,10 @@ from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import pytest
+from conftest import connect_db_or_skip, skip_or_fail
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.ratelimit import SlidingWindowLimiter, reset_contact_limiter
@@ -176,22 +177,14 @@ def test_contact_without_elapsed_ms_returns_compliance_202(client: TestClient) -
 @pytest.fixture()
 async def session() -> AsyncIterator[AsyncSession]:
     """Session sur la base dev ; skip si PostgreSQL est injoignable ou non semée."""
-    engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
-    try:
-        connection = await engine.connect()
-    except Exception as exc:  # noqa: BLE001 — types d'erreur réseau variés
-        await engine.dispose()
-        pytest.skip(
-            f"PostgreSQL injoignable ({exc.__class__.__name__}) — "
-            "'docker compose up -d db' puis 'alembic upgrade head'"
-        )
-    sess = AsyncSession(bind=connection, expire_on_commit=False)
+    engine, sess = await connect_db_or_skip()
+    connection = sess.bind
     seeded_lang = (await sess.execute(select(Language.code).limit(1))).first()
     if seeded_lang is None:
         await sess.close()
         await connection.close()
         await engine.dispose()
-        pytest.skip("base non semée : 'python -m app.cli.seed' d'abord")
+        skip_or_fail("base non semée : 'python -m app.cli.seed' d'abord")
     try:
         await _purge(sess)
         await sess.commit()

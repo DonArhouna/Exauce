@@ -16,13 +16,13 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import API_PREFIX
+from conftest import API_PREFIX, connect_db_or_skip
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import config
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
 from app.models.content import Category, Publication
 from app.models.i18n import EntityTranslation
 from app.models.site import SiteSetting
@@ -33,16 +33,8 @@ PUBLICATIONS = f"{API_PREFIX}/publications"
 @pytest.fixture()
 async def session() -> AsyncIterator[AsyncSession]:
     """Session sur la base dev, commitée (le client HTTP lit une autre connexion)."""
-    engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
-    try:
-        connection = await engine.connect()
-    except Exception as exc:  # noqa: BLE001 — types d'erreur réseau variés
-        await engine.dispose()
-        pytest.skip(
-            f"PostgreSQL injoignable ({exc.__class__.__name__}) — "
-            "'docker compose up -d db' puis 'alembic upgrade head'"
-        )
-    sess = AsyncSession(bind=connection)
+    engine, sess = await connect_db_or_skip()
+    connection = sess.bind
     created: list[uuid.UUID] = []
     sess.info["created"] = created
     try:

@@ -15,7 +15,7 @@ FAMILIES = f"{API_PREFIX}/familles"
 DOMAINS = f"{API_PREFIX}/domains"
 
 
-def test_services_tree_shape(client: TestClient) -> None:
+def test_services_tree_shape(client: TestClient, seeded_db: None) -> None:
     response = client.get(TREE, params={"lang": "fr"})
     assert response.status_code == 200
     body = response.json()
@@ -39,7 +39,7 @@ def test_services_tree_shape(client: TestClient) -> None:
     assert all(service["title"] for service in services)
 
 
-def test_services_tree_english_and_etag(client: TestClient) -> None:
+def test_services_tree_english_and_etag(client: TestClient, seeded_db: None) -> None:
     response = client.get(TREE, params={"lang": "en"})
     assert response.status_code == 200
     body = response.json()
@@ -54,7 +54,7 @@ def test_services_tree_english_and_etag(client: TestClient) -> None:
     assert cached.headers["ETag"] == etag
 
 
-def test_family_and_domain_detail(client: TestClient) -> None:
+def test_family_and_domain_detail(client: TestClient, seeded_db: None) -> None:
     family = client.get(f"{FAMILIES}/accompagnement", params={"lang": "fr"})
     assert family.status_code == 200
     family_body = family.json()
@@ -75,7 +75,7 @@ def test_family_and_domain_detail(client: TestClient) -> None:
     assert body["next"]["slug"] == "organisation-strategie"
 
 
-def test_family_and_domain_unknown(client: TestClient) -> None:
+def test_family_and_domain_unknown(client: TestClient, seeded_db: None) -> None:
     family = client.get(f"{FAMILIES}/inconnue")
     assert family.status_code == 404
     assert family.json()["code"] == "CONTENT_NOT_FOUND"
