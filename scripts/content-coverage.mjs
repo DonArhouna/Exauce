@@ -4,7 +4,7 @@
  *
  * Usage : node scripts/content-coverage.mjs [--json]
  *
- * Quatre mots, quatre définitions (aucune ambiguïté entre rapports) :
+ * Six définitions (aucune ambiguïté entre rapports) :
  *
  * 1. Route du contrat — chemin déclaré sous `paths:` de
  *    `Analyse/modelisation/docs/openapi.yaml`. Une route peut porter plusieurs
@@ -24,6 +24,9 @@
  *    `components/schemas` dont le nom n'apparaît nulle part dans les `src` des
  *    deux clients (mêmes exclusions). Un homonyme suffit à le compter comme lu :
  *    indicateur de surface, pas preuve d'usage.
+ * 6. Écran codé — route du Backoffice (`Backoffice/src/app/router.tsx`) dont
+ *    l'élément rendu n'est pas `<ComingSoon />`. Les entrées de `NAV_ITEMS`
+ *    sans route explicite et les routes de `EXTRA_ROUTES` restent « à venir ».
  */
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -32,6 +35,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const CONTRACT = join(ROOT, 'Analyse/modelisation/docs/openapi.yaml');
 const BACKEND_API = join(ROOT, 'Backend/app/api');
+const BACKOFFICE_SRC = join(ROOT, 'Backoffice/src');
 const CLIENTS = [
   { name: 'Frontend', dir: join(ROOT, 'Frontend/src') },
   { name: 'Backoffice', dir: join(ROOT, 'Backoffice/src') },
@@ -150,10 +154,52 @@ function referenced(route, corpus) {
   return new RegExp(`["'\`]${pattern}(?:[/?#][^"'\`]*)?["'\`]`).test(corpus);
 }
 
+/** Écrans du Backoffice : route codée = élément rendu autre que `<ComingSoon />`. */
+function backofficeScreens() {
+  const router = readFileSync(join(BACKOFFICE_SRC, 'app/router.tsx'), 'utf8');
+  const navigation = readFileSync(join(BACKOFFICE_SRC, 'components/layout/navigation.ts'), 'utf8');
+  const dashboardSource = readFileSync(join(BACKOFFICE_SRC, 'lib/navigation.ts'), 'utf8');
+  const dashboardMatch = dashboardSource.match(/DASHBOARD_PATH\s*=\s*['"]([^'"]+)['"]/);
+  const dashboardPath = dashboardMatch ? dashboardMatch[1] : '/tableau-de-bord';
+
+  const coded = new Set();
+  for (const match of router.matchAll(
+    /<Route\s+path="([^"]+)"\s+element=\{([\s\S]*?)\}\s*\/>/g,
+  )) {
+    const routePath = match[1];
+    // `/` redirige vers le tableau de bord et `*` rend le 404 : pas des écrans.
+    if (!routePath.startsWith('/') || routePath === '/' || routePath.includes('*')) continue;
+    if (!match[2].includes('<ComingSoon')) coded.add(routePath);
+  }
+  if (
+    /path=\{DASHBOARD_PATH\}/.test(router) &&
+    /<DashboardPage\b/.test(router)
+  ) {
+    coded.add(dashboardPath);
+  }
+
+  const extraMatch = router.match(/const EXTRA_ROUTES\s*=\s*\[([\s\S]*?)\];/);
+  const comingSoon = new Set();
+  if (extraMatch) {
+    for (const path of extraMatch[1].matchAll(/['"](\/[^'"]*)['"]/g)) comingSoon.add(path[1]);
+  }
+  for (const item of navigation.matchAll(
+    /\{\s*key:\s*['"][^'"]+['"],\s*path:\s*['"](\/[^'"]*)['"]/g,
+  )) {
+    if (!coded.has(item[1])) comingSoon.add(item[1]);
+  }
+
+  return {
+    coded: [...coded].sort(),
+    comingSoon: [...comingSoon].sort(),
+  };
+}
+
 const yaml = readFileSync(CONTRACT, 'utf8');
 const { operations: contract, routes } = contractOperations(yaml);
 const implemented = implementedOperations();
 const fields = schemaFields(yaml);
+const screens = backofficeScreens();
 
 const corpus = CLIENTS.flatMap((client) =>
   walk(client.dir).map((file) => readFileSync(file, 'utf8')),
@@ -194,12 +240,17 @@ const report = {
       (a, b) => a.schema.localeCompare(b.schema) || a.field.localeCompare(b.field),
     ),
   },
+  screens: {
+    coded: screens.coded,
+    comingSoon: screens.comingSoon,
+    total: screens.coded.length + screens.comingSoon.length,
+  },
 };
 
 if (process.argv.includes('--json')) {
   console.log(JSON.stringify(report, null, 2));
 } else {
-  const { contract: c, implemented: i, client: cl, fields: f } = report;
+  const { contract: c, implemented: i, client: cl, fields: f, screens: s } = report;
   console.log(
     [
       '# Couverture contrat ↔ implémentations ↔ clients',
@@ -216,6 +267,8 @@ if (process.argv.includes('--json')) {
       `| Opérations implémentées hors contrat | ${i.notDeclared.length} |`,
       `| Champs de schéma de premier niveau | ${f.total} |`,
       `| Champs non lus par un client | ${f.unread.length} |`,
+      `| Écrans Backoffice codés (route hors ComingSoon) | ${s.coded.length} / ${s.total} |`,
+      `| Écrans Backoffice à venir (ComingSoon) | ${s.comingSoon.length} |`,
       '',
       '## Routes sans client',
       '',
@@ -230,6 +283,16 @@ if (process.argv.includes('--json')) {
       '| Schéma | Champ |',
       '|---|---|',
       ...f.unread.map((item) => `| ${item.schema} | \`${item.field}\` |`),
+      '',
+      '## Écrans du Backoffice',
+      '',
+      '### Codés (la route rend autre chose que ComingSoon)',
+      '',
+      ...s.coded.map((route) => `- \`${route}\``),
+      '',
+      '### À venir (ComingSoon)',
+      '',
+      ...s.comingSoon.map((route) => `- \`${route}\``),
     ].join('\n'),
   );
   if (implementedNotDeclared.length) {
