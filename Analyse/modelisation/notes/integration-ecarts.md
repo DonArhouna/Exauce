@@ -10,35 +10,32 @@ dans cette tranche (marqués « corrigé »).
 
 | # | Écart | Gravité | État |
 |---|---|---|---|
-| 1 | L'ancienne URL d'un domaine renommé répond 404, pas 301 | Moyenne (SEO, liens) | ouvert |
+| 1 | L'ancienne URL d'un domaine renommé répond 404, pas 301 | Moyenne (SEO, liens) | corrigé (`public_content.py`, tests `test_admin_tree`) |
 | 2 | `GET /admin/redirects` absent : les redirections sont écrites mais invisibles | Moyenne | corrigé (`6c537fd`) |
 | 3 | Un `admin` ne peut pas approuver une page (matrice : `pages: publish` seul) | Faible | corrigé (`301581f`, admin += review) |
 | 4 | Les liens d'invitation pointaient sur le site public (5173) | Haute (parcours bloqué) | corrigé |
 | 5 | `EXAUCE_ADMIN_BASE_URL` valait 5173, l'interface d'administration est sur 5174 | Haute (liens d'e-mail faux) | corrigé |
 | 6 | Aucun prérendu : le HTML servi est une coquille Vite | Haute (SEO sans JS) | ouvert, note dédiée |
-| 7 | `sitemap.xml` statique du Frontend doublonne la route dynamique | Faible | ouvert |
+| 7 | `sitemap.xml` statique du Frontend doublonne la route dynamique | Faible | corrigé (`c9312be`, fichier supprimé) |
 | 8 | Pile `compose.yaml` non exécutée (moteur Docker arrêté sur le poste) | — (vérification) | vérifié (Compose, 6 services, 2026-12-07) |
 | 9 | MailHog non démarré : l'e-mail a été prouvé par un récepteur SMTP local | — (vérification) | vérifié (invitation + alerte dans MailHog 8025) |
 | 10 | Deux clients générés pouvaient diverger du contrat sans échec local | Moyenne | corrigé (garde) |
 
 ## Détail
 
-### 1. Pas de 301 sur l'ancienne URL d'un domaine renommé
+### 1. Pas de 301 sur l'ancienne URL d'un domaine renommé — corrigé
 
-- **Constat.** Le parcours de bout en bout renomme un domaine via
-  `PUT /admin/content/node/{id}/translation/fr` : le nouveau slug répond 200 et
-  l'ancien 404. `_write_redirects` écrit bien une ligne `redirects` (301), mais
-  aucune route publique ne la lit.
-- **Cause.** La table `redirects` est alimentée (arbre, dépublication,
-  restauration) sans consommateur public : `GET /domains/{slug}` résout le slug
-  courant et répond 404 sinon. `GET /admin/redirects` n'est pas implémenté.
-- **Gravité.** Moyenne : les liens externes et l'indexation vers l'ancienne URL
-  cassent silencieusement. Aucune perte de données.
-- **Correction proposée.** Dans `public_content`, résoudre le chemin demandé
-  (langue + slug) puis, si une ligne `redirects` existe, répondre
-  `301 Location` vers le chemin canonique — avant de renvoyer 404. Le même
-  mécanisme couvre EF-105 (slug demandé dans la mauvaise langue). À traiter
-  avec l'écran `/redirections` (gestion manuelle 301/302).
+- **Constat initial.** Le parcours de bout en bout renommait un domaine via
+  `PUT /admin/content/node/{id}/translation/fr` : le nouveau slug répondait 200
+  et l'ancien 404, faute de consommateur public de la table `redirects`.
+- **Correction.** `public_content.py` appelle `resolve_redirect` avant de servir
+  une famille (`/familles/{slug}`), un domaine (`/domains/{slug}`), une
+  publication (`/publications/{slug}`) et une page (`/pages/{key}`) : une ligne
+  `redirects` répond `301 Location` vers le chemin canonique. Le mécanisme
+  couvre aussi EF-105 (slug demandé dans la mauvaise langue). `GET/POST/DELETE
+  /admin/redirects` sont exposés (`admin_redirects.py`).
+- **Preuve.** `Backend/app/api/public_content.py`, `test_admin_tree.py`
+  (redirections 301 de l'arbre) et `test_admin_redirects.py`.
 
 ### 2. Écran et routes `/admin/redirects` absents
 
@@ -93,15 +90,13 @@ dans cette tranche (marqués « corrigé »).
 - **Correction proposée.** Décrite dans la note dédiée ; non implémentée sans
   accord.
 
-### 7. `sitemap.xml` statique en doublon
+### 7. `sitemap.xml` statique en doublon — corrigé
 
-- **Constat.** `Frontend/public/sitemap.xml` (33 URL) est servi par le site
-  tandis que le Backend expose `GET /sitemap.xml` (29 URL attendues).
-- **Cause.** Le fichier statique date d'avant la route dynamique.
-- **Gravité.** Faible (contenu SEO divergent), mais trompeuse.
-- **Correction proposée.** Supprimer le fichier statique et faire servir la
-  route du Backend via le reverse proxy, ou générer le fichier au build depuis
-  une source unique.
+- **Constat initial.** `Frontend/public/sitemap.xml` (33 URL) était servi par le
+  site tandis que le Backend expose `GET /sitemap.xml` (route dynamique).
+- **Correction.** Le fichier statique a été supprimé (`c9312be`) : seule la
+  route dynamique du Backend subsiste (servie via le reverse proxy en
+  déploiement).
 
 ### 8. Pile Docker non exécutée
 
@@ -126,9 +121,10 @@ dans cette tranche (marqués « corrigé »).
   implémentation.
 - **Correction.** `scripts/contract-guard.mjs` régénère les deux clients dans un
   dossier temporaire, compare aux fichiers versionnés et exige, pour chaque
-  opération, une route exposée ou `x-status: a-venir` (36 opérations marquées
-  dans `openapi.yaml`). Le job CI peut l'appeler après l'étape « Types des
-  clients à jour » ; le workflow n'est pas modifié ici.
+  opération, une route exposée ou `x-status: a-venir` (33 opérations marquées
+  dans `openapi.yaml`, liste nominative dans `operations-a-venir.md`). Le job CI
+  peut l'appeler après l'étape « Types des clients à jour » ; le workflow n'est
+  pas modifié ici.
 
 ## Ce qui a été vérifié
 
@@ -140,19 +136,19 @@ dans cette tranche (marqués « corrigé »).
   host-only, `.exauceac.com` + `Secure`) et le refus CORS d'une origine
   étrangère (`Backend/tests/test_integration_config.py`).
 - **Non vérifié** : rendu navigateur du Frontend (texte publié vu par l'API,
-  pas par le DOM), interface MailHog, pile `compose.yaml` démarrée, 301 (écart
-  ouvert).
+  pas par le DOM), interface MailHog, pile `compose.yaml` démarrée.
+- **301** : corrigé ensuite dans `public_content.py` (écart 1).
 
 ## Mise à jour 2026-12-07 (suite)
 
 - **Comptage blocs / sitemap.** Le seed contient 33 instances de sections
-  (`SECTION_INSTANCES`) et le sitemap statique du Frontend (`Frontend/public/sitemap.xml`)
-  en liste 33 URL, tandis que la route dynamique du Backend (`GET /sitemap.xml`)
-  en sert 29. Écart à résorber avec la suppression du sitemap statique (écart 7).
+  (`SECTION_INSTANCES`). Le sitemap statique du Frontend (`Frontend/public/sitemap.xml`,
+  33 URL) a été supprimé (`c9312be`) : la route dynamique du Backend
+  (`GET /sitemap.xml`) est la seule source (écart 7 corrigé).
 - **Preuve DOM vs API.** L'E2E prouve le texte publié via `GET /pages/home?lang=fr/en`
   (API), pas par le DOM du Frontend. Le rendu navigateur et l'affichage des
   sections restent à vérifier manuellement / par Playwright (point 2 de la
   demande).
-- **Écarts résolus depuis la première passe :** 2 (redirects), 3 (admin review),
-  8 (Compose), 9 (MailHog). Restent ouverts : 1 (301), 6 (SSG), 7 (sitemap
-  statique).
+- **Écarts résolus depuis la première passe :** 1 (301), 2 (redirects),
+  3 (admin review), 7 (sitemap statique, `c9312be`), 8 (Compose), 9 (MailHog).
+  Reste ouvert : 6 (SSG).

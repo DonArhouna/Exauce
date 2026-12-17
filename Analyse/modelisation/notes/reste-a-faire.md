@@ -1,6 +1,7 @@
 # Reste réellement à faire pour boucler le projet
 
-Date : 2026-12-07 (compteurs du script, connexion des trois applications).
+Date : 2026-12-07 ; compteurs et état des écrans mis à jour le 2026-12-16
+(lot 0).
 Périmètre : dépôt `main`, à jour de `origin/main` (`6243d59` au moment du
 relevé ; la CI a été relancée après correction du moyen de paiement GitHub, ses
 logs sont attendus). Aucune date n'est proposée : les durées dépendent de
@@ -53,8 +54,8 @@ suivants citent ce script plutôt que de recompter à la main.
   l'API en développement seulement.
 - **Reste.** Écran Backoffice `/publications` (3c) toujours « bientôt
   disponible » ; pagination par curseur non utilisée (`limit=100`, `next_cursor`
-  ignoré) ; images réelles absentes (médias gelés) ; redirection 301 vers le
-  slug canonique non implémentée (le détail résout le slug et répond 200).
+  ignoré) ; images réelles absentes (médias gelés) ; la redirection 301 vers le
+  slug canonique est branchée dans `public_content.py`.
 - **Preuve.** Commits `aca67f4`, `04f3161`, `3912a81`, `2ef1e0d` ; tests
   `publications-api.spec.tsx`, `publications-featured.spec.tsx`,
   `home-publications.spec.tsx` (parité avec une réponse figée).
@@ -85,11 +86,12 @@ suivants citent ce script plutôt que de recompter à la main.
   (`publication-jobs`, `publication-status`).
 - **Reste.** **Prérendu (Q-107, option A) non implémenté** : le HTML servi est
   une coquille Vite, les balises SEO sont posées côté client, un robot sans
-  JavaScript ne les voit pas. Écran Backoffice `/publication` et `/redirections`
-  « bientôt disponible ». `sitemap.xml` statique dans `Frontend/public`
-  (33 URL) doublonne la route dynamique et diverge du doc 13 (29 URL).
+  JavaScript ne les voit pas. Écran Backoffice `/publication` « bientôt
+  disponible » (`/redirections` est codé). Le `sitemap.xml` statique de
+  `Frontend/public` a été supprimé (`c9312be`) : seule la route dynamique
+  `GET /sitemap.xml` subsiste.
 - **Preuve.** `docs/17-seo-rendu.md` §5 ; `Backend/app/api/public_sitemap.py` ;
-  `Frontend/public/sitemap.xml` ; `lib/seo.ts`.
+  `lib/seo.ts`.
 
 ### 5. Déploiement — 2 critères sur 7
 
@@ -116,12 +118,12 @@ suivants citent ce script plutôt que de recompter à la main.
 ### 7. Qualité — 6 critères sur 10
 
 - **Fait.** Backend : `ruff format --check`, `ruff check`, `mypy` à 0 erreur,
-  **290 tests collectés / 290 passés / 0 sauté** (run du 2026-12-08, base et
-  MailHog démarrés ; 3 graines `pytest-randomly` à 290 passés chacune).
-  Frontend : eslint, `tsc -b`, **125 tests** (23 fichiers), **3 tests Playwright**
-  (`npm run test:e2e`), build Vite et garde de bundle. Backoffice : **97 tests**
-  (97/97), aucun fichier modifié. Pip-audit vert après retrait de
-  `time-machine`.
+  **313 tests collectés / 313 passés / 0 sauté** (run du 2026-12-17, base sur
+  le port 55470 et MailHog démarrés ; 3 graines `pytest-randomly` — 20261201,
+  7, 424242 — à 313 passés chacune). Frontend : eslint, `tsc -b`,
+  **125 tests** (23 fichiers), **3 tests Playwright** (`npm run test:e2e`),
+  build Vite et garde de bundle. Backoffice : **104 tests** (104/104), aucun
+  fichier modifié. Pip-audit vert après retrait de `time-machine`.
 - **Reste.** CI non constatée verte ; pas de seuil de couverture appliqué ;
   avertissements Spectral non bloquants ; pas d'audit d'accessibilité
   (RGAA/WCAG) ; vérification visuelle partielle (voir §e).
@@ -149,12 +151,14 @@ relevés manuels des notes antérieures ; tout rapport futur cite ses chiffres.
 |---|---|
 | Routes du contrat | 103 |
 | Opérations du contrat | 124 |
-| Opérations implémentées (exposées) | 88 / 124 (71 %) |
-| Routes avec un client (Frontend ou Backoffice) | 49 / 103 (48 %) |
-| Routes sans client | 54 |
+| Opérations implémentées (exposées) | 91 / 124 (73 %) |
+| Routes avec un client (Frontend ou Backoffice) | 51 / 103 (50 %) |
+| Routes sans client | 52 |
 | Opérations implémentées hors contrat | 0 |
 | Champs de schéma de premier niveau | 531 |
-| Champs non lus par un client | 68 |
+| Champs non lus par un client | 61 |
+| Écrans Backoffice codés (route hors ComingSoon) | 16 / 26 |
+| Écrans Backoffice à venir (ComingSoon) | 10 |
 
 - **Écart 98/122 vs 87/123.** 122 et 123 sont le même dénominateur — les
   **opérations** (couples méthode + route) du contrat — avant et après l'ajout
@@ -163,23 +167,23 @@ relevés manuels des notes antérieures ; tout rapport futur cite ses chiffres.
   (déclarées, typées ou appelées par un écran), 87 ne comptait que les
   opérations **exposées par un routeur** (`@router.*`). Les deux séries sont
   donc incomparables et périmées ; le script sépare désormais routes (103),
-  opérations (124), opérations exposées (88) et routes avec client (49).
-- **Pourquoi 54 routes sans client et non 26 ?** Le script est mécanique : une
+  opérations (124), opérations exposées (91) et routes avec client (51).
+- **Pourquoi 52 routes sans client et non 26 ?** Le script est mécanique : une
   route appelée par un gabarit générique (`/admin/{module}/{id}/{action}`,
   construction dynamique) ne correspond à aucun littéral d'URL et compte comme
   sans client. C'est une borne haute : le relevé manuel de
   `contrat-champs-routes-sans-client.md` (26) sous-estimait les workflows
   paginés/génériques, le script surestime les routes composées à l'exécution.
   Les deux listes restent consultables (`--json`).
-- **68 champs** de premier niveau sans homonyme dans les deux `src` (même
+- **61 champs** de premier niveau sans homonyme dans les deux `src` (même
   méthode que le script ; liste détaillée : `contrat-champs-routes-sans-client.md`).
 
 ### Écrans du Backoffice
 
 | État | Écrans |
 |---|---|
-| Codés | Tableau de bord, Pages (liste + éditeur), Demandes, Bureaux, Équipe, Partenaires, Secteurs, Interventions, Services, Paramètres, Connexion, Mot de passe oublié, Réinitialisation, Activation |
-| « Bientôt disponible » (`ComingSoon`) | Publications, Médiathèque, Redirections, Versions, Publication, Utilisateurs, Rôles, Audit, Profil, Mot de passe, Préférences |
+| Codés | Tableau de bord, Pages (liste + éditeur), Demandes, Bureaux, Équipe, Partenaires, Secteurs, Interventions, Services, Paramètres, Redirections, Connexion, Mot de passe oublié, Réinitialisation, Activation |
+| « Bientôt disponible » (`ComingSoon`) | Publications, Médiathèque, Versions, Publication, Utilisateurs, Rôles, Audit, Profil, Mot de passe, Préférences |
 | Esquisse sur `wip/backoffice-esquisses` (non relue, non reprise) | Publications, Médiathèque, Aperçu, Publication en ligne, Audit du site, Versions, profils/permissions |
 
 ### Pages publiques
@@ -218,8 +222,8 @@ relevés manuels des notes antérieures ; tout rapport futur cite ses chiffres.
    public ne peut pas être présenté comme celui du cabinet.
 2. **Chaîne média** : note **validée le 2026-12-07** ; restent la migration
    0002 et le pipeline (point 3).
-3. **Prérendu + sitemap unique** : la décision Q-107 est prise, l'implémentation
-   manque ; le sitemap statique doit céder la place au dynamique.
+3. **Prérendu** : la décision Q-107 est prise, l'implémentation manque ; le
+   sitemap dynamique est l'unique source (le statique a été supprimé).
 4. **CI verte puis déploiement** : hébergement, domaine, TLS, sauvegardes,
    supervision et secrets.
 5. **Recette visuelle et accessibilité** sur l'environnement réel.
@@ -230,8 +234,10 @@ assumées, notifications et exports avancés.
 
 ## e. Dette connue
 
-- **Tests sautés** : 2 sur 273 en local, faute de PostgreSQL joignable
-  (`conftest.py`, `_connect_or_skip`) ; ils tournent en CI avec le service.
+- **Tests sautés** : sans base en local, les tests d'intégration sautent et
+  leur compte est affiché dans le résumé pytest (`conftest.py`, `skip_or_fail`).
+  `EXAUCE_REQUIRE_DB=1` (posé par `scripts/run-tests.ps1` quand db et MailHog
+  sont prêts, à poser en CI) les fait échouer au lieu de sauter.
 - **CI non constatée verte** : moyen de paiement corrigé le 2026-12-07, run
   relancé, logs attendus. Spectral et les types générés sont désormais
   rejouables localement (`node scripts/contract-guard.mjs`).
@@ -281,11 +287,11 @@ assumées, notifications et exports avancés.
 | 02 §J / EF-109 | consentement horodaté enregistré côté serveur | bandeau local, aucune persistance serveur |
 | 06 | modèle de données complet (médias, catégories) et « les 29 blocs » | tables présentes, mais 33 blocs semés ; `featured` et `category` vivent en JSON (réglage / traductions), pas en colonnes ; médias non servis |
 | 08 §2 | pagination par curseur, `fields` sparse, tri `-published_at` | liste publique bornée à `limit=100` ; `next_cursor` ignoré ; pas de `fields` côté clients |
-| 10 §3 | écrans Publications, Médiathèque, Redirections, Publication, Utilisateurs, Rôles, Audit | tous « bientôt disponible » ; esquisses non reprises |
-| 13 §5 | 6 catégories / **3 publications** importées, sitemap **29** URL | **7** publications de démonstration au seed (6 publiées, 1 brouillon) et 6 dans la démo frontend ; sitemap statique à **33** URL, doublé par la route dynamique |
+| 10 §3 | écrans Publications, Médiathèque, Redirections, Publication, Utilisateurs, Rôles, Audit | Redirections est codé ; Publications, Médiathèque, Publication, Utilisateurs, Rôles, Audit restent « bientôt disponible » ; esquisses non reprises |
+| 13 §5 | 6 catégories / **3 publications** importées, sitemap **29** URL | **7** publications de démonstration au seed (6 publiées, 1 brouillon) et 6 dans la démo frontend ; sitemap statique supprimé (`c9312be`), seule la route dynamique subsiste |
 | 15 / 16 | contenu intégralement éditable, `nav_label` servi | 10 blocs sur 33 lus par le site ; `nav_label` lu par aucune page ; 0/82 sur la couverture publique |
 | 17 §5 | prérendu au build retenu (Q-107) | non implémenté : SPA Vite, SEO posé côté client (note `prerendu-ssg.md`) |
-| 02 §A (EF-105) / 06 | ancienne URL d'un contenu renommé → 301 | la table `redirects` est écrite, mais aucune route publique ne la lit : 404 |
+| 02 §A (EF-105) / 06 | ancienne URL d'un contenu renommé → 301 | la table `redirects` est lue par `public_content.py` : 301 vers le chemin canonique |
 | 10 §2 | matrice RBAC (admin = `pages: publish`, reviewer = `review`) | conforme au code ; l'écran Pages n'explique pas le 403 d'approbation à un admin |
 
 ## g. Intégration des trois applications (2026-12-07)
@@ -310,7 +316,8 @@ assumées, notifications et exports avancés.
   Non vérifiés : rendu navigateur du Frontend, IHM MailHog, pile Docker.
 - **Garde du contrat.** `scripts/contract-guard.mjs` : régénère les deux clients
   dans un dossier temporaire et exige, pour chaque opération, une route exposée
-  ou `x-status: a-venir` (36 opérations marquées). 124 opérations, 88 servies.
+  ou `x-status: a-venir` (33 opérations marquées, liste nominative dans
+  `operations-a-venir.md`). 124 opérations, 91 servies.
 - **Détail des écarts.** `integration-ecarts.md` (cause, gravité, correction).
   Deux écarts de configuration corrigés : lien d'invitation vers le Backoffice
   (5174) et `EXAUCE_ADMIN_BASE_URL` par défaut.
