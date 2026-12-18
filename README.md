@@ -169,6 +169,47 @@ branche** (`git worktree add ../Exauce-<domaine> -b <branche>`), et la fusion
 dans `main` est faite par une seule personne, après revue et chaîne verte. Un
 commit reste limité à un domaine.
 
+### CI locale en conteneurs (`scripts/ci-local.ps1`)
+
+```bash
+EXAUCE_DB_PORT=55470 pwsh -File scripts/ci-local.ps1
+# un ou plusieurs jobs : -Only backend,frontend
+```
+
+Rejoue les jobs de `.github/workflows/ci.yml` dans des conteneurs Linux :
+`python:3.12-slim` pour le Backend, `node:24-bookworm-slim` (Node 24,
+`.nvmrc`) pour Frontend, Backoffice, contrat et garde. Le dépôt est copié dans
+chaque conteneur (jamais monté), sans `.git` ni `node_modules`. PostgreSQL et
+MailHog viennent de `Backend/docker-compose.yml` dans un projet Compose isolé
+`exauce-ci-local` ; PostgreSQL est publié sur `127.0.0.1:EXAUCE_DB_PORT`
+(défaut 55432, 5432 refusé) et les tests joignent `db` et `mailhog` par leur
+nom. Tout est arrêté et le volume supprimé à la fin.
+
+Jobs : `backend`, `schemathesis`, `frontend`, `backoffice`, `security`,
+`contract`, `contract-guard`, `docker`. `EXAUCE_REQUIRE_DB=1` est posé : un saut
+dans pytest ou Schemathesis est un échec. Journaux dans
+`Backend/test-runs/ci-local/<job>.log`, totaux et durées en fin de passe.
+
+Durées mesurées le 2026-12-18 (Docker Desktop sur poste Windows, réseau
+npm/pip inclus) : backend 8,3 min (dont pytest 5,4 min), schemathesis 3,4 min,
+frontend 3,5 min, backoffice 4,3 min, security 8,8 min, contract 2,9 min,
+contract-guard 2,2 min, docker 5 s (image en cache).
+
+Écarts avec `ci.yml` : le Backoffice lance Vitest avec 4 workers au plus
+(`npx vitest run --minWorkers=1 --maxWorkers=4`), car 8 workers jsdom saturent
+le poste et font dépasser les délais de 5 s des tests d'interface ; la
+vérification « types générés » compare une copie avant/après au lieu de
+`git diff`, le dépôt copié n'ayant pas `.git` ; le test d'invitation joint
+l'API MailHog par `EXAUCE_MAILHOG_API_URL=http://mailhog:8025` (défaut
+`http://127.0.0.1:8025` inchangé sur un runner GitHub).
+
+Brouillons Codeberg : `.forgejo/workflows/ci-light.yml` (jobs sans base ni
+Docker, labels `codeberg-tiny`/`codeberg-small`) et
+`.forgejo/workflows/ci-self-hosted.yml` (base, Schemathesis, sécurité, image
+Docker, Compose ; `runs-on: self-hosted`). Les Actions Codeberg ne sont pas
+activées ; le dépôt public n'a pas encore de fichier de licence, exigé par les
+CGU Codeberg pour un dépôt public.
+
 ### Spectral : les avertissements restants sont un chantier à part
 
 Le job `contract` n'échoue que sur une **erreur**
