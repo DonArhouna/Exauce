@@ -1,0 +1,267 @@
+# BROUILLON Codeberg / Forgejo - NON ACTIVE, runner auto-heberge requis.
+#
+# Les Actions ne sont pas activees sur DonRhone/EXAUCE. Ce fichier n'est lu
+# par personne tant que l'onglet Actions reste desactive.
+#
+# Tous les jobs ici sont marques `runs-on: self-hosted` : ils demandent une
+# base PostgreSQL, MailHog, un demon Docker ou Compose, absents des runners
+# heberges Codeberg (codeberg-tiny/small/medium : Podman/Buildah seulement, pas
+# de demon Docker). Un runner Forgejo auto-heberge (hote Linux + Docker) est
+# donc necessaire. Les services `postgres` et `mailhog` sont repris tels quels
+# de `.github/workflows/ci.yml`, `contract-schemathesis.yml` et
+# `e2e-full.yml`, sans conversion.
+#
+# Durees mesurees avec scripts/ci-local.ps1 le 2026-12-18 (Docker Desktop sur
+# poste Windows, reseau npm/pip inclus) :
+#
+#   job                  mesure
+#   backend              ~5 min (pip install 180 s + ruff, mypy, contrat,
+#                        migration, seed, pytest)
+#   schemathesis         ~3,5 min (16 tests, aucun saut)
+#   security             ~9 min (pip-audit 147 s + 4 x npm ci/audit)
+#   docker               ~5 s (image deja en cache ; plus long a froid)
+#   compose-flow (e2e)   non mesure ici (Playwright + pile Compose)
+#
+# Aucun de ces jobs ne tient dans un plafond heberge avec une marge sure
+# (security : 530 s mesure contre 600 s en codeberg-medium, trop juste).
+#
+# Pour activer : installer un runner Forgejo sur une machine Linux dediee avec
+# acces Docker, lui declarer le label `self-hosted`, puis activer les Actions.
+# Ne pas utiliser le runner Codeberg avec ce fichier tel quel.
+
+name: CI auto-hebergee (brouillon Codeberg)
+
+on:
+  workflow_dispatch:
+  # A decommenter apres validation sur un runner reel :
+  # push:
+  #   branches: [main]
+  # pull_request:
+
+jobs:
+  backend:
+    name: Backend (lint, contrat, tests)
+    runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: Backend
+    env:
+      EXAUCE_ENV: test
+      EXAUCE_SECRET_KEY: ci-only-insecure-secret-change-me-0123456789
+      # Credential local jetable, jamais utilise hors developpement : le
+      # service postgres ci-dessous est ephemere.
+      EXAUCE_DATABASE_URL: postgresql+asyncpg://exauce:exauce@localhost:5432/exauce
+      EXAUCE_MAILHOG_HOST: localhost
+      EXAUCE_REQUIRE_DB: "1"
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: exauce
+          POSTGRES_USER: exauce
+          POSTGRES_PASSWORD: exauce
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U exauce -d exauce"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+      mailhog:
+        image: mailhog/mailhog:v1.0.1
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dependances
+        run: |
+          python -m pip install -U pip
+          python -m pip install -e ".[dev]"
+          python -m pip install openapi-spec-validator
+
+      - name: Ruff format
+        run: ruff format --check .
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Mypy
+        run: mypy app
+
+      - name: Contrat OpenAPI valide
+        run: python -m openapi_spec_validator ../Analyse/modelisation/docs/openapi.yaml
+
+      - name: Migration + seed
+        run: |
+          python -m alembic upgrade head
+          python -m app.cli.seed --with-demo
+
+      - name: Tests (pytest)
+        run: python -m pytest
+
+  schemathesis:
+    name: Contrat Schemathesis (16 operations publiques)
+    runs-on: self-hosted
+    defaults:
+      run:
+        working-directory: Backend
+    env:
+      EXAUCE_ENV: test
+      EXAUCE_SECRET_KEY: ci-only-insecure-secret-change-me-0123456789
+      EXAUCE_INVITATION_SECRET_KEY: ci-only-insecure-invitation-change-me-0123456789
+      EXAUCE_DATABASE_URL: postgresql+asyncpg://exauce:exauce@localhost:5432/exauce
+      EXAUCE_MAILHOG_HOST: localhost
+      EXAUCE_REQUIRE_DB: "1"
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: exauce
+          POSTGRES_USER: exauce
+          POSTGRES_PASSWORD: exauce
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U exauce -d exauce"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+      mailhog:
+        image: mailhog/mailhog:v1.0.1
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dependances
+        run: |
+          python -m pip install -U pip
+          python -m pip install -e ".[dev]"
+
+      - name: Migration + seed
+        run: |
+          python -m alembic upgrade head
+          python -m app.cli.seed --with-demo
+
+      - name: Executer le module (16 tests, aucun saut tolere)
+        run: |
+          set -euo pipefail
+          python -m pytest tests/test_contract_schemathesis.py -rs \
+            --junitxml=test-runs/contract-schemathesis.xml | tee contract.log
+          if grep -qi "skipped" contract.log; then
+            echo "::error::Le module a saute."
+            exit 1
+          fi
+          if ! grep -Eq "16 passed" contract.log; then
+            echo "::error::Le nombre de tests executes n'est plus 16."
+            exit 1
+          fi
+
+  security:
+    name: Securite (pip-audit, npm audit)
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: pip-audit (bloquant)
+        working-directory: Backend
+        run: |
+          python -m pip install -U pip
+          python -m pip install -e ".[dev]" pip-audit
+          python -m pip_audit
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: npm audit code livre Frontend (bloquant)
+        working-directory: Frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+
+      - name: npm audit code livre Backoffice (bloquant)
+        working-directory: Backoffice
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+
+      - name: npm audit complet Frontend (signale, non bloquant)
+        working-directory: Frontend
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: npm audit complet Backoffice (signale, non bloquant)
+        working-directory: Backoffice
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+  docker:
+    name: Build image Backend
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build (contexte = racine du repo)
+        run: docker build -f Backend/Dockerfile -t exauce-backend:ci-local .
+
+  compose-flow:
+    name: Parcours complet sur la pile Compose
+    runs-on: self-hosted
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Demarrer la pile
+        run: docker compose up -d --build
+
+      - name: Attendre API, Frontend et Backoffice
+        run: |
+          wait_for() {
+            url="$1"
+            for _ in $(seq 1 90); do
+              if curl -fsS "$url" > /dev/null; then return 0; fi
+              sleep 5
+            done
+            echo "Indisponible : $url"
+            docker compose ps -a
+            docker compose logs --tail=200 api migrate frontend backoffice
+            return 1
+          }
+          wait_for http://localhost:8000/api/v1/health
+          wait_for http://localhost:5173/fr
+          wait_for http://localhost:5174/
+
+      - name: Installer Playwright
+        working-directory: Frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Parcours complet
+        working-directory: Frontend
+        run: npm run test:e2e:full
+
+      - name: Arreter la pile
+        if: always()
+        run: docker compose down -v
