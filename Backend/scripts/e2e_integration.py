@@ -31,7 +31,7 @@ from email import policy
 from typing import Any
 
 import asyncpg
-import httpx
+import httpx2 as httpx
 import pyotp
 
 API_PORT = os.environ.get("EXAUCE_API_PORT", "8000")
@@ -39,9 +39,7 @@ DB_PORT = os.environ.get("EXAUCE_DB_PORT", "55432")
 FRONTEND_PORT = os.environ.get("EXAUCE_FRONTEND_PORT", "5173")
 ADMIN_PORT = os.environ.get("EXAUCE_BACKOFFICE_PORT", "5174")
 BASE = f"http://127.0.0.1:{API_PORT}/api/v1"
-DSN = os.environ.get(
-    "EXAUCE_E2E_DSN", f"postgresql://exauce:exauce@localhost:{DB_PORT}/exauce"
-)
+DSN = os.environ.get("EXAUCE_E2E_DSN", f"postgresql://exauce:exauce@localhost:{DB_PORT}/exauce")
 FRONTEND = f"http://localhost:{FRONTEND_PORT}"
 ADMIN_UI = f"http://localhost:{ADMIN_PORT}"
 FOUNDER = "fondateur@exauceac.com"
@@ -664,12 +662,12 @@ async def cleanup(home_id: str | None, snapshot: list[asyncpg.Record]) -> None:
         await conn.execute("alter table audit_log disable trigger trg_audit_log_append_only")
         await conn.execute("delete from audit_log")
         await conn.execute("alter table audit_log enable trigger trg_audit_log_append_only")
-        for email in (APPROVER, EDITOR, REVIEWER):
+        for address in (APPROVER, EDITOR, REVIEWER):
             await conn.execute(
                 "delete from user_roles where user_id in (select id from users where email=$1)",
-                email,
+                address,
             )
-            await conn.execute("delete from users where email=$1", email)
+            await conn.execute("delete from users where email=$1", address)
         await conn.execute(
             "update users set password_hash=null, mfa_active=false, mfa_secret=null where email=$1",
             FOUNDER,
@@ -728,11 +726,11 @@ def main() -> int:
         # Deux comptes réels pour le workflow : un relecteur (review), un
         # éditeur (edit) ; la publication revient au compte qui a pages:publish.
         tokens: dict[str, str] = {}
-        for client, email, role in ((reviewer, REVIEWER, "reviewer"), (editor, EDITOR, "editor")):
+        for client, address, role in ((reviewer, REVIEWER, "reviewer"), (editor, EDITOR, "editor")):
             created = founder.post(
                 f"{BASE}/admin/users",
                 json={
-                    "email": email,
+                    "email": address,
                     "display_name": f"E2E {role}",
                     "password": ACCOUNT_PASSWORD,
                     "role_codes": [role],
@@ -745,7 +743,7 @@ def main() -> int:
                 continue
             login = client.post(
                 f"{BASE}/admin/auth/login",
-                json={"email": email, "password": ACCOUNT_PASSWORD},
+                json={"email": address, "password": ACCOUNT_PASSWORD},
             )
             if login.status_code == 200 and login.json().get("status") == "authenticated":
                 prove(f"connexion sans MFA pour le compte {role}")

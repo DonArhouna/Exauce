@@ -57,8 +57,8 @@ def auth_password_hash() -> str:
     return _TEST_PASSWORD_HASH
 
 
-#: Secret TOTP fixe pour `auth-mfa` (les codes sont générés à la volée).
-TOTP_SECRET = "JBSWY3DPEHPK3PXP"
+#: Secret TOTP fixe pour `auth-mfa` (160 bits, les codes sont générés à la volée).
+TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 
 #: e-mail -> (rôle, mot de passe | None pour activation/invitation).
 AUTH_USERS: dict[str, tuple[str, str | None]] = {

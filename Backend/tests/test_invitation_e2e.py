@@ -16,7 +16,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-import httpx
+import httpx2 as httpx
 from conftest import AUTH_PASSWORD, skip_or_fail
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
@@ -27,7 +27,9 @@ from app.services.invitations import create_invitation
 
 #: `127.0.0.1` évite la double tentative IPv6/IPv4 de `localhost` ; le délai
 #: court borne le skip quand MailHog est arrêté (2 à 4 s sinon, par test).
-MAILHOG_API = "http://127.0.0.1:8025"
+#: Surcharge possible quand pytest tourne dans un conteneur où MailHog est
+#: joint par son nom (`http://mailhog:8025`).
+MAILHOG_API = os.environ.get("EXAUCE_MAILHOG_API_URL", "http://127.0.0.1:8025")
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 TOKEN_RE = re.compile(r"token=([A-Za-z0-9_.\-]+)")
